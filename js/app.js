@@ -33,7 +33,10 @@ const NAV = [
   { group: 'Health', items: [['workouts', 'dumbbell', 'Workouts'], ['body', 'body', 'Body'], ['meals', 'meal', 'Meals'], ['records', 'trophy', 'Records']] },
   { group: 'Progress', items: [['wealth', 'wallet', 'Wealth'], ['leveling', 'zap', 'Leveling']] },
 ];
-const TABS = [['dashboard', 'home', 'Home'], ['tasks', 'check', 'Tasks'], ['habits', 'flame', 'Habits'], ['workouts', 'dumbbell', 'Health'], ['wealth', 'wallet', 'Wealth']];
+// Bottom bar on phones: [first page to open, icon, label, group in NAV]. The group's other pages are tabs at the top of the page.
+const TABS = [['dashboard', 'home', 'Home'], ['tasks', 'check', 'Journal', 'Journal'], ['workouts', 'dumbbell', 'Health', 'Health'], ['books', 'book', 'Mind', 'Mind'], ['wealth', 'wallet', 'Wealth', 'Progress']];
+const groupOf = page => NAV.find(item => item.items?.some(([p]) => p === page));
+const lastPage = {}; // group name -> the page last open in it, so the bottom bar goes back there
 export const ACTIVITIES = { study: 'Study', reading: 'Reading', workout: 'Workout', work: 'Deep work' };
 
 const $ = sel => document.querySelector(sel);
@@ -98,8 +101,12 @@ function navLink(page, iconName, label) {
   return html`<a href="#/${page === 'dashboard' ? '' : page}" class="nav-link ${current ? 'active' : ''}" ${current ? html`aria-current="page"` : ''}>${icon(iconName)}<span>${label}</span></a>`;
 }
 
+const pageUrl = page => `#/${page === 'dashboard' ? '' : page}`;
+
 function renderNav() {
   const { state } = store;
+  const section = groupOf(route.page);
+  if (section) lastPage[section.group] = route.page;
   const lvl = levelInfo(computeXP(state).total);
   $('#nav').innerHTML = String(html`
     ${NAV.map(item => (item.page ? navLink(item.page, item.icon, item.label) : html`
@@ -115,10 +122,11 @@ function renderNav() {
     </a>
     ${navLink('settings', 'gear', 'Settings')}
   `);
-  $('#tabs').innerHTML = String(html`${TABS.map(([p, i, l]) => {
-    const groupOf = { workouts: ['workouts', 'body', 'meals', 'records'] };
-    const current = (groupOf[p] || [p]).includes(route.page);
-    return html`<a href="#/${p === 'dashboard' ? '' : p}" class="tab ${current ? 'active' : ''}" ${current ? html`aria-current="page"` : ''}>${icon(i)}<span>${l}</span></a>`;
+  $('#section-tabs').hidden = !section;
+  $('#section-tabs').innerHTML = section ? String(html`${section.items.map(([p, , l]) => html`<a href="${pageUrl(p)}" class="${p === route.page ? 'on' : ''}" ${p === route.page ? html`aria-current="page"` : ''}>${l}</a>`)}`) : '';
+  $('#tabs').innerHTML = String(html`${TABS.map(([p, i, l, group]) => {
+    const current = group ? section?.group === group : route.page === p;
+    return html`<a href="${pageUrl(lastPage[group] || p)}" class="tab ${current ? 'active' : ''}" ${current ? html`aria-current="page"` : ''}>${icon(i)}<span>${l}</span></a>`;
   })}`);
 }
 

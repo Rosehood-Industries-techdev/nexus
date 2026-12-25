@@ -184,7 +184,7 @@ code, kbd { font-family: var(--mono); font-size: .9em; }
 @keyframes pulse { 50% { opacity: .35; } }
 
 main { width: 100%; max-width: 1240px; margin: 0 auto; padding: 28px 32px 100px; outline: none; }
-.scrim, .tabs { display: none; }
+.scrim, .tabs, .section-tabs { display: none; }
 
 /* ---------- Page header ---------- */
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 24px; }
@@ -702,6 +702,12 @@ select { appearance: none; padding-right: 34px; background-image: url("data:imag
   .search input { padding-right: 12px; }
   .timer-pill span { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   main { padding: 20px 16px calc(156px + var(--safe-bottom)); }
+  .section-tabs { display: flex; gap: 2px; margin: 14px 16px 0; padding: 3px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); overflow-x: auto; scrollbar-width: none; }
+  .section-tabs a { flex: 1 0 auto; display: grid; place-items: center; min-height: 40px; padding: 0 8px; border-radius: 9px; color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .section-tabs a.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+  [data-theme="dark"] .section-tabs a.on { background: var(--surface-3); }
+  /* The tabs already show which section this is. */
+  .section-tabs:not([hidden]) + main .eyebrow { display: none; }
   h1 { font-size: 24px; }
   .page-head { margin-bottom: 18px; align-items: flex-start; }
   .page-actions { width: 100%; }
@@ -753,7 +759,7 @@ select { appearance: none; padding-right: 34px; background-image: url("data:imag
   .setting input:not([type=file]), .setting select { width: 100%; }
   .fab { right: calc(16px + var(--safe-right)); bottom: calc(80px + var(--safe-bottom)); }
   /* Writing a note needs the whole screen. */
-  body:has(.notes-layout.has-selection) .fab { display: none; }
+  body:has(.notes-layout.has-selection) :is(.fab, .section-tabs) { display: none; }
   #toasts { bottom: calc(148px + var(--safe-bottom)); }
   .workout { flex-wrap: wrap; }
   .row-actions { margin-left: 62px; }
