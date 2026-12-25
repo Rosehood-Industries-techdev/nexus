@@ -59,10 +59,12 @@ function review() {
 /** The statement's last balance, if it is newer than the one Nexus has. Another account's statement does not replace it. */
 function newBalance({ balance }) {
   const last = balance?.closing;
-  // Money the bank is holding is not there to spend. More than the balance would be an overdraft, which is not the user's money.
-  const held = last && file.available !== null && file.available < last.amount ? Math.round((last.amount - file.available) * 100) / 100 : 0;
-  const closing = last && (held ? { ...last, amount: file.available, held } : last);
   const { cash } = store.state.money;
+  // Some banks keep a minimum balance that cannot be spent. A file that does not show it, such as a CSV, keeps the amount already known.
+  // More available than the balance would be an overdraft, which is not the user's money.
+  const known = cash?.account === account ? cash.held || 0 : 0;
+  const held = !last ? 0 : file.available === null ? known : Math.max(0, Math.round((last.amount - file.available) * 100) / 100);
+  const closing = last && (held ? { ...last, amount: Math.round((last.amount - held) * 100) / 100, held } : last);
   if (!closing) return null;
   if (!cash) return closing;
   if (cash.account ? cash.account !== account : cash.date >= closing.date) return null;
