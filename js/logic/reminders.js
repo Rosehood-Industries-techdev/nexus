@@ -47,6 +47,13 @@ function statementNotice(state) {
 }
 const moneyNotices = (state, today) => [...billNotices(state, today), ...statementNotice(state)];
 
+/** The end of a rest between sets, so it is heard with the phone locked too. */
+function restNotice({ training }) {
+  if (!training?.restUntil) return null;
+  const next = training.exercises.find(e => e.sets.some(s => !s.done));
+  return { id: reminderId('rest', training.restUntil), page: 'workouts', title: 'Rest is over', body: next ? `Next: ${next.name}` : training.name, at: new Date(training.restUntil) };
+}
+
 /** Reminders still to come, soonest first. */
 export function upcomingReminders(state, now = new Date()) {
   const list = [];
@@ -67,13 +74,17 @@ export function upcomingReminders(state, now = new Date()) {
     const at = momentOf(day, moneyTime(state.settings));
     if (at > now) list.push({ id, page, title, body, at });
   }
+  const rest = restNotice(state);
+  if (rest && rest.at > now) list.push(rest);
   return list.sort((a, b) => a.at - b.at).slice(0, REMINDER_LIMIT);
 }
 
 /** Ids of reminders already shown that still matter. Anything else on the notification screen can be cleared. */
 export function currentReminderIds(state, now = new Date()) {
   const today = dateKey(now);
+  const rest = state.training?.restedAt || state.training?.restUntil;
   return new Set([
+    ...(rest ? [reminderId('rest', rest)] : []),
     ...state.tasks.filter(t => taskReminds(t) && t.due <= today).map(t => reminderId(t.id, t.due)),
     ...state.habits.filter(h => isTime(h.remindAt) && isDueToday(h, today) && !isDone(h, today)).map(h => reminderId(h.id, today)),
     ...moneyNotices(state, today).filter(n => n.day <= today && n.due >= today).map(n => n.id),

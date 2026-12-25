@@ -22,6 +22,10 @@ export const DEFAULT_SETTINGS = {
   bodyModel: 'male',      // male | female (the muscle map's figure)
   calorieTarget: 2200,
   proteinTarget: 140,
+  mealEntry: 'per100',    // per100 | total: how food values are typed in
+  mealEnergy: 'kcal',     // kcal | kj, as on the user's food labels
+  sleepTarget: 8,         // hours
+  readingGoal: null,      // { books, year }: books a year, starting that year
   billReminder: 2,        // days before a regular payment; 0 = off
   autoBackup: true,       // phone app: save a backup file by itself
   updateCheck: true,      // phone app: look for a new version once a day
@@ -35,7 +39,7 @@ export const DEFAULT_SETTINGS = {
 const BLANK_MONEY = { cash: null, hidden: [], snoozedUntil: null, categories: { expense: [], income: [] } };
 
 export function blankState() {
-  const state = { version: DATA_VERSION, profile: { name: '' }, settings: { ...DEFAULT_SETTINGS }, timer: null, money: { ...BLANK_MONEY }, lock: null, backup: null };
+  const state = { version: DATA_VERSION, profile: { name: '' }, settings: { ...DEFAULT_SETTINGS }, timer: null, training: null, money: { ...BLANK_MONEY }, lock: null, backup: null };
   for (const name of COLLECTIONS) state[name] = [];
   return state;
 }
@@ -173,6 +177,8 @@ export function createStore(storage = memoryStorage()) {
     },
     setProfile(patch) { state = { ...state, profile: { ...state.profile, ...patch } }; commit(); },
     setMoney(patch) { state = { ...state, money: { ...state.money, ...patch } }; commit(); },
+    /** The workout that is going on now (see logic/training.js). */
+    setTraining(training, options) { state = { ...state, training }; commit(options); },
     setTimer(timer) { state = { ...state, timer }; commit(); },
 
     /** The PIN lock (see logic/lock.js) and when the last backup was made belong to this device, not to the data. */

@@ -32,9 +32,13 @@ export function convertWeight(value, from, to) {
   return Math.abs(exact - tenth) <= (to === 'lb' ? 0.01345 : 0.0061) ? tenth : Math.round(exact * 100) / 100;
 }
 
-/** The workouts and weigh-ins of `state`, converted from one unit to the other. */
+/** The workouts, plans and weigh-ins of `state`, converted from one unit to the other. */
+const convertAll = (items, from, to) => (items || []).map(x => ({ ...x, weight: convertWeight(x.weight, from, to) }));
+const convertLists = (items, from, to) => (items || []).map(w => ({ ...w, exercises: convertAll(w.exercises, from, to) }));
 export const convertWeights = (state, from, to) => ({
-  workouts: state.workouts.map(w => ({ ...w, exercises: (w.exercises || []).map(ex => ({ ...ex, weight: convertWeight(ex.weight, from, to) })) })),
+  workouts: convertLists(state.workouts, from, to),
+  plans: convertLists(state.plans, from, to),
+  training: state.training && { ...state.training, exercises: state.training.exercises.map(e => ({ ...e, sets: convertAll(e.sets, from, to), last: e.last && { ...e.last, groups: convertAll(e.last.groups, from, to) } })) },
   weights: state.weights.map(w => ({ ...w, weight: convertWeight(w.weight, from, to) })),
 });
 

@@ -89,6 +89,10 @@ export default {
           <div class="setting">
             <label for="s-protein"><strong>Daily protein target (g)</strong></label>
             <input id="s-protein" type="number" min="0" step="5" value="${s.proteinTarget}" data-change="proteinTarget">
+          </div>
+          <div class="setting">
+            <label for="s-sleep"><strong>Sleep goal (hours a night)</strong><span class="muted small">Set to 0 for no goal.</span></label>
+            <input id="s-sleep" type="number" min="0" max="14" step="0.25" value="${s.sleepTarget}" data-change="sleepTarget">
           </div>`)}
 
         ${panel('Your money categories', html`
@@ -228,6 +232,7 @@ export default {
     },
     currency: el => store.setSettings({ currency: el.value }),
     calorieTarget: el => store.setSettings({ calorieTarget: Math.max(0, Number(el.value) || 0) }),
+    sleepTarget: el => store.setSettings({ sleepTarget: Math.min(14, Math.max(0, Number(el.value) || 0)) }),
     proteinTarget: el => store.setSettings({ proteinTarget: Math.max(0, Number(el.value) || 0) }),
     update: () => installUpdate(),
     'widget-add': () => addWidget(),

@@ -5,6 +5,7 @@ import { addMoney } from './pages/wealth.js';
 import { addMeal } from './pages/meals.js';
 import { addWorkout } from './pages/workouts.js';
 import { logWeight } from './pages/body.js';
+import { logSleep } from './pages/sleep.js';
 import { addHabit } from './pages/habits.js';
 import { addBook } from './pages/books.js';
 import { newNote } from './pages/notes.js';
@@ -17,6 +18,7 @@ const CHOICES = {
   meal: { label: 'Meal', icon: 'meal', run: addMeal },
   workout: { label: 'Workout', icon: 'dumbbell', run: addWorkout },
   weight: { label: 'Weight', icon: 'body', run: () => logWeight() },
+  sleep: { label: 'Sleep', icon: 'moon', run: () => logSleep() },
   note: { label: 'Note', icon: 'note', run: () => { go('notes'); setTimeout(newNote, 50); } },
   journal: { label: 'Journal', icon: 'calendar', run: () => { go('journal'); setTimeout(() => document.getElementById('journal-body')?.focus(), 50); } },
   habit: { label: 'Habit', icon: 'flame', run: addHabit },

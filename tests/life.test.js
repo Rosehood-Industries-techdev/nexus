@@ -8,6 +8,11 @@ import { bestStreak, completionRate, countOn, currentStreak, daysFree, isDone, i
 import { applyTicks, widgetData } from '../js/logic/widget.js';
 import { upcomingReminders } from '../js/logic/reminders.js';
 
+import { foodNamed, portionOf, rememberFood, shown, toPer100 } from '../js/logic/meals.js';
+import { fmtHours, hoursBetween, sleepAverage } from '../js/logic/sleep.js';
+import { addSet, describeGroups, lastTime, planFrom, setNumber, setsLeft, startTraining, tickSet, toWorkout } from '../js/logic/training.js';
+import { workoutVolume } from '../js/logic/fitness.js';
+
 const T = '2026-12-16'; // a Wednesday
 
 test('journal: one entry per day, and blank ones are not kept', () => {
@@ -90,4 +95,68 @@ test('habits to break count the days without', () => {
   const state = { ...blankState(), habits: [h] };
   assert.equal(widgetData(state, T).habits.length, 0);
   assert.equal(upcomingReminders(state, new Date(2026, 11, 16, 8)).length, 0);
+});
+
+test('meals: any label becomes values per 100 g, and a portion is worked out from them', () => {
+  const chicken = toPer100({ calories: 165, protein: 31, carbs: 0, fat: 3.6 });
+  assert.deepEqual(portionOf(chicken, 180), { calories: 297, protein: 55.8, carbs: 0, fat: 6.5 });
+  const bar = toPer100({ calories: 837, protein: 5, carbs: '', fat: null }, { per: 40, energy: 'kj' });
+  assert.deepEqual([bar.calories, bar.protein, bar.carbs, bar.fat], [500.12, 12.5, null, null], 'empty is not zero');
+  assert.deepEqual(portionOf(bar, 40), { calories: 200, protein: 5, carbs: null, fat: null });
+  assert.equal(shown(toPer100({ calories: 1500 }, { energy: 'kj' }), 'kj').calories, 1500, 'shown as it was typed');
+  assert.equal(toPer100({ calories: 50 }, { per: 0 }).calories, 50);
+  for (let kj = 1; kj <= 4000; kj += 1) assert.equal(shown(toPer100({ calories: kj }, { energy: 'kj' }), 'kj').calories, kj);
+
+  const s = createStore();
+  rememberFood(s, ' Oats ', toPer100({ calories: 380 }));
+  rememberFood(s, 'oats', toPer100({ calories: 389, protein: 17 }));
+  rememberFood(s, 'Nothing', toPer100({}));
+  assert.deepEqual(s.state.foods.map(f => [f.name, f.per100.calories, f.per100.protein]), [['Oats', 389, 17]]);
+  assert.equal(foodNamed(s.state.foods, 'OATS ').name, 'Oats');
+});
+
+test('sleep: hours over midnight and averages', () => {
+  assert.equal(hoursBetween('22:45', '06:15'), 7.5);
+  assert.equal(hoursBetween('01:00', '08:20'), 7.33);
+  assert.equal(hoursBetween('', '08:00'), null);
+  assert.deepEqual([fmtHours(7.5), fmtHours(8), fmtHours(7.33), fmtHours(7.999)], ['7h 30m', '8h', '7h 20m', '8h']);
+  const nights = [{ date: T, hours: 8, rested: 4 }, { date: addDays(T, -1), hours: 6, rested: null }, { date: addDays(T, -9), hours: 2 }];
+  assert.deepEqual(sleepAverage(nights, addDays(T, -6), T), { nights: 2, hours: 7, rested: 4 });
+  assert.deepEqual(sleepAverage([], T, T), { nights: 0, hours: null, rested: null });
+});
+
+test('workout plans: start with last time, tick off sets, save what was done', () => {
+  const old = [{ date: '2026-12-01', exercises: [{ name: 'Squat', sets: 3, reps: 5, weight: 60 }] },
+    { date: '2026-12-09', exercises: [{ name: 'squat ', sets: 2, reps: 5, weight: 80 }, { name: 'Squat', sets: 1, reps: 3, weight: 85 }] }];
+  assert.equal(describeGroups(lastTime(old, 'Squat').groups, 'kg'), '2 × 5 at 80 kg, 1 × 3 at 85 kg');
+  assert.equal(lastTime(old, 'Row'), null);
+
+  const plan = { id: 'p', name: 'Legs', rest: 60, exercises: [{ name: 'Squat', muscle: 'quads', sets: 4, reps: 8, weight: 50 }, { name: 'Plank', muscle: 'abs', sets: 1, reps: 1, weight: 0 }] };
+  const start = Date.UTC(2026, 11, 16, 10);
+  let t = startTraining(plan, old, start);
+  assert.deepEqual(t.exercises[0].sets.map(s => [s.weight, s.reps]), [[80, 5], [80, 5], [85, 3], [85, 3]]);
+  t = setNumber(t, 0, 0, 'weight', '82.5');
+  assert.deepEqual(t.exercises[0].sets.map(s => s.weight), [82.5, 82.5, 85, 85], 'only the sets that had the same weight follow');
+  t = tickSet(t, 0, 0, start + 1000);
+  assert.equal(t.restUntil, start + 61000);
+  assert.deepEqual(upcomingReminders({ ...blankState(), training: t }, new Date(start + 2000)).map(r => [r.title, r.body]), [['Rest is over', 'Next: Squat']]);
+  t = tickSet(tickSet(t, 0, 1), 0, 2);
+  t = tickSet(tickSet(t, 0, 2), 0, 2);
+  assert.equal(setsLeft(addSet(t, 1)), 3);
+  const w = toWorkout(t, T, start + 40 * 60000);
+  assert.deepEqual(w.exercises.map(e => [e.name, e.sets, e.reps, e.weight]), [['Squat', 2, 5, 82.5], ['Squat', 1, 3, 85]], 'sets that were not ticked are left out');
+  assert.equal(w.duration, 40);
+  assert.equal(workoutVolume(w), 2 * 5 * 82.5 + 3 * 85);
+  assert.equal(toWorkout(t, T, start + 20 * 3600000).duration, null, 'left open for hours');
+  t = tickSet(tickSet(t, 0, 3), 1, 0);
+  assert.equal(t.restUntil, null, 'no rest after the last set');
+  assert.deepEqual(planFrom(w).exercises.map(e => [e.name, e.sets]), [['Squat', 3]]);
+
+  const s = createStore();
+  s.add('plans', plan);
+  s.setTraining(startTraining(plan, old));
+  s.setWeightUnit('lb');
+  assert.deepEqual([s.state.plans[0].exercises[0].weight, s.state.training.exercises[0].sets[0].weight], [110.23, 176.37]);
+  s.setWeightUnit('kg');
+  assert.deepEqual([s.state.plans[0].exercises[0].weight, s.state.training.exercises[0].sets[0].weight], [50, 80]);
 });
