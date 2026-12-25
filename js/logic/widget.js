@@ -29,6 +29,7 @@ export function widgetData(state, today = todayKey()) {
   return {
     ...look,
     habits: state.habits.filter(h => !isQuit(h)).slice(0, MOST).map(h => ({
+      ...(h.rests?.some(d => d >= today) && { off: h.rests.filter(d => d >= today && d <= last) }), // days off: not shown then
       id: h.id, name: h.name, color: COLORS[h.color] || COLORS.violet,
       weekly: h.frequency === 'weekly' ? Math.min(7, Math.max(1, Number(h.target) || 1)) : 0,
       done: (h.completions || []).filter(d => d >= monday),

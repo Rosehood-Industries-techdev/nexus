@@ -225,6 +225,11 @@ test('savings goals grow with savings payments, once each', () => {
   assert.equal(goalProgress({ id: 'new', target: 10, start: 0, from: T, adds: [] }, goals, tx, T).pace, null, 'too early to say');
 });
 
+test('the widget knows about days off', () => {
+  const s = { ...blankState(), habits: [{ id: 'a', name: 'Walk', frequency: 'daily', rests: [addDays(T, -1), T, addDays(T, 200)] }, { id: 'b', name: 'Read', frequency: 'daily' }] };
+  assert.deepEqual(widgetData(s, T).habits.map(h => h.off), [[T], undefined]);
+});
+
 test('weekly review: a week in numbers', () => {
   const s = { ...blankState(),
     notes: [{ journalDate: '2026-12-14', mood: 4, body: 'x' }, { journalDate: T, mood: 2 }],

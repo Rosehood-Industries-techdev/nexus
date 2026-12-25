@@ -218,6 +218,8 @@ final class WidgetData {
         row.color = habit.optString("color");
         row.done = Boolean.TRUE.equals(days.get(today));
         row.reminderDay = today;
+        JSONArray off = habit.optJSONArray("off");
+        for (int i = 0; !row.done && off != null && i < off.length(); i++) if (today.equals(off.getString(i))) return null;
         int target = habit.optInt("weekly");
         if (target == 0) {
             row.note = "Every day";
