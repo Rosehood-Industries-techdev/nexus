@@ -2,10 +2,10 @@
 
 Your private, offline home for learning, habits, health and money.
 
-- **Mind:** books, skills, languages (CEFR levels), certificates with expiry warnings
-- **Journal:** notes with Markdown and autosave, a daily journal template, tasks with checklists and repeats, habits with streaks and a 16-week heatmap
-- **Health:** workouts with exercises, sets and weights; a muscle map with a male or female figure; meals with calorie and protein targets; personal records (best lifts are detected automatically); weight tracking
-- **Wealth:** income and spending by month, cash-flow chart, category budgets, your own categories, and a 50/30/20 check
+- **Mind:** books with a yearly reading goal, flashcards that come back just before you forget them, skills, languages (CEFR levels), certificates with expiry warnings
+- **Journal:** a daily journal with moods, a calendar and "On this day"; notes with Markdown and autosave; tasks with checklists and repeats; habits with streaks, days off, daily amounts and habits to break; a weekly review that also shows what tends to go together
+- **Health:** workouts with exercises, sets and weights; plans you start with one tap, with last time's lifts and a rest timer; a sleep log; a muscle map with a male or female figure; meals by weight from the values per 100 g on the label, with calorie and protein targets; personal records (best lifts are detected automatically); weight tracking
+- **Wealth:** income and spending by month, savings goals, cash-flow chart, category budgets, your own categories, and a 50/30/20 check
 - **Leveling:** everything you record earns XP in four areas, with levels and achievements
 - **Everywhere:** search (Ctrl K or /), focus timer, dark and light themes, five accent colours, undo after deleting, works offline, installable as an app
 
@@ -43,7 +43,7 @@ The same code runs as an installable Android app, built with [Capacitor](https:/
 - **Reminders.** Tasks and habits can have a reminder time. The phone shows them itself, with Nexus closed and no internet. They are set 30 days ahead each time the app opens (`js/reminders.js`). Android asks for permission to show notifications, and separately for "Alarms & reminders" to show them on the minute.
 - **Spending insights.** Wealth shows regular payments, biggest shops, bank fees, unusual or repeated amounts and a comparison with the month before (`js/logic/insights.js`). It is all worked out on the device.
 - **Looking ahead.** Bills before payday and what they leave, suggested budgets, and reminders for bills and the next statement (`js/logic/bills.js`).
-- **Bank statements.** Wealth → Statements reads a CSV or PDF statement on the device (PDFs through Mozilla's [PDF.js](https://mozilla.github.io/pdf.js/) 6.5.438, legacy build, in `js/vendor`), compares it with what was logged and adds what is missing, by date and category (`js/logic/statement.js`). The file is not kept.
+- **Bank statements.** Wealth → Statements reads a CSV or PDF statement on the device (PDFs through Mozilla's [PDF.js](https://mozilla.github.io/pdf.js/) 6.5.438, legacy build, in `js/vendor`), compares it with what was logged and adds what is missing, by date and category (`js/logic/statement.js`). The file is not kept. In the bank's app or an email, **Share** → Nexus opens a statement straight away (`SharedFilePlugin.java`).
 - **Home screen widgets.** Today's habits and tasks, to tick off with Nexus closed (`TodayWidget.java`). Nexus sends it a list for the coming days (`js/logic/widget.js`); ticks wait on the phone until Nexus opens and adds them to the data. With the app lock on, the names are hidden unless you choose otherwise. A second widget starts and stops the focus timer (`TimerWidget.java`).
 - **App lock.** An optional PIN (`js/lock.js`). Only a salted hash is stored, never in backups. It keeps other people using the device out; it does not encrypt the data. On the phone, Android's own fingerprint or face check can stand in for the PIN (`BiometricPlugin.java`).
 - **Online for updates only.** Once a day the app asks this repository's Releases page for the newest version number, and downloads it if you tap Update (`js/updates.js`, `UpdatePlugin.java`). Nothing about you or your data is sent. The app's pages themselves are blocked from the internet. You can turn the daily check off in Settings. Android asks once to allow installs from Nexus, and refuses any update not signed with the Nexus key.

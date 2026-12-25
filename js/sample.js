@@ -60,7 +60,9 @@ export function sampleData(today = todayKey()) {
   };
   s.habits = [
     { name: 'Read 20 pages', category: 'Mind', color: 'violet', frequency: 'daily', target: 1, completions: completions(0.8, 70, true) },
-    { name: 'Morning walk', category: 'Health', color: 'emerald', frequency: 'daily', target: 1, completions: completions(0.7) },
+    { name: 'Morning walk', category: 'Health', color: 'emerald', frequency: 'daily', target: 1, completions: completions(0.7), rests: [day(-10), day(-11)] },
+    { name: 'Drink water', category: 'Health', color: 'blue', frequency: 'daily', target: 1, goal: 8, unit: 'glasses', completions: completions(0.6, 30, true), counts: { [today]: 3 } },
+    { name: 'No takeaways', category: 'Wealth', color: 'rose', frequency: 'quit', since: day(-19), slips: [day(-12)], completions: [] },
     { name: 'Meditate', category: 'Mind', color: 'blue', frequency: 'daily', target: 1, completions: completions(0.5, 40, true).filter(d => d < day(-3)) },
     { name: 'Gym', category: 'Health', color: 'amber', frequency: 'weekly', target: 3, completions: [] },
   ];
@@ -83,7 +85,7 @@ export function sampleData(today = todayKey()) {
     });
   }
   s.workouts.reverse();
-  s.habits[3].completions = gymDays.sort();
+  s.habits.find(h => h.name === 'Gym').completions = gymDays.sort();
 
   [['Oats with berries', 'breakfast', 420, 18, 62, 10], ['Chicken rice bowl', 'lunch', 680, 48, 72, 18], ['Greek yogurt', 'snack', 180, 17, 12, 5], ['Salmon and vegetables', 'dinner', 610, 42, 30, 32]].forEach(([name, type, calories, protein, carbs, fat], i) => {
     for (let d = 0; d < 7; d += 1) {
@@ -123,6 +125,21 @@ export function sampleData(today = todayKey()) {
     { category: 'Savings', limit: 300, kind: 'saving' },
   ];
   for (let i = 0; i < 10; i += 1) s.sessions.push({ activity: ['study', 'reading', 'work'][i % 3], minutes: 25 + Math.round(rnd() * 50), date: day(-i), startedAt: Date.parse(`${day(-i)}T10:00:00`) });
+
+  // Sleep, moods and a journal for the last weeks. Better nights and gym days go with a better mood, as they often do.
+  for (let i = 0; i < 45; i += 1) {
+    const hours = Math.round((6 + rnd() * 2.75) * 4) / 4;
+    s.sleeps.push({ date: day(-i), hours, rested: Math.min(5, Math.max(1, Math.round(hours - 3.8 + rnd()))), note: '' });
+    const mood = Math.min(5, Math.max(1, Math.round((hours - 6) * 0.9 + 2 + (gymDays.includes(day(-i)) ? 0.7 : 0) + rnd() * 0.8)));
+    const entry = s.notes.find(n => n.journalDate === day(-i));
+    if (entry) entry.mood = mood;
+    else if (i && i % 9) s.notes.push({ title: '', body: { 2: 'Slow start, but the walk after lunch helped.', 5: 'Finished the hard part of the project. Proud of that.', 30: 'Called an old friend. We should do that more often.' }[i] || '', tags: ['journal'], pinned: false, journalDate: day(-i), mood });
+  }
+  s.plans = plans.slice(0, 2).map(p => ({ name: p.name, rest: 90, exercises: p.exercises.map(([name, muscle, sets, reps, weight]) => ({ name, muscle, sets, reps, weight })) }));
+  s.cards = [['perro', 'dog'], ['gracias', 'thank you'], ['¿Qué tal?', 'How are you?'], ['mañana', 'tomorrow; morning'], ['Me da igual', 'I don’t mind'], ['ayer', 'yesterday']]
+    .map(([front, back], i) => ({ deck: 'Spanish', front, back, due: day([0, 0, -1, 3, 9, 0][i]), interval: [0, 0, 2, 5, 13, 0][i], ease: 2.5, reviews: [0, 0, 1, 2, 3, 0][i], lapses: 0 }));
+  s.goals = [{ name: 'Summer holiday', target: 2400, by: addDays(today, 200), start: 600, from: day(-60), auto: true, adds: [{ id: 'example', date: day(-20), amount: 80 }] }];
+  s.settings.readingGoal = { books: 12, year: Number(today.slice(0, 4)) };
 
   // Give every record an id and a creation time.
   for (const key of Object.keys(s)) {

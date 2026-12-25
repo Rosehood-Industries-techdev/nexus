@@ -543,6 +543,21 @@ dl.bills-sum dt { font-size: 14px; }
 .goal-move { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 .plain-list select { max-width: 46%; }
 
+/* ---------- Weekly review ---------- */
+.week-grid { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; text-align: center; }
+.week-grid thead td, .week-grid th[scope="row"] { width: 60px; }
+.week-grid th[scope="row"] { color: var(--muted); font-weight: 500; text-align: left; }
+.week-grid td, .week-grid th { height: 38px; padding: 0; vertical-align: middle; }
+.week-grid th[scope="col"] small { display: block; color: var(--faint); font-weight: 500; }
+.week-grid tbody tr { border-top: 1px solid var(--line); }
+.week-grid .today { background: rgba(var(--accent-rgb), .1); }
+.week-grid .none { color: var(--faint); }
+.week-grid .icon { width: 18px; height: 18px; vertical-align: middle; color: var(--good); }
+.week-grid .mood-dot .icon { width: 22px; height: 22px; color: var(--mood); }
+.pattern-list { display: flex; flex-direction: column; gap: 14px; margin: 0 0 14px; padding: 0; list-style: none; }
+.pattern-list li { display: flex; gap: 12px; }
+.pattern-list .icon { flex: none; width: 20px; height: 20px; color: var(--accent-text); }
+
 /* ---------- Flashcards ---------- */
 .round { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
 .round-top { display: flex; align-items: center; gap: 10px; }

@@ -11,7 +11,7 @@ export function hoursBetween(from, to) {
   if (a === null || b === null || a === b) return null;
   return Math.round((((b - a + 1440) % 1440) / 60) * 100) / 100;
 }
-export const fmtHours = hours => { const m = Math.round((Number(hours) || 0) * 60); return `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`; };
+export const fmtHours = hours => { const m = Math.round((Number(hours) || 0) * 60); return [m >= 60 || !m ? `${Math.floor(m / 60)}h` : '', m % 60 ? `${m % 60}m` : ''].filter(Boolean).join(' '); };
 
 /** Averages for the nights from `from` to `to`; null where nothing was logged. */
 export function sleepAverage(sleeps, from, to) {

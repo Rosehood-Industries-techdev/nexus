@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS = {
   mealEntry: 'per100',    // per100 | total: how food values are typed in
   mealEnergy: 'kcal',     // kcal | kj, as on the user's food labels
   sleepTarget: 8,         // hours
+  reviewSeen: null,       // Monday of the last week looked back on
   readingGoal: null,      // { books, year }: books a year, starting that year
   billReminder: 2,        // days before a regular payment; 0 = off
   autoBackup: true,       // phone app: save a backup file by itself

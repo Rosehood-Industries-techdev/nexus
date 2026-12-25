@@ -20,6 +20,7 @@ import languages from './pages/languages.js';
 import certificates from './pages/certificates.js';
 import cards from './pages/cards.js';
 import journal from './pages/journal.js';
+import review from './pages/review.js';
 import notes from './pages/notes.js';
 import tasks from './pages/tasks.js';
 import habits from './pages/habits.js';
@@ -34,12 +35,12 @@ import goals from './pages/goals.js';
 import leveling from './pages/leveling.js';
 import settings from './pages/settings.js';
 
-export const PAGES = { dashboard, books, skills, languages, certificates, cards, journal, notes, tasks, habits, workouts, body, meals, records, sleep, wealth, goals, statements, leveling, settings };
+export const PAGES = { dashboard, books, skills, languages, certificates, cards, journal, review, notes, tasks, habits, workouts, body, meals, records, sleep, wealth, goals, statements, leveling, settings };
 
 const NAV = [
   { page: 'dashboard', icon: 'home', label: 'Dashboard' },
   { group: 'Mind', items: [['books', 'book', 'Books'], ['skills', 'spark', 'Skills'], ['languages', 'globe', 'Languages'], ['cards', 'cards', 'Flashcards'], ['certificates', 'award', 'Certificates']] },
-  { group: 'Journal', items: [['journal', 'calendar', 'Journal'], ['notes', 'note', 'Notes'], ['tasks', 'check', 'Tasks'], ['habits', 'flame', 'Habits']] },
+  { group: 'Journal', items: [['journal', 'calendar', 'Journal'], ['notes', 'note', 'Notes'], ['tasks', 'check', 'Tasks'], ['habits', 'flame', 'Habits'], ['review', 'chart', 'Review']] },
   { group: 'Health', items: [['workouts', 'dumbbell', 'Workouts'], ['body', 'body', 'Body'], ['meals', 'meal', 'Meals'], ['sleep', 'moon', 'Sleep'], ['records', 'trophy', 'Records']] },
   { group: 'Progress', items: [['wealth', 'wallet', 'Wealth'], ['goals', 'target', 'Goals'], ['statements', 'bank', 'Statements'], ['leveling', 'zap', 'Leveling']] },
 ];

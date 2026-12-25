@@ -15,6 +15,9 @@ import { workoutVolume } from '../js/logic/fitness.js';
 import { answer, decks, dueCards, nextInterval, readMany } from '../js/logic/cards.js';
 import { readingProgress } from '../js/logic/reading.js';
 import { goalProgress, unsorted } from '../js/logic/goals.js';
+import { clearDifference, patterns, reviewNudge, reviewWeek, weekReview } from '../js/logic/review.js';
+import { sampleData } from '../js/sample.js';
+import { computeXP, achievementStatus } from '../js/logic/leveling.js';
 
 const T = '2026-12-16'; // a Wednesday
 
@@ -122,7 +125,7 @@ test('sleep: hours over midnight and averages', () => {
   assert.equal(hoursBetween('22:45', '06:15'), 7.5);
   assert.equal(hoursBetween('01:00', '08:20'), 7.33);
   assert.equal(hoursBetween('', '08:00'), null);
-  assert.deepEqual([fmtHours(7.5), fmtHours(8), fmtHours(7.33), fmtHours(7.999)], ['7h 30m', '8h', '7h 20m', '8h']);
+  assert.deepEqual([fmtHours(7.5), fmtHours(8), fmtHours(7.33), fmtHours(7.999), fmtHours(0.75), fmtHours(0)], ['7h 30m', '8h', '7h 20m', '8h', '45m', '0h']);
   const nights = [{ date: T, hours: 8, rested: 4 }, { date: addDays(T, -1), hours: 6, rested: null }, { date: addDays(T, -9), hours: 2 }];
   assert.deepEqual(sleepAverage(nights, addDays(T, -6), T), { nights: 2, hours: 7, rested: 4 });
   assert.deepEqual(sleepAverage([], T, T), { nights: 0, hours: null, rested: null });
@@ -220,4 +223,56 @@ test('savings goals grow with savings payments, once each', () => {
   assert.deepEqual(unsorted([], tx), []);
   assert.equal(goalProgress({ ...trip, by: '2026-12-01' }, goals, tx, T).late, true);
   assert.equal(goalProgress({ id: 'new', target: 10, start: 0, from: T, adds: [] }, goals, tx, T).pace, null, 'too early to say');
+});
+
+test('weekly review: a week in numbers', () => {
+  const s = { ...blankState(),
+    notes: [{ journalDate: '2026-12-14', mood: 4, body: 'x' }, { journalDate: T, mood: 2 }],
+    sleeps: [{ date: '2026-12-14', hours: 8 }, { date: '2026-12-15', hours: 6 }],
+    habits: [{ createdAt: '2026-12-15T08:00:00', frequency: 'daily', completions: ['2026-12-15'] }, { createdAt: '2026-12-01T08:00:00', frequency: 'daily', completions: ['2026-12-14'], rests: ['2026-12-15'] }, { frequency: 'quit', since: '2026-12-01' }],
+    workouts: [{ date: '2026-12-15', exercises: [{ sets: 3 }] }, { date: '2026-12-13', exercises: [] }],
+    sessions: [{ date: T, minutes: 30 }] };
+  const r = weekReview(s, '2026-12-14', T);
+  assert.deepEqual([r.mood, r.sleep, r.habits, r.workouts, r.sets, r.focus, r.wrote], [3, 7, 1, 1, 3, 30, 1], 'days off and today still open do not count against habits');
+  assert.equal(r.days.filter(d => d.ahead).length, 4);
+  assert.equal(weekReview(s, '2026-12-07', T).workouts, 1);
+
+  assert.equal(reviewWeek(new Date(2026, 11, 20, 16)), null);
+  assert.equal(reviewWeek(new Date(2026, 11, 20, 18)), '2026-12-14');
+  assert.equal(reviewWeek(new Date(2026, 11, 21, 8)), '2026-12-14');
+  assert.equal(reviewWeek(new Date(2026, 11, 23, 8)), null);
+  const monday = new Date(2026, 11, 21, 8);
+  assert.equal(reviewNudge(s, monday), '2026-12-14');
+  assert.equal(reviewNudge({ ...s, settings: { ...s.settings, reviewSeen: '2026-12-14' } }, monday), null);
+  assert.equal(reviewNudge(blankState(), monday), null);
+});
+
+test('patterns only show when they are clear', () => {
+  assert.equal(clearDifference([5, 5, 5], [1, 1, 1]), null, 'too few days');
+  assert.equal(clearDifference([3, 4, 3, 5, 2, 3, 4], [3, 3, 4, 2, 4, 3, 3]), null);
+  assert.deepEqual(clearDifference(Array(7).fill(4), Array(7).fill(3)), { a: 4, b: 3 });
+  assert.deepEqual(patterns(blankState(), T), []);
+  const s = blankState();
+  for (let i = 0; i < 30; i += 1) { s.sleeps.push({ date: addDays(T, -i), hours: i % 2 ? 8 : 6 }); s.notes.push({ journalDate: addDays(T, -i), mood: i % 2 ? 4 : 2 + (i % 3 === 0) }); }
+  const [p, ...others] = patterns(s, T);
+  assert.deepEqual([p.id, p.a, p.split, p.days, others.length], ['sleep-mood', 4, 8, 30, 0]);
+  // Random moods should almost never look like a pattern.
+  let seed = 42;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  let wrong = 0;
+  for (let round = 0; round < 60; round += 1) {
+    const x = blankState();
+    for (let i = 0; i < 60; i += 1) { x.sleeps.push({ date: addDays(T, -i), hours: 6 + Math.floor(rnd() * 6) / 2 }); x.notes.push({ journalDate: addDays(T, -i), mood: 1 + Math.floor(rnd() * 5) }); }
+    wrong += patterns(x, T).length;
+  }
+  assert.ok(wrong <= 4, `${wrong} of 60`);
+});
+
+test('the example data shows the new parts, and levels count them', () => {
+  const s = sampleData(T);
+  assert.ok(s.sleeps.length && s.cards.length && s.goals.length && s.plans.length);
+  assert.ok(patterns(s, T).some(p => p.id === 'sleep-mood'));
+  const labels = computeXP(s).sources.map(x => x.label);
+  for (const l of ['Nights logged', 'Journal and moods', 'Flashcards gone through']) assert.ok(labels.includes(l), l);
+  assert.ok(achievementStatus(s).find(a => a.id === 'rested').unlocked);
 });

@@ -19,6 +19,7 @@ import { isNative } from '../native.js';
 import { backupNudge, snoozeUntil } from '../logic/backup.js';
 import { statementNudge } from '../logic/bills.js';
 import { setsDone, setsLeft } from '../logic/training.js';
+import { reviewNudge } from '../logic/review.js';
 import { dueCards } from '../logic/cards.js';
 import { stat, panel, segmented } from './common.js';
 
@@ -145,6 +146,7 @@ export default {
 
       ${updatePanel()}${backupPanel(state)}
       ${statementPanel(state)}
+      ${reviewNudge(state) ? html`<section class="panel nudge">${icon('chart')}<div><strong>Look back on your week</strong><p class="muted small">Mood, sleep, habits, workouts and focus on one page.</p></div><button class="btn primary sm" data-action="go" data-page="review">Open</button></section>` : ''}
       ${state.training ? html`<section class="panel nudge">${icon('dumbbell')}<div><strong>${state.training.name} is going on</strong><p class="muted small">${setsDone(state.training)} of ${plural(setsDone(state.training) + setsLeft(state.training), 'set')} done.</p></div><button class="btn primary sm" data-action="go" data-page="workouts">Continue</button></section>` : ''}
       ${gettingStarted(state)}
 
