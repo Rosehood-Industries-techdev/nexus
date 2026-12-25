@@ -43,6 +43,11 @@ export function fmtDate(key, opts = { month: 'short', day: 'numeric' }) {
   const sameYear = d.getFullYear() === new Date().getFullYear();
   return d.toLocaleDateString(undefined, sameYear ? opts : { ...opts, year: 'numeric' });
 }
+/** "18:30" the way the user's device writes times. */
+export function fmtTime(time) {
+  const [h, m] = String(time).split(':').map(Number);
+  return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
 export function fmtMonth(month) {
   return parseKey(`${month}-01`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 }

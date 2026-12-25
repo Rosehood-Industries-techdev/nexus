@@ -2,6 +2,7 @@
 import { store } from './store.js';
 import { isNative, handleBackButton, onDeviceSaveError, setStatusBarTheme } from './native.js';
 import { html, icon, esc, toast } from './ui.js';
+import { startReminders } from './reminders.js';
 import { matches, fmtMinutes } from './util.js';
 import { computeXP, levelInfo } from './logic/leveling.js';
 
@@ -296,6 +297,7 @@ function boot() {
   tick();
 
   handleBackButton({ closeDrawer });
+  startReminders({ go, statusChanged: () => { if (route.page === 'settings' && !document.querySelector('dialog[open]')) render(); } });
   if (store.foundDamage) toast('Some saved data could not be read. Nexus kept a copy: see Settings, Your data.', { timeout: 12000 });
   onDeviceSaveError(() => toast('Could not save to the device storage. Your data is still in the app; export a backup to be safe.', { timeout: 9000 }));
 

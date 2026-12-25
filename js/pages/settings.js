@@ -4,6 +4,7 @@ import { todayKey } from '../util.js';
 import { sampleData } from '../sample.js';
 import { convertWeights } from '../logic/fitness.js';
 import { pageHeader, panel, segmented } from './common.js';
+import { canRemind, reminderStatus, turnOnReminders, allowExactReminders } from '../reminders.js';
 import { isNative, saveBackupToDevice, shareBackup } from '../native.js';
 
 // Your donation pages. A link left empty is hidden; with both empty, the whole Support section is hidden.
@@ -84,6 +85,17 @@ export default {
             <input id="s-protein" type="number" min="0" step="5" value="${s.proteinTarget}" data-change="proteinTarget">
           </div>`)}
 
+        ${canRemind ? panel('Reminders', html`
+          <div class="setting">
+            <div><strong>Notifications</strong><span class="muted small">For tasks and habits with a reminder time. Your phone shows them, with no internet needed.</span></div>
+            ${reminderStatus.on ? html`<span class="pill valid">On</span>` : html`<button class="btn" data-action="reminders-on">${icon('bell')} Turn on</button>`}
+          </div>
+          <div class="setting">
+            <div><strong>Right on time</strong><span class="muted small">Without this, Android may show reminders some minutes late to save battery.</span></div>
+            ${reminderStatus.exact ? html`<span class="pill valid">On</span>` : html`<button class="btn" data-action="reminders-exact">Allow</button>`}
+          </div>
+          <p class="muted small">Reminders are set 30 days ahead each time you open Nexus.</p>`) : ''}
+
         ${panel('Your data', html`
           ${isNative ? html`
           <p class="muted small">Nexus keeps everything on this phone, in the app's private storage. It works with no internet connection and nothing is sent anywhere. Uninstalling the app deletes the data, so keep a backup.</p>
@@ -138,6 +150,8 @@ export default {
       store.setWeightUnit(unit);
       if (weights.length || workouts.some(w => (w.exercises || []).some(ex => ex.weight))) toast(`Your logged weights were converted to ${unit}.`);
     },
+    'reminders-on': () => turnOnReminders(),
+    'reminders-exact': () => allowExactReminders(),
     'damaged-save': () => saveFile(`nexus-unreadable-${todayKey()}.txt`, store.damagedCopy()),
     'damaged-remove': async () => {
       if (await confirmDialog('The unreadable copy will be deleted. This cannot be undone.', { title: 'Remove the copy?', confirmLabel: 'Remove' })) store.discardDamagedCopy();

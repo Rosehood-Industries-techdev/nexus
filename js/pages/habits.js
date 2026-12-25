@@ -1,7 +1,8 @@
 import { store } from '../store.js';
 import { html, icon, empty, openForm, ring } from '../ui.js';
-import { todayKey, addDays, parseKey, pct, plural } from '../util.js';
+import { todayKey, addDays, parseKey, pct, plural, fmtTime } from '../util.js';
 import { isDone, toggleDay, currentStreak, bestStreak, completionRate, weekCount, isDueToday, streakUnit } from '../logic/habits.js';
+import { canRemind, reminderSaved } from '../reminders.js';
 import { pageHeader, primaryButton, stat, removeWithUndo, openFromParams } from './common.js';
 
 export const HABIT_COLORS = { violet: 'Violet', blue: 'Blue', emerald: 'Green', amber: 'Amber', rose: 'Rose', cyan: 'Cyan' };
@@ -12,6 +13,8 @@ const fields = [
   { name: 'color', label: 'Colour', type: 'select', options: HABIT_COLORS, half: true },
   { name: 'frequency', label: 'How often', type: 'select', options: { daily: 'Every day', weekly: 'Some days each week' }, half: true },
   { name: 'target', label: 'Days per week', type: 'number', min: 1, max: 7, half: true, hint: 'Only used for weekly habits.' },
+  // Only the phone app can show reminders.
+  ...(canRemind ? [{ name: 'remindAt', label: 'Remind me at', type: 'time', hint: 'Skipped on days you have already done it, or once a weekly habit has met its target.' }] : []),
   { name: 'why', label: 'Why it matters to you', type: 'textarea', rows: 2, placeholder: 'A reason you can come back to on hard days' },
 ];
 
@@ -24,6 +27,7 @@ function edit(habit) {
     onSubmit: data => {
       const record = { ...data, target: Math.min(7, Math.max(1, Number(data.target) || 1)) };
       habit ? store.update('habits', habit.id, record) : store.add('habits', { ...record, completions: [] });
+      if (data.remindAt && data.remindAt !== habit?.remindAt) setTimeout(() => reminderSaved(data.remindAt), 0);
     },
     onDelete: habit ? () => removeWithUndo('habits', habit.id, `“${habit.name}”`) : null,
   });
@@ -47,7 +51,7 @@ function card(h, today) {
         <h3><button class="link" data-action="edit" data-id="${h.id}">${h.name}</button></h3>
         <span class="streak ${streak ? 'hot' : ''}" title="Best: ${plural(bestStreak(h), unit)}">${icon('flame')} ${streak}</span>
       </div>
-      <p class="muted small">${h.category ? `${h.category} · ` : ''}${h.frequency === 'weekly' ? `${weekCount(h, today)} of ${h.target} days this week` : 'Every day'} · ${completionRate(h, 30, today)}% last 30 days</p>
+      <p class="muted small">${h.category ? `${h.category} · ` : ''}${h.frequency === 'weekly' ? `${weekCount(h, today)} of ${h.target} days this week` : 'Every day'} · ${completionRate(h, 30, today)}% last 30 days${h.remindAt ? html` · <span title="Reminder">${icon('bell')} ${fmtTime(h.remindAt)}</span>` : ''}</p>
       <div class="week-strip" role="group" aria-label="Last 7 days">
         ${days.map(d => {
           const on = isDone(h, d);

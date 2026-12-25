@@ -9,6 +9,7 @@
 // At start-up the newer of the two wins, so an interrupted write never loses data.
 
 const cap = globalThis.capacitorExports;
+export const capacitor = cap;
 export const isNative = Boolean(cap?.Capacitor?.isNativePlatform?.());
 
 const Filesystem = isNative ? cap.registerPlugin('Filesystem') : null;

@@ -1,8 +1,9 @@
 import { store } from '../store.js';
-import { html, icon, empty, openForm, toast } from '../ui.js';
-import { todayKey, relDay, uid, addDays, daysBetween, fmtDate } from '../util.js';
+import { html, icon, empty, openForm, toast, fieldError } from '../ui.js';
+import { todayKey, relDay, uid, addDays, daysBetween, fmtDate, fmtTime } from '../util.js';
 import { PRIORITIES, REPEATS, taskView, sortTasks, isOverdue, nextOccurrence, subtaskProgress } from '../logic/tasks.js';
 import { refresh } from '../app.js';
+import { canRemind, reminderSaved } from '../reminders.js';
 import { pageHeader, primaryButton, segmented, removeWithUndo, openFromParams } from './common.js';
 
 const VIEWS = { today: 'Today', upcoming: 'Upcoming', someday: 'No date', all: 'All open', done: 'Done' };
@@ -14,6 +15,8 @@ const fields = [
   { name: 'priority', label: 'Priority', type: 'select', options: PRIORITIES, half: true },
   { name: 'project', label: 'Project or area', half: true, placeholder: 'e.g. Work', list: 'project-list' },
   { name: 'repeat', label: 'Repeat', type: 'select', options: REPEATS, half: true },
+  // Only the phone app can show reminders.
+  ...(canRemind ? [{ name: 'remindAt', label: 'Remind me at', type: 'time', hint: 'On the due date.' }] : []),
   { name: 'subtasks', label: 'Checklist', type: 'textarea', rows: 3, placeholder: 'One step per line', hint: 'Each line becomes a step you can tick off.' },
   { name: 'notes', label: 'Notes', type: 'textarea', rows: 3 },
 ];
@@ -33,9 +36,11 @@ function edit(task, defaults = {}) {
     fields,
     values: task ? { ...task, subtasks: (task.subtasks || []).map(s => s.title).join('\n') } : { priority: 'medium', repeat: 'none', ...defaults },
     submitLabel: task ? 'Save changes' : 'Add task',
-    onSubmit: data => {
+    onSubmit: (data, form) => {
+      if (data.remindAt && !data.due) return fieldError(form, 'due', 'Pick a due date for the reminder.');
       const record = { ...data, subtasks: toSubtasks(data.subtasks, task?.subtasks) };
       task ? store.update('tasks', task.id, record) : store.add('tasks', { ...record, status: 'todo' });
+      if (data.remindAt && (data.remindAt !== task?.remindAt || data.due !== task?.due)) setTimeout(() => reminderSaved(data.remindAt, data.due), 0);
     },
     onDelete: task ? () => removeWithUndo('tasks', task.id, 'Task') : null,
   });
@@ -80,6 +85,7 @@ export function taskRow(t, { compact = false } = {}) {
       <button class="task-title link" data-action="edit" data-id="${t.id}">${t.title}</button>
       <div class="task-meta">
         ${t.due ? html`<span class="${overdue ? 'overdue' : ''}">${icon('calendar')} ${overdue ? 'Overdue · ' : ''}${relDay(t.due)}</span>` : ''}
+        ${t.remindAt && t.due && !done ? html`<span title="Reminder">${icon('bell')} ${fmtTime(t.remindAt)}</span>` : ''}
         ${t.priority === 'high' && !done ? html`<span class="pill high">High</span>` : ''}
         ${t.project ? html`<span>${t.project}</span>` : ''}
         ${t.repeat && t.repeat !== 'none' ? html`<span title="${REPEATS[t.repeat]}">↻ ${REPEATS[t.repeat].replace('Every ', '')}</span>` : ''}

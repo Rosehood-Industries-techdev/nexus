@@ -384,7 +384,7 @@ select { appearance: none; padding-right: 34px; background-image: url("data:imag
 .task.done .task-title { text-decoration: line-through; color: var(--faint); }
 .task-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 3px; color: var(--muted); font-size: 12.5px; }
 .task-meta:empty { display: none; }
-.task-meta .icon { width: 13px; height: 13px; vertical-align: -2px; }
+.task-meta .icon, .habit-main p .icon { width: 13px; height: 13px; vertical-align: -2px; }
 .task-meta .overdue { color: var(--bad); font-weight: 550; }
 .subtasks { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .subtasks li { display: flex; align-items: center; gap: 9px; font-size: 13.5px; }

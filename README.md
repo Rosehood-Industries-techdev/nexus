@@ -2,7 +2,7 @@
 
 Your private, offline home for learning, habits, health and money.
 
-- **Mind:** books, skills, languages (CEFR levels), certificates with expiry reminders
+- **Mind:** books, skills, languages (CEFR levels), certificates with expiry warnings
 - **Journal:** notes with Markdown and autosave, a daily journal template, tasks with checklists and repeats, habits with streaks and a 16-week heatmap
 - **Health:** workouts with exercises, sets and weights; a muscle map with a male or female figure; meals with calorie and protein targets; personal records (best lifts are detected automatically); weight tracking
 - **Wealth:** income and spending by month, cash-flow chart, category budgets, and a 50/30/20 check
@@ -40,6 +40,7 @@ When you change any file, bump `CACHE` in `sw.js` (for example `nexus-v2`) so in
 
 The same code runs as an installable Android app, built with [Capacitor](https://capacitorjs.com). The app is fully offline:
 
+- **Reminders.** Tasks and habits can have a reminder time. The phone shows them itself, with Nexus closed and no internet. They are set 30 days ahead each time the app opens (`js/reminders.js`). Android asks for permission to show notifications, and separately for "Alarms & reminders" to show them on the minute.
 - **No internet permission.** The app asks for none, so Android itself stops it from going online.
 - **Two copies of your data on the phone.** Every change is saved to the WebView's `localStorage` and to a file in the app's private storage (`nexus-data.json`, plus the copy before the last save). Android can clear WebView storage when space runs low; it does not touch the file. At start-up the newer copy wins.
 - **No cloud backup.** Android's automatic Google Drive backup is turned off (`allowBackup="false"`).

@@ -8,6 +8,7 @@ import { taskView, sortTasks, nextDue, nextOccurrence, isOverdue, doneOn } from 
 import { monthTotals, cashflow, budgetProgress, rule503020, balance } from '../js/logic/money.js';
 import { estimate1RM, muscleLoad, bestLifts, workoutVolume, mealTotals, convertWeight } from '../js/logic/fitness.js';
 import { computeXP, levelInfo, xpForNext, achievementStatus } from '../js/logic/leveling.js';
+import { upcomingReminders, currentReminderIds, reminderId, REMINDER_LIMIT } from '../js/logic/reminders.js';
 import { sampleData } from '../js/sample.js';
 
 const T = '2026-12-16'; // a Wednesday
@@ -183,6 +184,39 @@ test('"done today" follows the local clock, also just after midnight', () => {
   assert.equal(doneOn({ status: 'done', completedAt: early }, T), true);
   assert.equal(doneOn({ status: 'done', completedAt: early }, '2026-12-15'), false);
   assert.equal(doneOn({ status: 'todo', completedAt: null }, T), false);
+});
+
+test('reminders: tasks on their due date, habits on the days still needed', () => {
+  const now = new Date(2026, 11, 16, 12, 0); // Wednesday noon
+  const state = {
+    ...blankState(),
+    tasks: [
+      { id: 'a', title: 'Later today', due: T, remindAt: '18:30', status: 'todo' },
+      { id: 'b', title: 'Passed', due: T, remindAt: '08:00', status: 'todo' },
+      { id: 'c', title: 'Done', due: T, remindAt: '18:30', status: 'done' },
+      { id: 'd', title: 'No time', due: T, remindAt: '', status: 'todo' },
+      { id: 'e', title: 'No date', due: '', remindAt: '18:30', status: 'todo' },
+      { id: 'f', title: 'Far off', due: '2027-06-01', remindAt: '09:00', status: 'todo' },
+    ],
+  };
+  const list = upcomingReminders(state, now);
+  assert.deepEqual(list.map(r => r.title), ['Later today', 'Far off']);
+  assert.equal(list[0].at.getTime(), new Date(2026, 11, 16, 18, 30).getTime(), 'on the local clock');
+  assert.deepEqual([...currentReminderIds(state, now)].sort(), [reminderId('a', T), reminderId('b', T)].sort());
+
+  const daily = { id: 'h', name: 'Walk', frequency: 'daily', remindAt: '18:00', completions: [] };
+  const days = h => upcomingReminders({ ...blankState(), habits: [h] }, now).map(r => dateKey(r.at));
+  assert.equal(days(daily).length, 30);
+  assert.equal(days(daily)[0], T);
+  assert.equal(days({ ...daily, completions: [T] })[0], '2026-12-17', 'done today: no reminder today');
+  const weekly = { ...daily, frequency: 'weekly', target: 2, completions: ['2026-12-14', '2026-12-15'] };
+  assert.equal(days(weekly)[0], '2026-12-21', 'target met: quiet until next Monday');
+
+  const many = Array.from({ length: 20 }, (_, i) => ({ ...daily, id: `h${i}` }));
+  const all = upcomingReminders({ ...blankState(), habits: many }, now);
+  assert.equal(all.length, REMINDER_LIMIT);
+  assert.equal(new Set(all.map(r => r.id)).size, all.length, 'ids do not clash');
+  assert.ok(all.every(r => Number.isInteger(r.id) && r.id > 0 && r.id < 2 ** 31));
 });
 
 test('money totals, budgets and the 50/30/20 check', () => {
