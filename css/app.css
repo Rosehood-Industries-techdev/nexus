@@ -310,6 +310,31 @@ select { appearance: none; padding-right: 34px; background-image: url("data:imag
 
 .quick-add .icon-btn { margin: 0 -4px 0 -10px; }
 
+/* ---------- Bank statements ---------- */
+.st-months { margin-top: 10px; }
+/* The page has its own Save button; the + would sit on top of it. */
+body:has(.st-stats) .fab { display: none; }
+.st-steps { margin: 0 0 18px; padding-left: 20px; display: grid; gap: 8px; }
+.st-note { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.st-note .icon, .good-text > .icon { width: 16px; height: 16px; flex: none; vertical-align: -3px; }
+.st-warn { margin: 12px 0; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); font-size: 13.5px; }
+.st-stats { margin-top: 18px; }
+.st-left { margin: 6px 0 0; padding-left: 18px; overflow-wrap: anywhere; }
+.st-done { display: flex; align-items: center; gap: 10px; }
+.st-done .icon { color: var(--good); flex: none; }
+.st-list { margin: 0; padding: 0; list-style: none; }
+.st-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto 210px; align-items: center; gap: 6px 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.st-list li:first-child { border-top: 0; padding-top: 0; }
+.st-off { opacity: .6; }
+.st-tick { display: flex; align-items: center; gap: 12px; min-width: 0; cursor: pointer; }
+.st-tick input { flex: none; width: 20px; height: 20px; accent-color: var(--accent); }
+.st-what { display: flex; flex-direction: column; min-width: 0; }
+.st-what strong { font-weight: 600; overflow-wrap: anywhere; }
+.st-amount { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.st-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.st-wide { grid-column: 1 / 3; grid-row: 2; }
+.st-save { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+
 /* ---------- Lock screen and backup reminder ---------- */
 #lock { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: calc(24px + var(--safe-top)) calc(24px + var(--safe-right)) calc(24px + var(--safe-bottom)) calc(24px + var(--safe-left)); border: 0; overflow-y: auto; background: var(--bg); color: var(--text); }
 #lock[open] { display: grid; place-items: center; }
@@ -752,6 +777,13 @@ select { appearance: none; padding-right: 34px; background-image: url("data:imag
   .tx-table th:nth-child(3), .tx-table td:nth-child(3) { display: none; }
   .tx-table td:first-child { white-space: nowrap; }
   .tx-cat { display: block; }
+  .st-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .st-list li > select, .st-list li > .st-buttons, .st-wide { grid-column: 1 / -1; grid-row: auto; }
+  .st-list li > .st-buttons { justify-content: flex-start; }
+  .st-save .btn { width: 100%; }
+  .st-months { font-size: 13px; }
+  .st-months :is(th, td) { padding-inline: 4px; }
+  .st-months :is(th, td):nth-child(2) { display: none; }
   .ex-row { grid-template-columns: 1fr 1fr 1fr 34px; padding: 10px; border-radius: 10px; background: var(--surface-2); }
   .ex-row [name="ex-name"], .ex-row [name="ex-muscle"] { grid-column: span 2; }
   .level-hero { flex-direction: column; text-align: center; }

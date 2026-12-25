@@ -1,7 +1,7 @@
 // Money rules: monthly totals, cash flow history and budget progress.
 import { monthKey, addMonths, sum } from '../util.js';
 
-export const EXPENSE_CATEGORIES = ['Housing', 'Groceries', 'Dining', 'Transport', 'Utilities', 'Health', 'Shopping', 'Entertainment', 'Subscriptions', 'Education', 'Travel', 'Savings', 'Other'];
+export const EXPENSE_CATEGORIES = ['Housing', 'Groceries', 'Dining', 'Transport', 'Utilities', 'Health', 'Shopping', 'Entertainment', 'Subscriptions', 'Education', 'Travel', 'Savings', 'Bank fees', 'Other'];
 export const INCOME_CATEGORIES = ['Salary', 'Freelance', 'Business', 'Investments', 'Gifts', 'Other'];
 export const BUDGET_KINDS = { need: 'Need', want: 'Want', saving: 'Saving' };
 export const RULE_503020 = { need: 50, want: 30, saving: 20 };

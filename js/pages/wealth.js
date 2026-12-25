@@ -16,7 +16,7 @@ const txFields = type => [
   { name: 'date', label: 'Date', type: 'date', required: true, half: true, more: true },
 ];
 
-function editTx(tx, defaults = {}) {
+export function editTx(tx, defaults = {}) {
   const type = defaults.type || 'expense';
   // Start on the category used last, which is often the right one.
   const last = store.state.transactions.find(t => t.type === type)?.category;
@@ -81,7 +81,7 @@ export default {
     });
     if (!state.transactions.length && !state.budgets.length) {
       return html`${header}${empty({ iconName: 'wallet', title: 'Get a clear view of your money', text: 'Add your income and a few expenses, then set budgets for the categories that matter.', action: { id: 'expense', label: 'Add your first expense' } })}
-        <div class="center"><button class="btn" data-action="income">${icon('plus')} Add income</button></div>`;
+        <div class="center"><button class="btn" data-action="income">${icon('plus')} Add income</button> <a class="btn" href="#/statements">${icon('bank')} Use a bank statement</a></div>`;
     }
 
     return html`

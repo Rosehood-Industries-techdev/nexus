@@ -3,5 +3,5 @@ export const COLLECTIONS = [
   'books', 'skills', 'languages', 'certificates',
   'notes', 'tasks', 'habits',
   'workouts', 'meals', 'records', 'weights',
-  'transactions', 'budgets', 'sessions',
+  'transactions', 'budgets', 'bankRules', 'sessions',
 ];

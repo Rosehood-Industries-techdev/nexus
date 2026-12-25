@@ -21,17 +21,18 @@ import body from './pages/body.js';
 import meals from './pages/meals.js';
 import records from './pages/records.js';
 import wealth from './pages/wealth.js';
+import statements from './pages/statements.js';
 import leveling from './pages/leveling.js';
 import settings from './pages/settings.js';
 
-export const PAGES = { dashboard, books, skills, languages, certificates, notes, tasks, habits, workouts, body, meals, records, wealth, leveling, settings };
+export const PAGES = { dashboard, books, skills, languages, certificates, notes, tasks, habits, workouts, body, meals, records, wealth, statements, leveling, settings };
 
 const NAV = [
   { page: 'dashboard', icon: 'home', label: 'Dashboard' },
   { group: 'Mind', items: [['books', 'book', 'Books'], ['skills', 'spark', 'Skills'], ['languages', 'globe', 'Languages'], ['certificates', 'award', 'Certificates']] },
   { group: 'Journal', items: [['notes', 'note', 'Notes'], ['tasks', 'check', 'Tasks'], ['habits', 'flame', 'Habits']] },
   { group: 'Health', items: [['workouts', 'dumbbell', 'Workouts'], ['body', 'body', 'Body'], ['meals', 'meal', 'Meals'], ['records', 'trophy', 'Records']] },
-  { group: 'Progress', items: [['wealth', 'wallet', 'Wealth'], ['leveling', 'zap', 'Leveling']] },
+  { group: 'Progress', items: [['wealth', 'wallet', 'Wealth'], ['statements', 'bank', 'Statements'], ['leveling', 'zap', 'Leveling']] },
 ];
 // Bottom bar on phones: [first page to open, icon, label, group in NAV]. The group's other pages are tabs at the top of the page.
 // Without a group, the button is for that page alone, which is then left out of its group's tabs.

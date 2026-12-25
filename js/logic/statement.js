@@ -1,0 +1,376 @@
+// Reads a bank statement saved as CSV and compares it with what was logged. Nothing here changes any data.
+// Every bank lays its file out differently, so columns are found by their names, or by what is in them.
+import { daysBetween } from '../util.js';
+
+export const SKIP = 'skip'; // instead of a category: money moved between the user's own accounts
+const cents = n => Math.round((Number(n) || 0) * 100);
+
+/* ---------- File to rows ---------- */
+export function decodeText(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const start = String.fromCharCode(...bytes.slice(0, 4));
+  if (start === '%PDF') throw new Error('This is a PDF. Nexus can only read CSV statements for now.');
+  if (start.startsWith('PK') || start.startsWith('\xD0\xCF')) throw new Error('This is an Excel file. Open it in a spreadsheet app and save it as CSV first.');
+  if (bytes[0] === 0xFF && bytes[1] === 0xFE) return new TextDecoder('utf-16le').decode(bytes);
+  if (bytes[0] === 0xFE && bytes[1] === 0xFF) return new TextDecoder('utf-16be').decode(bytes);
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); }
+}
+
+function splitRows(text, delimiter, quotes = true) {
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let quoted = false;
+  const endCell = () => { row.push(cell.trim().replace(/^'(.*)'$/, '$1').trim()); cell = ''; };
+  const endRow = () => { endCell(); if (row.some(Boolean)) rows.push(row); row = []; };
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (text[i + 1] === '"') { cell += '"'; i += 1; } else quoted = false;
+    } else if (c === '"' && quotes && !cell.trim()) { quoted = true; cell = ''; } else if (c === delimiter) endCell();
+    else if (c === '\n') endRow();
+    else if (c !== '\r') cell += c;
+  }
+  // A quote that never closes swallowed the rest of the file: read it again as plain text.
+  if (quoted) return splitRows(text, delimiter, false);
+  endRow();
+  return rows;
+}
+
+export function parseCsv(text) {
+  const clean = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  const sample = clean.split('\n').slice(0, 60).join('\n');
+  const score = delimiter => {
+    const counts = {};
+    for (const row of splitRows(sample, delimiter)) if (row.length > 1) counts[row.length] = (counts[row.length] || 0) + 1;
+    return Math.max(0, ...Object.entries(counts).map(([columns, times]) => times * columns));
+  };
+  const best = [',', ';', '\t', '|'].map(d => [score(d), d]).sort((a, b) => b[0] - a[0])[0];
+  return best[0] ? splitRows(clean, best[1]) : [];
+}
+
+/* ---------- Dates and amounts ---------- */
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const AFRIKAANS = { mrt: 3, mei: 5, okt: 10, des: 12 };
+
+/** Reads a date as YYYY-MM-DD, or null. `order` says how to read 03/04/2026: 'dmy' or 'mdy'. */
+export function parseDate(value, order = 'dmy') {
+  const s = String(value ?? '').trim();
+  let y; let m; let d; let match;
+  if ((match = s.match(/^(\d{4})[-/. ]?(\d{2})[-/. ]?(\d{2})(?:[T ].*)?$/))) [, y, m, d] = match.map(Number);
+  else if ((match = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})(?:[T ,].*)?$/))) {
+    [, d, m, y] = match.map(Number);
+    if (order === 'mdy') [d, m] = [m, d];
+  } else if ((match = s.match(/^(\d{1,2})[-/ .]*([A-Za-z]{3,9})[-/ .,]*(\d{4}|\d{2})(?:[T ].*)?$/))) {
+    d = Number(match[1]);
+    y = Number(match[3]);
+    const name = match[2].slice(0, 3).toLowerCase();
+    m = MONTHS.indexOf(name) + 1 || AFRIKAANS[name];
+  } else return null;
+  if (y < 100) y += 2000;
+  const date = new Date(y, m - 1, d);
+  if (!m || y < 1990 || y > 2100 || date.getMonth() !== m - 1 || date.getDate() !== d) return null;
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+/** Reads "R 1 234,56", "(50.00)", "50.00 Dr" and the like. `sign` is -1 or 1 only if the text itself says so. */
+export function parseAmount(value) {
+  let s = String(value ?? '').trim();
+  if (!s) return null;
+  let sign = 0;
+  const side = s.match(/\s*(dr|cr|dt|kt)\.?$/i);
+  if (side) { sign = /^(dr|dt)$/i.test(side[1]) ? -1 : 1; s = s.slice(0, side.index); }
+  if (/^\(.*\)$/.test(s)) { sign = -1; s = s.slice(1, -1); }
+  s = s.replace(/^([-+\u2212]?)\s*(?:ZAR|R|USD|EUR|GBP|[$€£])\s*/i, '$1').replace(/[\s\u00A0\u202F']/g, '');
+  if (/^[-\u2212]|[-\u2212]$/.test(s)) sign = -1;
+  else if (/^\+/.test(s)) sign = 1;
+  s = s.replace(/^[-+\u2212]|[-+\u2212]$/g, '');
+  if (!/^\d[\d.,]*$|^[.,]\d+$/.test(s)) return null;
+  // The last separator is the decimal one, unless exactly three digits follow it ("1,234").
+  const last = Math.max(s.lastIndexOf('.'), s.lastIndexOf(','));
+  const decimals = last >= 0 && s.length - last - 1 !== 3 ? last : -1;
+  const whole = (decimals >= 0 ? s.slice(0, decimals) : s).replace(/[.,]/g, '');
+  const number = Number(`${whole || 0}.${decimals >= 0 ? s.slice(decimals + 1) || 0 : 0}`);
+  return Number.isFinite(number) ? { value: number * (sign || 1), sign } : null;
+}
+
+/* ---------- Finding the columns ---------- */
+export const COLUMN_ROLES = { date: 'Date', text: 'Description', amount: 'Amount', in: 'Money in', out: 'Money out', side: 'Debit or credit', fee: 'Fee', balance: 'Balance', category: 'Category' };
+// Tried in order, so "Transaction Date" wins over "Posting Date".
+const NAMES = {
+  date: [/^transaction date$/, /^date$/, /date|datum/],
+  text: [/^description$/, /description|beskrywing/, /narrative|details|particulars|memo|payee|reference/],
+  side: [/^(debit ?\/ ?credit|credit ?\/ ?debit|dr ?\/ ?cr|cr ?\/ ?dr|type|transaction type)$/],
+  in: [/^(money|paid) in$/, /^credits?( amount)?$/, /^deposits?$/],
+  out: [/^(money|paid) out$/, /^debits?( amount)?$/, /^withdrawals?$/],
+  fee: [/^fees?$/],
+  balance: [/balance|saldo/],
+  category: [/^category$/, /category|kategorie/],
+  amount: [/^(transaction )?amount$/, /amount|bedrag|^value$/],
+};
+const plain = cell => String(cell).toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z/ ]/g, ' ').replace(/\s+/g, ' ').trim();
+
+function columnsByName(cells) {
+  const names = cells.map(plain);
+  const columns = {};
+  const used = new Set();
+  for (const [role, patterns] of Object.entries(NAMES)) {
+    for (const pattern of patterns) {
+      const i = names.findIndex((name, at) => !used.has(at) && name.length < 40 && pattern.test(name));
+      if (i < 0) continue;
+      columns[role] = i;
+      used.add(i);
+      break;
+    }
+  }
+  return columns;
+}
+
+function columnsByContent(rows) {
+  const width = Math.max(0, ...rows.map(r => r.length));
+  const stats = Array.from({ length: width }, (_, i) => {
+    const cells = rows.map(r => r[i]).filter(Boolean);
+    const share = test => (cells.length ? cells.filter(test).length / rows.length : 0);
+    return { i, dates: share(c => parseDate(c)), money: share(c => parseAmount(c) && !parseDate(c)), decimals: share(c => /[.,]\d{1,2}\D*$/.test(c) && parseAmount(c)), letters: cells.reduce((n, c) => n + c.replace(/[^a-z]/gi, '').length, 0) };
+  });
+  const columns = {};
+  const date = stats.filter(s => s.dates > 0.5).sort((a, b) => b.dates - a.dates)[0];
+  if (date) columns.date = date.i;
+  const free = stats.filter(s => s !== date);
+  const decimals = free.filter(s => s.decimals > 0.3);
+  const money = decimals.length ? decimals : free.filter(s => s.money > 0.5);
+  if (money.length) columns.amount = money[0].i;
+  if (money.length > 1) columns.balance = money.at(-1).i;
+  const text = free.filter(s => !money.includes(s) && s.letters).sort((a, b) => b.letters - a.letters)[0];
+  if (text) columns.text = text.i;
+  return columns;
+}
+
+/** Works out the layout: { header, first (row the lines start at), columns, order }. Any of it can be corrected. */
+export function findLayout(rows) {
+  let header = -1;
+  let columns = {};
+  rows.slice(0, 40).forEach((cells, i) => {
+    const found = columnsByName(cells);
+    const useful = found.date !== undefined && (found.amount ?? found.in ?? found.out) !== undefined;
+    if (useful && Object.keys(found).length > Object.keys(columns).length) { header = i; columns = found; }
+  });
+  const body = rows.slice(header + 1);
+  if (header < 0) columns = columnsByContent(body.filter(r => r.some(c => parseDate(c) || parseDate(c, 'mdy'))));
+  // "Debit" and "Credit" columns sometimes hold words, and "Type" columns something unrelated.
+  if (columns.side !== undefined && !body.some(r => /^(d|c|dr|cr|debit|credit)$/i.test(r[columns.side] || ''))) delete columns.side;
+  const reads = order => body.filter(r => parseDate(r[columns.date], order)).length;
+  return { header, first: header + 1, columns, order: reads('mdy') > reads('dmy') ? 'mdy' : 'dmy', flip: false };
+}
+
+/* ---------- Rows to statement lines ---------- */
+/**
+ * Lines are { date, text, amount (negative is money out), fee }, oldest first.
+ * `balance` says whether the bank's running balance agrees with them, so missing rows show up.
+ */
+export function readLines(rows, { first, columns, order, flip }) {
+  const get = (row, role) => (columns[role] === undefined ? undefined : row[columns[role]]);
+  const entries = [];
+  const leftOut = [];
+  let signsSeen = columns.in !== undefined || columns.out !== undefined || columns.side !== undefined;
+  for (const row of rows.slice(first)) {
+    const date = parseDate(get(row, 'date'), order);
+    const amount = parseAmount(get(row, 'amount'));
+    const moneyIn = parseAmount(get(row, 'in'));
+    const moneyOut = parseAmount(get(row, 'out'));
+    const fee = Math.abs(parseAmount(get(row, 'fee'))?.value || 0);
+    const balance = parseAmount(get(row, 'balance'))?.value;
+    let net = 0;
+    if (moneyIn || moneyOut) net = Math.abs(moneyIn?.value || 0) - Math.abs(moneyOut?.value || 0);
+    else if (amount) {
+      net = amount.value;
+      if (amount.sign) signsSeen = true;
+      const side = String(get(row, 'side') || '');
+      if (/^(d|dr|debit)$/i.test(side)) net = -Math.abs(net);
+      else if (/^(c|cr|credit)$/i.test(side)) net = Math.abs(net);
+    }
+    if (!date || (!net && !fee)) {
+      // An opening or closing balance is not a payment, so it is not worth mentioning.
+      if (!(balance !== undefined && !amount && !moneyIn && !moneyOut) && !/balance/i.test(row.join(' '))) leftOut.push(row.filter(Boolean).join(' · '));
+      continue;
+    }
+    entries.push({ date, text: String(get(row, 'text') || '').replace(/\s+/g, ' ').trim() || 'No description', group: String(get(row, 'category') || '').trim(), net, fee, balance });
+  }
+  if (entries.length > 1 && entries[0].date > entries.at(-1).date) entries.reverse();
+
+  let noSigns = false;
+  if (!signsSeen && entries.length) {
+    // Every amount is written without a plus or minus. The balance going up or down tells them apart.
+    const step = i => cents(entries[i].balance) - cents(entries[i - 1].balance);
+    const usable = entries.length > 2 && entries.every(e => e.balance !== undefined);
+    const agrees = usable ? entries.slice(1).filter((e, i) => Math.abs(step(i + 1)) === cents(e.net)).length : 0;
+    if (usable && agrees >= (entries.length - 1) * 0.8) entries.forEach((e, i) => { if (!i || step(i) < 0) e.net = -Math.abs(e.net); });
+    else { noSigns = true; entries.forEach(e => { e.net = -Math.abs(e.net); }); }
+  }
+  if (flip) entries.forEach(e => { e.net = -e.net; });
+
+  const lines = entries.flatMap(e => [
+    ...(e.net ? [{ date: e.date, text: e.text, ...(e.group ? { group: e.group } : {}), amount: cents(e.net) / 100, fee: false }] : []),
+    ...(e.fee ? [{ date: e.date, text: `${e.text} (bank fee)`, amount: -cents(e.fee) / 100, fee: true }] : []),
+  ]);
+  return { lines, leftOut, noSigns, balance: checkBalance(entries) };
+}
+
+function checkBalance(entries) {
+  const rows = entries.filter(e => e.balance !== undefined);
+  if (rows.length < 2 || rows.length < entries.length) return null;
+  const breaks = list => list.slice(1).filter((e, i) => cents(list[i].balance) + cents(e.net) - cents(e.fee) !== cents(e.balance)).map(e => e.date);
+  // A single day's lines can be newest first even when the days are not.
+  const straight = breaks(rows);
+  const byDay = Object.values(Object.groupBy ? Object.groupBy(rows, e => e.date) : rows.reduce((g, e) => ({ ...g, [e.date]: [...(g[e.date] || []), e] }), {})).flatMap(day => [...day].reverse());
+  const reversed = breaks(byDay);
+  return { gaps: straight.length <= reversed.length ? straight : reversed };
+}
+
+/* ---------- Telling lines apart ---------- */
+/** The same line gets the same key in every download, so importing a statement twice adds nothing twice. */
+export function withKeys(lines, account) {
+  const seen = {};
+  const name = account.trim().toLowerCase().replaceAll('|', ' ');
+  return lines.map(line => {
+    const base = `${line.date}|${cents(line.amount)}|${line.text.toLowerCase()}`;
+    seen[base] = (seen[base] || 0) + 1;
+    return { ...line, key: `${name}|${base}|${seen[base]}` };
+  });
+}
+const withoutAccount = key => key.slice(key.indexOf('|') + 1);
+
+/** The name of another account this statement was already saved under, if most of its lines are there. */
+export function savedUnder(lines, transactions) {
+  const tails = new Set(lines.map(l => withoutAccount(l.key)));
+  const mine = lines[0]?.key.split('|')[0];
+  const counts = {};
+  for (const { bank } of transactions) {
+    const name = bank?.split('|')[0];
+    if (bank && name !== mine && tails.has(withoutAccount(bank))) counts[name] = (counts[name] || 0) + 1;
+  }
+  return Object.keys(counts).find(name => counts[name] > lines.length / 2) || null;
+}
+
+const NOISE = /\b(pos|purchase|purch|card|debit|credit|order|payment|pmt|eft|to|from|at|the|pty|ltd|online|banking|app|ref|no|local|international|za|zaf|rsa|south|africa|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\b/g;
+const words = text => String(text || '').toLowerCase().replace(/[^a-z&' ]/g, ' ').replace(/['&]/g, '').replace(NOISE, ' ').split(/\s+/).filter(w => w.length > 2);
+/** "POS PURCHASE CHECKERS SANDTON 4412*1234" and "Checkers Sandton 12 Jan" are the same shop. */
+export const shopKey = text => words(text).slice(0, 2).join(' ') || String(text || '').toLowerCase().trim();
+
+/* ---------- Comparing with what was logged ---------- */
+const typeOf = line => (line.amount < 0 ? 'expense' : 'income');
+
+/**
+ * Sorts every statement line and every logged item in its period into:
+ *   saved: already ticked off before      matched: [{ line, tx }] same amount within four days
+ *   similar: [{ line, tx }] probably the same, but the amount differs
+ *   missing: lines nobody logged          extra: logged, but not on the statement
+ * `apart` holds "key>id" pairs the user said are different.
+ */
+export function compare(lines, transactions, { apart = new Set() } = {}) {
+  const account = lines[0]?.key.split('|')[0];
+  const keys = new Set(transactions.map(t => t.bank).filter(Boolean));
+  const saved = lines.filter(l => keys.has(l.key));
+  let open = lines.filter(l => !keys.has(l.key));
+  let free = transactions.filter(t => !t.bank && !(t.notIn || []).includes(account));
+  const shares = (line, tx) => { const a = new Set(words(line.text)); return words(`${tx.note} ${tx.category}`).some(w => a.has(w)); };
+
+  const pair = (test, maxDays) => {
+    const options = [];
+    for (const line of open) {
+      for (const tx of free) {
+        const days = Math.abs(daysBetween(line.date, tx.date));
+        if (days > maxDays || tx.type !== typeOf(line) || apart.has(`${line.key}>${tx.id}`)) continue;
+        const score = test(line, tx);
+        if (score !== null) options.push({ line, tx, score: score + days * 10 - (shares(line, tx) ? 15 : 0) });
+      }
+    }
+    const pairs = [];
+    const usedLines = new Set();
+    const usedTx = new Set();
+    for (const { line, tx } of options.sort((a, b) => a.score - b.score)) {
+      if (usedLines.has(line) || usedTx.has(tx)) continue;
+      usedLines.add(line);
+      usedTx.add(tx);
+      pairs.push({ line, tx });
+    }
+    open = open.filter(l => !usedLines.has(l));
+    free = free.filter(t => !usedTx.has(t));
+    return pairs.sort((a, b) => a.line.date.localeCompare(b.line.date));
+  };
+
+  const matched = pair((line, tx) => (cents(tx.amount) === Math.abs(cents(line.amount)) ? 0 : null), 4);
+  const similar = pair((line, tx) => {
+    const a = Math.abs(cents(line.amount));
+    const b = cents(tx.amount);
+    const gap = Math.abs(a - b);
+    const rounded = (a % 100 === 0 || b % 100 === 0) && gap < 100 && a >= 2000;
+    return rounded || gap <= a * 0.02 || (shares(line, tx) && gap <= Math.max(a, b) / 2) ? (gap / Math.max(a, b)) * 100 : null;
+  }, 3);
+  const from = lines[0]?.date;
+  const to = lines.at(-1)?.date;
+  const extra = free.filter(t => t.date >= from && t.date <= to).sort((a, b) => a.date.localeCompare(b.date));
+  return { saved, matched, similar, missing: open, extra };
+}
+
+/* ---------- Suggesting a category ---------- */
+const HINTS = [
+  [SKIP, /\b(own account|between accounts|inter ?account|internal transfer|transfer (to|from) (cheque|current|credit card))\b/],
+  ['Bank fees', /\b(fees?|service charge|monthly charge|admin charge|bank charges?)\b/],
+  ['Dining', /\b(uber ?eats|mr ?d( food)?|kfc|nando'?s?|steers|debonairs|mcdonald'?s?|spur|wimpy|ocean basket|roman'?s|burger|pizza|coffee|cafe|vida e|starbucks|restaurant|bootlegger|kauai)\b/],
+  ['Groceries', /\b(checkers|shoprite|pick ?n ?pay|pnp|woolworths|spar|superspar|kwikspar|food lover'?s|boxer|usave|makro|sixty ?60|tesco|aldi|lidl|walmart|supermarket)\b/],
+  ['Transport', /\b(uber|bolt|engen|shell|sasol|bp|caltex|totalenergies|astron|petrol|fuel|garage|gautrain|parking|e-?toll|sanral|myciti|prasa)\b/],
+  ['Utilities', /\b(eskom|prepaid elec\w*|electricity|city power|municipal\w*|water|vodacom|vodapay|mtn|telkom|cell ?c|rain|afrihost|webafrica|vumatel|airtime|data bundle|fibre)\b/],
+  ['Subscriptions', /\b(netflix|showmax|spotify|dstv|multichoice|youtube|apple\.com|icloud|google one|disney|audible|amazon prime|microsoft|adobe)\b/],
+  ['Health', /\b(clicks|dis-?chem|pharmacy|doctor|dr|dentist|hospital|medical|discovery health|bonitas|virgin active|planet fitness|gym)\b/],
+  ['Housing', /\b(rent|bond|home loan|levy|levies)\b/],
+  ['Shopping', /\b(takealot|amazon|mr ?price|pep|ackermans|truworths|foschini|edgars|h&m|zara|game|builders|leroy merlin|incredible|superbalist|shein|temu)\b/],
+  ['Entertainment', /\b(ster-?kinekor|nu ?metro|steam|playstation|xbox|computicket|ticketmaster|webtickets)\b/],
+  ['Education', /\b(school|university|unisa|college|tuition|udemy|coursera)\b/],
+  ['Travel', /\b(flysafair|airlink|lift airline|saa|airbnb|booking\.com|hotel|lodge)\b/],
+  ['Savings', /\b(savings?|easy ?equities|satrix|investment|unit trust|tfsa)\b/],
+];
+const INCOME_HINTS = [
+  [SKIP, HINTS[0][1]],
+  [SKIP, /\bfrom savings?\b/], // it was income when it was first earned
+  ['Salary', /\b(salary|salaris|payroll|wages?)\b/],
+  ['Investments', /\b(interest|dividend)\b/],
+];
+
+// The bank's own category names, in Nexus's words. Vague ones ("Transfer", "Uncategorised") are left to the shop name.
+const BANK_GROUPS = [
+  ['Bank fees', /fees?\b|bank charge/], ['Groceries', /grocer|supermarket/], ['Dining', /restaurant|takeaway|take-away|eating|dining|coffee|fast food/],
+  ['Transport', /fuel|petrol|transport|vehicle|car\b|taxi|parking|toll/], ['Utilities', /utilit|electric|water|cellphone|mobile|airtime|internet|telephone|communication/],
+  ['Subscriptions', /subscription|streaming|software/], ['Health', /health|medical|pharmac|doctor|fitness|gym|personal care/], ['Housing', /rent\b|home loan|bond|housing|levies/],
+  ['Education', /educat|school|tuition/], ['Travel', /travel|holiday|accommodation|flights?/], ['Entertainment', /entertain|leisure|gambling|betting|alcohol/],
+  ['Shopping', /shopping|clothing|furniture|electronics|online store|gifts?/], ['Savings', /saving|invest/],
+];
+const BANK_INCOME_GROUPS = [['Salary', /salary|wage/], ['Investments', /interest|dividend|invest/], ['Business', /business/], ['Freelance', /freelance/], ['Gifts', /gift/]];
+const fromBank = (group, type) => {
+  const name = String(group || '').toLowerCase();
+  if (!name) return null;
+  const list = type === 'income' ? BANK_INCOME_GROUPS : BANK_GROUPS;
+  return list.find(([own]) => own.toLowerCase() === name)?.[0] || list.find(([, pattern]) => pattern.test(name))?.[0] || null;
+};
+
+/** `rules` are choices the user made before; `transactions` are past ones to learn from. */
+export function categoryFinder(rules, transactions) {
+  const known = new Map();
+  // Newest first, so keep the first one seen for each shop.
+  for (const t of transactions) {
+    const key = `${t.type}|${shopKey(t.note)}`;
+    if (t.note && t.category && t.category !== 'Other' && !known.has(key)) known.set(key, t.category);
+  }
+  for (const r of rules) known.set(r.key, r.category);
+  return line => {
+    const type = typeOf(line);
+    if (line.fee) return 'Bank fees';
+    const text = line.text.toLowerCase();
+    return known.get(ruleKey(line)) || fromBank(line.group, type) || (type === 'income' ? INCOME_HINTS : HINTS).find(([, pattern]) => pattern.test(text))?.[0] || 'Other';
+  };
+}
+export const ruleKey = line => `${typeOf(line)}|${shopKey(line.text)}`;
+
+/** The logged item a statement line becomes. */
+export const toTransaction = (line, category) => ({ type: typeOf(line), amount: Math.abs(line.amount), category, note: line.text.slice(0, 120), date: line.date, bank: line.key, imported: true });

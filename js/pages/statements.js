@@ -1,0 +1,209 @@
+// Check a bank statement: read the file, compare it with what was logged, and save only what the user agrees to.
+// The file is read on this device and never kept; only the lines that are saved stay in Nexus.
+import { store } from '../store.js';
+import { html, raw, icon, toast } from '../ui.js';
+import { uid, fmtDate, fmtMoney, parseKey, monthKey, plural, sum } from '../util.js';
+import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../logic/money.js';
+import { SKIP, COLUMN_ROLES, decodeText, parseCsv, findLayout, readLines, withKeys, savedUnder, compare, categoryFinder, ruleKey, toTransaction } from '../logic/statement.js';
+import { refresh } from '../app.js';
+import { pageHeader, panel, stat } from './common.js';
+import { editTx } from './wealth.js';
+
+// The open statement. It lives in memory only, until another is chosen or Nexus closes.
+let file = null;      // { name, rows, layout }
+let account = '';
+let chosen = new Map(); // line key -> category picked for that line
+let taught = new Map(); // shop -> category picked, used for its other lines and remembered on saving
+let left = new Set();   // line keys the user unticked
+let apart = new Set();  // "key>id" pairs that are not the same payment
+let opened = new Set(); // which fold-out sections are open
+
+const money = v => fmtMoney(v, store.state.settings.currency);
+const signed = v => `${v < 0 ? '−' : '+'}${money(Math.abs(v))}`;
+
+function start(name, rows) {
+  file = { name, rows, layout: findLayout(rows) };
+  chosen = new Map(); taught = new Map(); left = new Set(); apart = new Set(); opened = new Set();
+  account ||= store.state.transactions.find(t => t.bankAccount)?.bankAccount || 'My account';
+}
+
+/** Everything the page shows, worked out afresh so it always fits the current data. */
+function review() {
+  const { transactions, bankRules } = store.state;
+  const read = readLines(file.rows, file.layout);
+  const lines = withKeys(read.lines, account);
+  const result = compare(lines, transactions, { apart });
+  const suggest = categoryFinder(bankRules, transactions);
+  const ownPick = line => chosen.get(line.key) ?? (line.fee ? undefined : taught.get(ruleKey(line)));
+  const categoryOf = line => ownPick(line) ?? suggest(line);
+  // Lines Nexus itself set aside are folded away; ones the user just picked stay where they are.
+  const aside = result.missing.filter(l => categoryOf(l) === SKIP && ownPick(l) === undefined);
+  const missing = result.missing.filter(l => !aside.includes(l));
+  const adding = missing.filter(l => !left.has(l.key) && categoryOf(l) !== SKIP);
+  return { ...read, ...result, lines, missing, aside, adding, categoryOf };
+}
+
+const categorySelect = (line, current) => {
+  const list = line.amount < 0 ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
+  return html`<select data-change="category" data-key="${line.key}" data-focus-key="cat-${line.key}" aria-label="Category for ${line.text}">
+    ${[...new Set([...list, ...(current === SKIP || list.includes(current) ? [] : [current])])].map(c => html`<option ${c === current ? raw('selected') : ''}>${c}</option>`)}
+    <option value="${SKIP}" ${current === SKIP ? raw('selected') : ''}>Between my accounts (don't count)</option>
+  </select>`;
+};
+const what = (title, date, extra = '') => html`<div class="st-what"><strong>${title}</strong><span class="muted small">${fmtDate(date)}${extra ? ` · ${extra}` : ''}</span></div>`;
+const amountOf = v => html`<span class="st-amount ${v > 0 ? 'good-text' : ''}">${signed(v)}</span>`;
+const fold = (id, title, body) => html`<details class="more" data-fold="${id}" ${opened.has(id) ? raw('open') : ''}><summary>${icon('right')} ${title}</summary>${body}</details>`;
+
+function fixPanel() {
+  const { rows, layout } = file;
+  const width = Math.max(0, ...rows.slice(0, 200).map(r => r.length));
+  const names = Array.from({ length: width }, (_, i) => (layout.header >= 0 && rows[layout.header][i]) || `Column ${i + 1}: ${rows.slice(layout.first).find(r => r[i])?.[i]?.slice(0, 24) || 'empty'}`);
+  return html`<p class="muted small">Pick which column of your file holds what. Banks use either one Amount column, or Money in and Money out.</p>
+    <div class="form-grid">
+      ${Object.entries(COLUMN_ROLES).map(([role, label]) => html`<div class="field half"><label for="col-${role}">${label}</label>
+        <select id="col-${role}" data-change="column" data-role="${role}" data-focus-key="col-${role}"><option value="">Not in this file</option>${names.map((n, i) => html`<option value="${i}" ${layout.columns[role] === i ? raw('selected') : ''}>${n}</option>`)}</select></div>`)}
+      <div class="field half"><label for="col-order">Dates like 03/04 mean</label>
+        <select id="col-order" data-change="order" data-focus-key="col-order"><option value="dmy">Day first (3 April)</option><option value="mdy" ${layout.order === 'mdy' ? raw('selected') : ''}>Month first (March 4)</option></select></div>
+      <label class="check-field"><input type="checkbox" data-change="flip" data-focus-key="flip" ${layout.flip ? raw('checked') : ''}> <span>Swap money in and money out</span></label>
+    </div>`;
+}
+
+const chooseButton = (label, primary = true) => html`<label class="btn ${primary ? 'primary' : ''} file-btn">${icon('up')} ${label}<input type="file" data-change="file" class="sr-only"></label>`;
+
+export default {
+  title: 'Statements',
+  render() {
+    const header = actions => pageHeader({ eyebrow: 'Progress', title: 'Statements', subtitle: 'Check your bank statement against what you logged.', actions });
+    if (!file) {
+      return html`${header()}
+        ${panel('Check a bank statement', html`
+          <ol class="st-steps">
+            <li>In your bank's app or website, download your statement or transaction history as a <strong>CSV</strong> file.</li>
+            <li>Choose that file here. Nexus compares every line with what you logged.</li>
+            <li>Check the result, then save. Nothing changes before that.</li>
+          </ol>
+          ${chooseButton('Choose CSV file')}
+          <p class="muted small st-note">${icon('lock')} The file is read on this device. It is not sent anywhere, and Nexus does not keep a copy.</p>`)}`;
+    }
+
+    const r = review();
+    const { columns } = file.layout;
+    const unreadable = !r.lines.length;
+    if (unreadable) {
+      return html`${header(chooseButton('Choose another file', false))}
+        ${panel(file.name, html`<p>Nexus could not find any payments in this file${columns.date === undefined ? ', because it is not clear which column has the dates' : ''}. Check the columns below, or choose another file.</p>${fixPanel()}`)}`;
+    }
+
+    const months = [...new Set(r.lines.map(l => monthKey(l.date)))];
+    const other = savedUnder(r.lines, store.state.transactions);
+    const newRules = [...taught].filter(([, c]) => c === SKIP).length;
+    const canSave = r.adding.length + r.matched.length + newRules > 0;
+    const allDone = !r.missing.length && !r.similar.length && !r.matched.length;
+    const parts = [r.adding.length && `add ${plural(r.adding.length, 'item')}`, r.matched.length && `tick off ${plural(r.matched.length, 'match', 'matches')}`].filter(Boolean).join(' and ');
+
+    return html`
+      ${header(chooseButton('Choose another file', false))}
+      ${panel(file.name, html`
+        <div class="field"><label for="st-account">Which account is this?</label><input id="st-account" value="${account}" maxlength="40" autocomplete="off" data-change="account" data-focus-key="account">
+          <small class="hint">Use the same name each time, so Nexus knows what it has already seen.</small></div>
+        ${other ? html`<p class="st-warn">This statement was already saved under the account “${other}”. Use that name, or its payments will be added twice.</p>` : ''}
+        ${r.noSigns ? html`<p class="st-warn">This file does not say which payments are money in or money out, so all are shown as spending. Choose the right columns under “Not reading it right?”.</p>` : ''}
+        ${r.balance ? (r.balance.gaps.length
+          ? html`<p class="st-warn">The bank's balance does not add up at ${plural(r.balance.gaps.length, 'place')}, first on ${fmtDate(r.balance.gaps[0])}. A payment may be missing from the file, or a column is wrong.</p>`
+          : html`<p class="good-text small">${icon('tick')} The bank's running balance adds up, so no lines are missing between the first and the last.</p>`) : ''}
+        <div class="table-wrap"><table class="table st-months">
+          <thead><tr><th>Month</th><th class="num">Lines</th><th class="num">In</th><th class="num">Out</th></tr></thead>
+          <tbody>${months.map(m => { const list = r.lines.filter(l => monthKey(l.date) === m); return html`<tr><td>${parseKey(`${m}-01`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}</td><td class="num">${list.length}</td><td class="num good-text">${money(sum(list, l => Math.max(0, l.amount)))}</td><td class="num">${money(sum(list, l => Math.max(0, -l.amount)))}</td></tr>`; })}</tbody>
+        </table></div>
+        ${fold('fix', 'Not reading it right?', html`${fixPanel()}${r.leftOut.length ? html`<p class="muted small">${plural(r.leftOut.length, 'row')} without a readable date and amount left out:</p><ul class="st-left small muted">${r.leftOut.slice(0, 8).map(t => html`<li>${t}</li>`)}</ul>` : ''}`)}`)}
+      <div class="stats st-stats">
+        ${stat('Logged right', r.matched.length + r.saved.length, 'match the bank', 'good')}
+        ${stat('Not logged', r.missing.length, r.missing.length ? 'on the statement only' : 'nothing missed')}
+        ${stat('Amount differs', r.similar.length, r.similar.length ? 'check these' : '')}
+        ${stat('Not at the bank', r.extra.length, r.extra.length ? 'only in Nexus' : '')}
+      </div>
+      ${allDone ? panel('', html`<p class="st-done">${icon('check')} <span>Everything on this statement is in Nexus${r.extra.length ? ', apart from the items below that the bank does not show' : ''}.</span></p>`) : ''}
+      ${r.similar.length ? panel('Amount differs', html`<ul class="st-list">${r.similar.map(({ line, tx }) => html`<li>
+          ${what(tx.note || tx.category, tx.date, `you logged ${money(tx.amount)}`)}
+          <span class="st-amount">${money(Math.abs(line.amount))}</span>
+          <p class="muted small st-wide">Bank: ${line.text}, ${fmtDate(line.date)}</p>
+          <div class="st-buttons"><button class="btn sm primary" data-action="use-bank" data-key="${line.key}" data-id="${tx.id}">Use ${money(Math.abs(line.amount))}</button><button class="btn sm" data-action="apart" data-key="${line.key}" data-id="${tx.id}">Not the same</button></div>
+        </li>`)}</ul>`, { sub: 'These look like the same payment. Which amount is right?' }) : ''}
+      ${r.missing.length ? panel('Not logged yet', html`<ul class="st-list">${r.missing.map(l => { const c = r.categoryOf(l); return html`<li class="${left.has(l.key) || c === SKIP ? 'st-off' : ''}">
+          <label class="st-tick"><input type="checkbox" data-change="tick" data-key="${l.key}" data-focus-key="tick-${l.key}" ${left.has(l.key) || c === SKIP ? '' : raw('checked')} ${c === SKIP ? raw('disabled') : ''} aria-label="Add ${l.text}">${what(l.text, l.date)}</label>
+          ${amountOf(l.amount)}
+          ${categorySelect(l, c)}
+        </li>`; })}</ul>`, { sub: 'Ticked lines are added on the bank\'s date. Changing a category also changes the same shop\'s other lines, and Nexus remembers it.' }) : ''}
+      ${r.extra.length ? panel('Logged, but not on this statement', html`<ul class="st-list">${r.extra.map(t => html`<li>
+          ${what(t.note || t.category, t.date, t.category)}
+          ${amountOf(t.type === 'income' ? t.amount : -t.amount)}
+          <div class="st-buttons"><button class="btn sm" data-action="elsewhere" data-id="${t.id}">Cash or other account</button><button class="btn sm" data-action="edit" data-id="${t.id}">${icon('edit')} Edit</button></div>
+        </li>`)}</ul>`, { sub: 'Paid in cash or from another account? Or a mistake, a duplicate, or too recent for the bank?' }) : ''}
+      ${r.matched.length || r.aside.length ? panel('', html`
+        ${r.matched.length ? fold('matched', `${plural(r.matched.length, 'match', 'matches')} to tick off`, html`<ul class="st-list">${r.matched.map(({ line, tx }) => html`<li>${what(tx.note || tx.category, tx.date, `bank: ${line.text}, ${fmtDate(line.date)}`)}${amountOf(line.amount)}<div class="st-buttons"><button class="btn sm" data-action="apart" data-key="${line.key}" data-id="${tx.id}">Not the same</button></div></li>`)}</ul>`) : ''}
+        ${r.aside.length ? fold('aside', `${plural(r.aside.length, 'move')} between your accounts, not counted`, html`<ul class="st-list">${r.aside.map(l => html`<li>${what(l.text, l.date)}${amountOf(l.amount)}${categorySelect(l, SKIP)}</li>`)}</ul>`) : ''}`) : ''}
+      ${canSave ? html`<section class="panel st-save"><p>${parts ? `Saving will ${parts}.` : 'Saving will remember your choices.'}</p><button class="btn primary" data-action="save">${icon('check')} Save</button></section>` : ''}`;
+  },
+  mount(root) {
+    root.querySelectorAll('[data-fold]').forEach(el => el.addEventListener('toggle', () => (el.open ? opened.add(el.dataset.fold) : opened.delete(el.dataset.fold))));
+  },
+  actions: {
+    file: async el => {
+      const picked = el.files?.[0];
+      el.value = '';
+      if (!picked) return;
+      try {
+        if (picked.size > 10e6) throw new Error('That file is too big to be a statement.');
+        const rows = parseCsv(decodeText(await picked.arrayBuffer()));
+        if (!rows.length) throw new Error('That file is not a CSV statement.');
+        start(picked.name, rows);
+        refresh();
+        window.scrollTo(0, 0);
+      } catch (error) {
+        toast(error.message, { timeout: 7000 });
+      }
+    },
+    account: el => { account = el.value.trim() || 'My account'; refresh(); },
+    column: el => { file.layout.columns = { ...file.layout.columns, [el.dataset.role]: el.value === '' ? undefined : Number(el.value) }; refresh(); },
+    order: el => { file.layout.order = el.value; refresh(); },
+    flip: el => { file.layout.flip = el.checked; refresh(); },
+    tick: el => { el.checked ? left.delete(el.dataset.key) : left.add(el.dataset.key); refresh(); },
+    category: el => {
+      const line = review().lines.find(l => l.key === el.dataset.key);
+      if (!line) return;
+      chosen.set(line.key, el.value);
+      if (!line.fee) taught.set(ruleKey(line), el.value);
+      refresh();
+    },
+    apart: el => { apart.add(`${el.dataset.key}>${el.dataset.id}`); refresh(); },
+    'use-bank': el => {
+      const line = review().lines.find(l => l.key === el.dataset.key);
+      if (line) store.update('transactions', el.dataset.id, { amount: Math.abs(line.amount), bank: line.key, bankAccount: account });
+    },
+    elsewhere: el => { store.update('transactions', el.dataset.id, t => ({ notIn: [...(t.notIn || []), account.trim().toLowerCase().replaceAll('|', ' ')] })); },
+    edit: el => editTx(store.find('transactions', el.dataset.id)),
+    save: () => {
+      const { adding, matched, categoryOf } = review();
+      const now = new Date().toISOString();
+      const added = adding.map(l => ({ id: uid(), createdAt: now, ...toTransaction(l, categoryOf(l)), bankAccount: account }));
+      const ticked = new Map(matched.map(({ line, tx }) => [tx.id, line.key]));
+      const { state } = store;
+      store.replace({
+        ...state,
+        transactions: [...added, ...state.transactions.map(t => (ticked.has(t.id) ? { ...t, bank: ticked.get(t.id), bankAccount: account } : t))],
+        bankRules: [...[...taught].map(([key, category]) => ({ id: uid(), createdAt: now, key, category })), ...state.bankRules.filter(r => !taught.has(r.key))],
+      });
+      taught = new Map();
+      window.scrollTo(0, 0);
+      const ids = new Set(added.map(t => t.id));
+      toast(added.length ? `${plural(added.length, 'item')} added.` : 'Statement checked.', {
+        timeout: 10000,
+        actionLabel: 'Undo',
+        onAction: () => store.replace({
+          ...store.state,
+          transactions: store.state.transactions.filter(t => !ids.has(t.id)).map(t => { if (!ticked.has(t.id)) return t; const { bank, bankAccount, ...rest } = t; return rest; }),
+        }),
+      });
+    },
+  },
+};

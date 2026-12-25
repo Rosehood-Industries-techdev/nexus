@@ -40,7 +40,7 @@ export function computeXP(state) {
   add('health', 'Personal records', state.records.length * 20);
   add('health', 'Workout timer', focusMinutes(state.sessions, ['workout']) / 5);
 
-  add('wealth', 'Transactions tracked', state.transactions.length * 3);
+  add('wealth', 'Transactions tracked', state.transactions.filter(t => !t.imported).length * 3); // imported ones took no logging
   add('wealth', 'Budgets set', state.budgets.length * 15);
   const months = [...new Set(state.transactions.map(t => monthKey(t.date)))].filter(m => m < monthKey());
   const positive = months.filter(m => monthTotals(state.transactions, m).net > 0).length;
@@ -82,7 +82,7 @@ export const ACHIEVEMENTS = [
   { id: 'iron', area: 'health', name: 'Iron habit', desc: 'Log 25 workouts', goal: 25, value: s => s.workouts.length },
   { id: 'fuel', area: 'health', name: 'Fuel tracker', desc: 'Log 50 meals', goal: 50, value: s => s.meals.length },
   { id: 'budgeter', area: 'wealth', name: 'Budgeter', desc: 'Set 3 budgets', goal: 3, value: s => s.budgets.length },
-  { id: 'ledger', area: 'wealth', name: 'Ledger', desc: 'Track 100 transactions', goal: 100, value: s => s.transactions.length },
+  { id: 'ledger', area: 'wealth', name: 'Ledger', desc: 'Track 100 transactions', goal: 100, value: s => s.transactions.filter(t => !t.imported).length },
 ];
 
 export function achievementStatus(state) {
