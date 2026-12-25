@@ -10,6 +10,7 @@ import { go, refresh, startTimer, stopTimer, timerElapsed, clock, ACTIVITIES } f
 import { toggleTask, taskRow } from './tasks.js';
 import { toggleHabit, habitCheck } from './habits.js';
 import { backUp } from '../backup.js';
+import { installUpdate, update, updateLater, updateNotice } from '../updates.js';
 import { isNative } from '../native.js';
 import { backupNudge, snoozeUntil } from '../logic/backup.js';
 import { statementNudge } from '../logic/bills.js';
@@ -43,6 +44,17 @@ function gettingStarted(state) {
       ${s.done ? '' : html`<button class="btn sm" data-action="go" data-page="${s.page}">Start</button>`}
     </li>`)}</ol>
     <p class="muted small">Want to look around first? <button class="link" data-action="go" data-page="settings">Load example data in Settings</button>.</p>
+  </section>`;
+}
+
+function updatePanel() {
+  const latest = isNative && updateNotice();
+  if (!latest) return '';
+  return html`<section class="panel nudge">
+    ${icon('down')}
+    <div><strong>Nexus ${latest.version} is out</strong>
+    <p class="muted small">You have ${update.current}. Your data stays as it is, and Nexus makes a backup first.</p></div>
+    <div class="panel-actions"><button class="btn primary sm" data-action="update" ${update.busy ? 'disabled' : ''}>${update.busy || 'Update'}</button>${update.busy ? '' : html`<button class="btn sm" data-action="update-later">Later</button>`}</div>
   </section>`;
 }
 
@@ -123,7 +135,7 @@ export default {
         </a>
       </header>
 
-      ${backupPanel(state)}
+      ${updatePanel()}${backupPanel(state)}
       ${statementPanel(state)}
       ${gettingStarted(state)}
 
@@ -181,6 +193,8 @@ export default {
     toggle: el => (store.find('tasks', el.dataset.id) ? toggleTask(el.dataset.id) : toggleHabit(el.dataset.id)),
     edit: el => go('tasks', { open: el.dataset.id }),
     activity: el => { activity = el.dataset.value; refresh(); },
+    update: () => installUpdate(),
+    'update-later': () => updateLater(),
     'backup-now': () => backUp(),
     'backup-later': () => { store.setBackup({ snoozedUntil: snoozeUntil() }); },
     'statement-later': () => { store.setMoney({ snoozedUntil: snoozeUntil() }); },

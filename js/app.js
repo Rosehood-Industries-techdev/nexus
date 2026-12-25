@@ -6,6 +6,7 @@ import { startLock } from './lock.js';
 import { setupQuickAdd } from './quick-add.js';
 import { startReminders } from './reminders.js';
 import { startAutoBackup } from './backup.js';
+import { startUpdates } from './updates.js';
 import { matches, fmtMinutes } from './util.js';
 import { computeXP, levelInfo } from './logic/leveling.js';
 
@@ -315,6 +316,7 @@ function boot() {
   handleBackButton({ closeDrawer });
   startReminders({ go, statusChanged: () => { if (['settings', 'wealth'].includes(route.page) && !document.querySelector('dialog[open]')) render(); } });
   startAutoBackup(() => { if (route.page === 'settings' && !document.querySelector('dialog[open]')) render(); });
+  startUpdates(() => { if (['settings', 'dashboard'].includes(route.page) && !document.querySelector('dialog[open]')) render(); });
   if (store.foundDamage) toast('Some saved data could not be read. Nexus kept a copy: see Settings, Your data.', { timeout: 12000 });
   onDeviceSaveError(() => toast('Could not save to the device storage. Your data is still in the app; export a backup to be safe.', { timeout: 9000 }));
 

@@ -42,7 +42,9 @@
         </intent>
     </queries>
 
-    <!-- No internet permission: Nexus never goes online. Data stays in the app's private storage on this phone. -->
+    <!-- Only to look for a new version of Nexus on GitHub and install it (UpdatePlugin). Data stays in the app's private storage on this phone. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Only Android 8 to 10 need this, to save a backup file into Documents. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 </manifest>

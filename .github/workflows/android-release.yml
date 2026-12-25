@@ -64,7 +64,7 @@ jobs:
           cd android
           bash ./gradlew --no-daemon assembleRelease
 
-      - name: Check the signature and that the app still has no internet access
+      - name: Check the signature and that the app asks for no unexpected permissions
         run: |
           tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
           apk=android/app/build/outputs/apk/release/app-release.apk
@@ -75,8 +75,11 @@ jobs:
             echo "::error::The app is not signed with the Nexus key, so phones would refuse the update."
             exit 1
           fi
-          if grep -q 'android.permission.INTERNET' <<< "$permissions"; then
-            echo "::error::Something added the internet permission. Nexus must stay offline."
+          # Internet and installing are for UpdatePlugin only. A library that adds anything else must not go unnoticed.
+          expected='INTERNET|REQUEST_INSTALL_PACKAGES|WRITE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|USE_BIOMETRIC|USE_FINGERPRINT|RECEIVE_BOOT_COMPLETED|WAKE_LOCK|POST_NOTIFICATIONS|SCHEDULE_EXACT_ALARM'
+          extra="$(grep '^uses-permission' <<< "$permissions" | grep -vE "'(android\.permission\.($expected)|app\.nexus\.offline\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)'" || true)"
+          if [ -n "$extra" ]; then
+            echo "::error::The app asks for a new permission: $extra"
             exit 1
           fi
           cp "$apk" "Nexus-$NEXUS_VERSION_NAME.apk"

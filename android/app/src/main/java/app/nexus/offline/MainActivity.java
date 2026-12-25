@@ -11,7 +11,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PrivacyPlugin.class);
         registerPlugin(BiometricPlugin.class);
         registerPlugin(BackupFilePlugin.class);
+        registerPlugin(UpdatePlugin.class);
         super.onCreate(savedInstanceState);
+        // Only UpdatePlugin goes online. The pages, which hold the person's data, cannot.
+        getBridge().getWebView().getSettings().setBlockNetworkLoads(true);
         EdgeToEdge.enable(this);
     }
 }

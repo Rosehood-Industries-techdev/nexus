@@ -10,6 +10,7 @@ import { estimate1RM, muscleLoad, bestLifts, workoutVolume, mealTotals, convertW
 import { computeXP, levelInfo, xpForNext, achievementStatus } from '../js/logic/leveling.js';
 import { upcomingReminders, currentReminderIds, reminderId, REMINDER_LIMIT } from '../js/logic/reminders.js';
 import { createLock, pinMatches, waitAfter, secondsLeft, shouldLock } from '../js/logic/lock.js';
+import { isNewer, checkDue, updateToShow } from '../js/logic/updates.js';
 import { backupNudge, isDue, lostMuch, markOf, sortFiles } from '../js/logic/backup.js';
 import { sampleData } from '../js/sample.js';
 
@@ -395,4 +396,18 @@ test('backup files stay reachable after deleting everything, and a restore keeps
   assert.deepEqual([s.state.backup.copy, s.state.backup.examples], [{ uri: 'u' }, false]);
   s.reset();
   assert.deepEqual(s.state.backup, { files: [{ path: 'a' }] });
+});
+
+test('updates: comparing versions, once a day, and putting one off', () => {
+  assert.equal(isNewer('1.1.10', '1.1.9'), true);
+  assert.equal(isNewer('1.2', '1.1.99'), true);
+  for (const [a, b] of [['1.1.9', '1.1.9'], ['1.1.8', '1.1.9'], ['1.1', '1.1.0'], ['', '1.1'], [undefined, '1.1'], ['junk', '1.1']]) assert.equal(isNewer(a, b), false, `${a} ${b}`);
+  const now = 1e12, day = 86400000;
+  assert.deepEqual([checkDue(0, now), checkDue(now - day / 2, now), checkDue(now - day, now), checkDue(now + day, now)], [true, false, true, true]);
+  const latest = { version: '1.1.10' };
+  assert.equal(updateToShow({ latest }, '1.1.9', now), latest);
+  assert.equal(updateToShow({ latest }, '1.1.10', now), null);
+  assert.equal(updateToShow({ latest }, '', now), null);
+  assert.equal(updateToShow({ latest, later: { version: '1.1.10', until: now + 1 } }, '1.1.9', now), null);
+  assert.equal(updateToShow({ latest, later: { version: '1.1.9', until: now + 1 } }, '1.1.8', now), latest, 'a newer one is mentioned again');
 });

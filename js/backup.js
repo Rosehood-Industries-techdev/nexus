@@ -77,26 +77,30 @@ async function saveInPlace(data, mark) {
 }
 
 /** Saves what changed since the last time. Does nothing if that is not needed. */
-function autoBackup() {
+function autoBackup({ force = false } = {}) {
   if (running) return running;
+  const now = force ? Infinity : Date.now(); // forced: do not wait for the hour to pass
   running = (async () => {
     const data = store.exportData();
     const mark = markOf(data);
-    if (isDue(store.state, store.state.backup?.auto, mark)) await saveOnPhone(data, mark);
+    if (isDue(store.state, store.state.backup?.auto, mark, now)) await saveOnPhone(data, mark);
     const { copy } = store.state.backup || {};
-    if (!copy || !isDue(store.state, copy, mark)) return;
+    if (!copy || !isDue(store.state, copy, mark, now)) return;
     if (lostMuch(store.state, copy)) { if (!copy.paused) note({ copy: { ...copy, paused: true, error: `Nexus now holds much less than the copy in ${placeName(copy)}, so it was not replaced.` } }); return; }
     await saveInPlace(data, mark);
   })().catch(error => console.warn('Automatic backup failed:', error?.message || error)).finally(() => { running = null; });
   return running;
 }
 
+/** Saves anything that is not in the last automatic backup yet, before something big such as an update. */
+export const backUpNow = () => (isNative ? autoBackup({ force: true }) : null);
+
 /** Backs up shortly after Nexus opens and each time the user leaves it. */
 export function startAutoBackup(changed) {
   if (!isNative) return;
   onChange = changed;
-  setTimeout(autoBackup, 4000);
-  onLeaveApp(autoBackup);
+  setTimeout(() => autoBackup(), 4000);
+  onLeaveApp(() => autoBackup());
 }
 
 export const placeName = copy => copy.place || copy.name;

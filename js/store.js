@@ -24,6 +24,7 @@ export const DEFAULT_SETTINGS = {
   proteinTarget: 140,
   billReminder: 2,        // days before a regular payment; 0 = off
   autoBackup: true,       // phone app: save a backup file by itself
+  updateCheck: true,      // phone app: look for a new version once a day
   statementReminder: true,
   moneyRemindAt: '09:00', // for both of these
 };

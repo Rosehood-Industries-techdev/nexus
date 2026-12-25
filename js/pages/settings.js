@@ -4,6 +4,7 @@ import { todayKey, dateKey, relDay, plural } from '../util.js';
 import { backUp, shareBackupFile, saveFile, choosePlace, updatePlace, forgetPlace, placeName, restoreBackup, openBackup } from '../backup.js';
 import { canLock, canScan, toggleScan, choosePin, removePin, lockNow } from '../lock.js';
 import { LOCK_AFTER } from '../logic/lock.js';
+import { checkNow, checkedAt, installUpdate, newVersion, update } from '../updates.js';
 import { snoozeUntil } from '../logic/backup.js';
 import { sampleData } from '../sample.js';
 import { convertWeights } from '../logic/fitness.js';
@@ -13,7 +14,7 @@ import { isNative } from '../native.js';
 import { askCategory, editCategory } from './categories.js';
 
 // Your donation pages. A link left empty is hidden; with both empty, the whole Support section is hidden.
-// They open in the normal browser, so the phone app still needs no internet permission.
+// They open in the normal browser, not inside Nexus.
 const SUPPORT_LINKS = [
   { label: 'Tip in rand', note: 'South African cards and bank payments, through Paystack.', url: '' },
   { label: 'Tip from overseas', note: 'PayPal, through Ko-fi.', url: '' },
@@ -35,7 +36,7 @@ function autoPanel({ settings, backup }) {
       ${segmented('auto-backup', { off: 'Off', on: 'On' }, on ? 'on' : 'off', 'Automatic backup')}
     </div>
     <div class="setting">
-      <div><strong>Copy outside this phone</strong><span class="muted small">${copy ? html`${copy.name}${copy.place ? ` in ${copy.place}` : ''}. ${on ? 'Kept up to date with the automatic backup.' : 'Not updated while automatic backup is off.'}` : 'Choose a place such as Google Drive. That app uploads the file; Nexus itself stays offline. The file is not locked, so pick a place only you can open.'}</span>
+      <div><strong>Copy outside this phone</strong><span class="muted small">${copy ? html`${copy.name}${copy.place ? ` in ${copy.place}` : ''}. ${on ? 'Kept up to date with the automatic backup.' : 'Not updated while automatic backup is off.'}` : 'Choose a place such as Google Drive. That app uploads the file; Nexus itself sends nothing. The file is not locked, so pick a place only you can open.'}</span>
         ${copy ? html`<span class="small ${copy.error ? 'bad-text' : ''}">${copy.error || (copy.at ? `Last saved: ${when(copy.at)}.` : '')}</span>` : ''}
         ${copy?.onPhone ? html`<span class="small">This place is on the phone itself, so the copy is lost if the phone is.</span>` : ''}</div>
       <div class="panel-actions">${copy ? html`<button class="btn sm" data-action="place-update">${copy.paused ? 'Replace it anyway' : 'Update now'}</button><button class="btn sm" data-action="place-choose">Change place</button><button class="btn sm" data-action="place-forget">Stop</button>` : html`<button class="btn" data-action="place-choose">${icon('up')} Choose a place</button>`}</div>
@@ -133,10 +134,20 @@ export default {
           </div>` : ''}
           <p class="muted small">The lock keeps other people using this device out of Nexus. Backup files are not locked, so keep them somewhere private.</p>`) : ''}
 
+        ${isNative ? panel('Updates', html`
+          <div class="setting">
+            <div><strong>${newVersion() ? `Nexus ${newVersion().version} is out` : `Nexus ${update.current}`}</strong><span class="muted small">${newVersion() ? `You have ${update.current}. Your data stays as it is, and Nexus makes a backup first.` : checkedAt() ? `Last checked: ${when(checkedAt())}.` : 'Not checked yet.'}</span></div>
+            ${newVersion() ? html`<button class="btn primary" data-action="update" ${update.busy ? 'disabled' : ''}>${icon('down')} ${update.busy || 'Update'}</button>` : html`<button class="btn" data-action="update-check" ${update.busy ? 'disabled' : ''}>${update.busy || 'Check now'}</button>`}
+          </div>
+          <div class="setting">
+            <div><strong>Look for new versions</strong><span class="muted small">Once a day, on Nexus's GitHub page. This is the only time Nexus goes online, and nothing about you or your data is sent.</span></div>
+            ${segmented('update-auto', { off: 'Off', on: 'On' }, s.updateCheck ? 'on' : 'off', 'Look for new versions')}
+          </div>`) : ''}
+
         ${panel('Your data', html`
           ${isNative ? '' : html`<p class="small"><strong>Last backup:</strong> ${state.backup?.lastAt ? relDay(dateKey(new Date(state.backup.lastAt))) : 'never'}</p>`}
           ${isNative ? html`
-          <p class="muted small">Nexus keeps everything on this phone, in the app's private storage. It works with no internet connection and nothing is sent anywhere. Uninstalling the app deletes the data, so keep a copy outside this phone.</p>
+          <p class="muted small">Nexus keeps everything on this phone, in the app's private storage. It works without internet, and none of your data is sent anywhere unless you choose a place for a copy below. Uninstalling the app deletes the data, so keep a copy outside this phone.</p>
           ${autoPanel(state)}
           <div class="setting">
             <div><strong>Back up</strong><span class="muted small">Save an extra file in Documents/Nexus on this phone now.</span></div>
@@ -175,7 +186,7 @@ export default {
             <div><strong>${link.label}</strong><span class="muted small">${link.note}</span></div>
             <a class="btn" href="${link.url}" target="_blank" rel="noopener noreferrer" aria-label="${link.label}">${icon('heart')} Leave a tip</a>
           </div>`)}`) : ''}
-        <p class="muted small center">Nexus · works offline · version 1.1${isNative ? ' · app' : ''}</p>
+        <p class="muted small center">Nexus · works offline · version ${isNative ? update.current : '1.1'}</p>
       </div>`;
   },
   actions: {
@@ -203,6 +214,9 @@ export default {
     currency: el => store.setSettings({ currency: el.value }),
     calorieTarget: el => store.setSettings({ calorieTarget: Math.max(0, Number(el.value) || 0) }),
     proteinTarget: el => store.setSettings({ proteinTarget: Math.max(0, Number(el.value) || 0) }),
+    update: () => installUpdate(),
+    'update-check': () => checkNow(),
+    'update-auto': el => store.setSettings({ updateCheck: el.dataset.value === 'on' }),
     'auto-backup': el => { store.setSettings({ autoBackup: el.dataset.value === 'on' }); if (el.dataset.value === 'on' && store.state.backup?.examples) store.setBackup({ examples: false }); },
     'place-choose': () => choosePlace(),
     'place-update': () => updatePlace(),

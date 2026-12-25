@@ -1,0 +1,74 @@
+// New versions of the phone app: a look at GitHub once a day, a notice, and an update from inside Nexus.
+// Going online is done by UpdatePlugin.java alone, and nothing about the user or their data is sent.
+import { store } from './store.js';
+import { isNative, capacitor } from './native.js';
+import { toast } from './ui.js';
+import { backUpNow } from './backup.js';
+import { LATER_DAYS, checkDue, isNewer, updateToShow } from './logic/updates.js';
+
+const Update = isNative ? capacitor.registerPlugin('Update') : null;
+const App = isNative ? capacitor.registerPlugin('App') : null;
+const KEY = 'nexus:update'; // belongs to this phone, not to the user's data
+
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* start afresh */ }
+const remember = patch => { saved = { ...saved, ...patch }; try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* not important */ } };
+
+let onChange = () => {};
+/** `busy`: what is happening now, in words, or an empty string. */
+export const update = { current: '', busy: '' };
+const show = busy => { update.busy = busy; onChange(); };
+
+export const newVersion = () => (isNewer(saved.latest?.version, update.current) ? saved.latest : null);
+export const updateNotice = () => (store.state.settings.updateCheck ? updateToShow(saved, update.current) : null);
+export const checkedAt = () => saved.checkedAt || 0;
+export function updateLater() { remember({ later: { version: saved.latest.version, until: Date.now() + LATER_DAYS * 86400000 } }); onChange(); }
+
+async function look() {
+  const { version, size } = await Update.check();
+  remember({ checkedAt: Date.now(), latest: { version, size } });
+}
+
+export async function checkNow() {
+  if (update.busy) return;
+  show('Checking…');
+  let message;
+  try {
+    await look();
+    message = newVersion() ? `Nexus ${newVersion().version} is ready to download.` : 'You have the newest version.';
+  } catch (error) { message = error.message; }
+  show('');
+  toast(message);
+}
+
+export async function installUpdate() {
+  if (update.busy) return;
+  show('Starting…');
+  try {
+    await look(); // the newest one, also if the notice is a few days old
+    if (!newVersion()) throw new Error('You have the newest version.');
+    await backUpNow();
+    show('Downloading…');
+    await Update.download();
+    show('Installing…');
+    await Update.install();
+  } catch (error) {
+    toast(error.message || 'The update did not work. Please try again.', { timeout: 8000 });
+  }
+  show('');
+}
+
+/** Looks for a new version when Nexus opens or comes back, at most once a day. Without internet it just tries again later. */
+export async function startUpdates(changed) {
+  if (!isNative) return;
+  onChange = changed;
+  update.current = (await Update.current().catch(() => ({}))).version || '';
+  Update.addListener('progress', ({ percent }) => { if (update.busy.startsWith('Downloading')) show(`Downloading ${percent}%`); });
+  const auto = () => {
+    if (!store.state.settings.updateCheck || update.busy || !checkDue(saved.checkedAt)) return;
+    look().then(onChange, () => {});
+  };
+  onChange();
+  setTimeout(auto, 6000);
+  App.addListener('appStateChange', ({ isActive }) => { if (isActive) auto(); });
+}

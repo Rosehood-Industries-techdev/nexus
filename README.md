@@ -38,14 +38,14 @@ When you change any file, bump `CACHE` in `sw.js` (for example `nexus-v2`) so in
 
 ## The phone app (Android)
 
-The same code runs as an installable Android app, built with [Capacitor](https://capacitorjs.com). The app is fully offline:
+The same code runs as an installable Android app, built with [Capacitor](https://capacitorjs.com). Everything except updating works offline:
 
 - **Reminders.** Tasks and habits can have a reminder time. The phone shows them itself, with Nexus closed and no internet. They are set 30 days ahead each time the app opens (`js/reminders.js`). Android asks for permission to show notifications, and separately for "Alarms & reminders" to show them on the minute.
 - **Spending insights.** Wealth shows regular payments, biggest shops, bank fees, unusual or repeated amounts and a comparison with the month before (`js/logic/insights.js`). It is all worked out on the device.
 - **Looking ahead.** Bills before payday and what they leave, suggested budgets, and reminders for bills and the next statement (`js/logic/bills.js`).
 - **Bank statements.** Wealth → Statements reads a CSV or PDF statement on the device (PDFs through Mozilla's [PDF.js](https://mozilla.github.io/pdf.js/) 6.5.438, legacy build, in `js/vendor`), compares it with what was logged and adds what is missing, by date and category (`js/logic/statement.js`). The file is not kept.
 - **App lock.** An optional PIN (`js/lock.js`). Only a salted hash is stored, never in backups. It keeps other people using the device out; it does not encrypt the data. On the phone, Android's own fingerprint or face check can stand in for the PIN (`BiometricPlugin.java`).
-- **No internet permission.** The app asks for none, so Android itself stops it from going online.
+- **Online for updates only.** Once a day the app asks this repository's Releases page for the newest version number, and downloads it if you tap Update (`js/updates.js`, `UpdatePlugin.java`). Nothing about you or your data is sent. The app's pages themselves are blocked from the internet. You can turn the daily check off in Settings. Android asks once to allow installs from Nexus, and refuses any update not signed with the Nexus key.
 - **Two copies of your data on the phone.** Every change is saved to the WebView's `localStorage` and to a file in the app's private storage (`nexus-data.json`, plus the copy before the last save). Android can clear WebView storage when space runs low; it does not touch the file. At start-up the newer copy wins.
 - **No cloud backup by itself.** Android's automatic Google Drive backup is turned off (`allowBackup="false"`).
 - **Backups you control.** When something changed, the app saves a file to `Documents/Nexus` as it is left or opened, and keeps the last 7 days (`js/backup.js`). If you choose a place, such as Google Drive, it also keeps one file there up to date through Android's file picker (`BackupFilePlugin.java`); that app does the uploading. Backup files are not encrypted. Settings → **Save backup** writes an extra file on the phone; **Share backup** sends it wherever you choose. **Import backup** restores one. Uninstalling the app deletes its data, so keep a backup.
