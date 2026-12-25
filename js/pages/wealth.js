@@ -2,11 +2,15 @@ import { store } from '../store.js';
 import { html, icon, empty, openForm, bar, barChart } from '../ui.js';
 import { todayKey, monthKey, addMonths, fmtMonth, fmtMoney, fmtDate, parseKey, matches } from '../util.js';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, BUDGET_KINDS, monthTotals, balance, cashflow, budgetProgress, rule503020 } from '../logic/money.js';
+import { chainKey } from '../logic/insights.js';
+import { insightPanels } from './insights.js';
 import { refresh } from '../app.js';
 import { pageHeader, primaryButton, stat, panel, removeWithUndo, openFromParams } from './common.js';
 
 let month = null;
 let query = '';
+let shop = null; // { key, name } when only one shop's payments are shown
+const goTo = m => { month = m; shop = null; refresh(); };
 
 const txFields = type => [
   { name: 'amount', label: 'Amount', type: 'number', min: 0.01, step: 0.01, required: true, half: true, placeholder: '0.00' },
@@ -72,7 +76,7 @@ export default {
     const categories = Object.entries(totals.byCategory).sort((a, b) => b[1] - a[1]);
     const maxCat = categories[0]?.[1] || 1;
     const txs = state.transactions
-      .filter(t => monthKey(t.date) === m && matches(query, t.note, t.category))
+      .filter(t => monthKey(t.date) === m && matches(query, t.note, t.category) && (!shop || (t.type === 'expense' && t.note && chainKey(t.note) === shop.key)))
       .sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.createdAt).localeCompare(String(a.createdAt)));
 
     const header = pageHeader({
@@ -104,6 +108,7 @@ export default {
             <div class="cat-head"><span>${c}</span><span class="small">${money(v)}</span></div>${bar((v / maxCat) * 100)}</li>`)}</ul>`
           : html`<p class="muted small">No spending this month.</p>`)}
       </div>
+      ${insightPanels(state.transactions, m, money)}
       <div class="grid-2-1">
         ${panel('Budgets', budgets.length ? html`<ul class="budget-list">${budgets.map(b => html`<li>
             <div class="cat-head">
@@ -120,8 +125,10 @@ export default {
           </li>`)}</ul><p class="muted small">A common guide: about half of income on needs, 30% on wants and 20% saved. Mark budgets as needs, wants or savings to sort your spending.</p>`
           : html`<p class="muted small">Add this month's income to compare your spending with the 50/30/20 guide.</p>`)}
       </div>
+      <div id="transactions"></div>
       ${panel(`Transactions · ${fmtMonth(m)}`, html`
         <label class="search-field">${icon('search')}<input type="search" placeholder="Search transactions" value="${query}" data-input="search" data-focus-key="tx-search" aria-label="Search transactions"></label>
+        ${shop ? html`<p class="shop-filter">Only ${shop.name} <button class="btn sm" data-action="all-shops">Show all</button></p>` : ''}
         ${txs.length ? html`<div class="table-wrap"><table class="table tx-table">
           <thead><tr><th>Date</th><th>Description</th><th>Category</th><th class="num">Amount</th><th><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>${txs.map(t => html`<tr>
@@ -131,7 +138,7 @@ export default {
             <td class="num ${t.type === 'income' ? 'good-text' : ''}">${t.type === 'income' ? '+' : '−'}${money(t.amount)}</td>
             <td class="num"><button class="icon-btn" data-action="edit" data-id="${t.id}" aria-label="Edit transaction">${icon('edit')}</button></td>
           </tr>`)}</tbody></table></div>`
-          : html`<p class="muted small pad">No transactions${query ? ' match your search' : ' this month'}.</p>`}`)}`;
+          : html`<p class="muted small pad">No transactions${query ? ' match your search' : shop ? ' at this shop this month' : ' this month'}.</p>`}`)}`;
   },
   mount(root, { params }) {
     openFromParams(params, 'transactions', tx => { month = monthKey(tx.date); refresh(); editTx(tx); });
@@ -143,8 +150,10 @@ export default {
     budget: el => editBudget(store.find('budgets', el.dataset.id)),
     'new-budget': () => editBudget(),
     search: el => { query = el.value; refresh(); },
-    prev: () => { month = addMonths(month || monthKey(), -1); refresh(); },
-    next: () => { const n = addMonths(month || monthKey(), 1); month = n >= monthKey() ? null : n; refresh(); },
-    'this-month': () => { month = null; refresh(); },
+    shop: el => { shop = { key: el.dataset.key, name: el.dataset.name }; query = ''; refresh(); document.getElementById('transactions').scrollIntoView({ block: 'start' }); },
+    'all-shops': () => { shop = null; refresh(); },
+    prev: () => goTo(addMonths(month || monthKey(), -1)),
+    next: () => { const n = addMonths(month || monthKey(), 1); goTo(n >= monthKey() ? null : n); },
+    'this-month': () => goTo(null),
   },
 };

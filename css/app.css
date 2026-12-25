@@ -314,6 +314,18 @@ select { appearance: none; padding-right: 34px; background-image: url("data:imag
 .st-months { margin-top: 10px; }
 /* The page has its own Save button; the + would sit on top of it. */
 body:has(.st-stats) .fab { display: none; }
+.insight-list { margin: 0; padding: 0; list-style: none; }
+.insight-list li { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.insight-list li:first-child { border-top: 0; padding-top: 0; }
+.insight-list li:last-child { padding-bottom: 0; }
+.insight-list li > .icon { flex: none; margin-top: 2px; color: var(--muted); }
+.insight-list li.good > .icon { color: var(--good); }
+.insight-list li.warn > .icon { color: var(--warn); }
+.insight-list li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.insight-list li > div > * { display: block; }
+.grid-even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.shop-filter { display: flex; align-items: center; gap: 10px; margin: 12px 0; }
+#transactions { scroll-margin-top: 80px; margin-top: 18px; }
 .st-steps { margin: 0 0 18px; padding-left: 20px; display: grid; gap: 8px; }
 .st-note { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
 .st-note .icon, .good-text > .icon { width: 16px; height: 16px; flex: none; vertical-align: -3px; }

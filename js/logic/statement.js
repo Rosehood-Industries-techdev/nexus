@@ -324,7 +324,7 @@ export function compare(lines, transactions, { apart = new Set() } = {}) {
 }
 
 /* ---------- Suggesting a category ---------- */
-const HINTS = [
+export const HINTS = [
   [SKIP, /\b(own account|between accounts|inter ?account|internal transfer|transfer (to|from) (cheque|current|credit card))\b/],
   ['Bank fees', /\b(fees?|service charge|monthly charge|admin charge|bank charges?)\b/],
   ['Dining', /\b(uber ?eats|mr ?d( food)?|kfc|nando'?s?|steers|debonairs|mcdonald'?s?|spur|wimpy|ocean basket|roman'?s|burger|pizza|coffee|cafe|vida e|starbucks|restaurant|bootlegger|kauai)\b/],

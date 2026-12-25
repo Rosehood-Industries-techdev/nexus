@@ -41,6 +41,7 @@ When you change any file, bump `CACHE` in `sw.js` (for example `nexus-v2`) so in
 The same code runs as an installable Android app, built with [Capacitor](https://capacitorjs.com). The app is fully offline:
 
 - **Reminders.** Tasks and habits can have a reminder time. The phone shows them itself, with Nexus closed and no internet. They are set 30 days ahead each time the app opens (`js/reminders.js`). Android asks for permission to show notifications, and separately for "Alarms & reminders" to show them on the minute.
+- **Spending insights.** Wealth shows regular payments, biggest shops, bank fees, unusual or repeated amounts and a comparison with the month before (`js/logic/insights.js`). It is all worked out on the device.
 - **Bank statements.** Wealth → Statements reads a CSV or PDF statement on the device (PDFs through Mozilla's [PDF.js](https://mozilla.github.io/pdf.js/) 6.5.438, legacy build, in `js/vendor`), compares it with what was logged and adds what is missing, by date and category (`js/logic/statement.js`). The file is not kept.
 - **App lock.** An optional PIN (`js/lock.js`). Only a salted hash is stored, never in backups. It keeps other people using the device out; it does not encrypt the data. On the phone, Android's own fingerprint or face check can stand in for the PIN (`BiometricPlugin.java`).
 - **No internet permission.** The app asks for none, so Android itself stops it from going online.
