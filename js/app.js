@@ -17,6 +17,7 @@ import books from './pages/books.js';
 import skills from './pages/skills.js';
 import languages from './pages/languages.js';
 import certificates from './pages/certificates.js';
+import cards from './pages/cards.js';
 import journal from './pages/journal.js';
 import notes from './pages/notes.js';
 import tasks from './pages/tasks.js';
@@ -31,11 +32,11 @@ import statements from './pages/statements.js';
 import leveling from './pages/leveling.js';
 import settings from './pages/settings.js';
 
-export const PAGES = { dashboard, books, skills, languages, certificates, journal, notes, tasks, habits, workouts, body, meals, records, sleep, wealth, statements, leveling, settings };
+export const PAGES = { dashboard, books, skills, languages, certificates, cards, journal, notes, tasks, habits, workouts, body, meals, records, sleep, wealth, statements, leveling, settings };
 
 const NAV = [
   { page: 'dashboard', icon: 'home', label: 'Dashboard' },
-  { group: 'Mind', items: [['books', 'book', 'Books'], ['skills', 'spark', 'Skills'], ['languages', 'globe', 'Languages'], ['certificates', 'award', 'Certificates']] },
+  { group: 'Mind', items: [['books', 'book', 'Books'], ['skills', 'spark', 'Skills'], ['languages', 'globe', 'Languages'], ['cards', 'cards', 'Flashcards'], ['certificates', 'award', 'Certificates']] },
   { group: 'Journal', items: [['journal', 'calendar', 'Journal'], ['notes', 'note', 'Notes'], ['tasks', 'check', 'Tasks'], ['habits', 'flame', 'Habits']] },
   { group: 'Health', items: [['workouts', 'dumbbell', 'Workouts'], ['body', 'body', 'Body'], ['meals', 'meal', 'Meals'], ['sleep', 'moon', 'Sleep'], ['records', 'trophy', 'Records']] },
   { group: 'Progress', items: [['wealth', 'wallet', 'Wealth'], ['statements', 'bank', 'Statements'], ['leveling', 'zap', 'Leveling']] },
@@ -169,6 +170,7 @@ function searchResults(query) {
   s.skills.forEach(k => matches(query, k.name, k.category) && push('Skill', k.name, k.category, 'skills', k.id));
   s.languages.forEach(l => matches(query, l.name) && push('Language', l.name, l.level, 'languages', l.id));
   s.certificates.forEach(c => matches(query, c.name, c.issuer) && push('Certificate', c.name, c.issuer, 'certificates', c.id));
+  s.cards.forEach(c => matches(query, c.front, c.back) && push('Card', c.front, c.back, 'cards', c.id));
   s.workouts.forEach(w => matches(query, w.name, (w.exercises || []).map(e => e.name).join(' ')) && push('Workout', w.name, w.date, 'workouts', w.id));
   s.transactions.forEach(t => matches(query, t.note, t.category) && push('Money', t.note || t.category, t.date, 'wealth', t.id));
   return out.slice(0, 12);

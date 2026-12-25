@@ -18,6 +18,7 @@ import { installUpdate, update, updateLater, updateNotice } from '../updates.js'
 import { isNative } from '../native.js';
 import { backupNudge, snoozeUntil } from '../logic/backup.js';
 import { statementNudge } from '../logic/bills.js';
+import { dueCards } from '../logic/cards.js';
 import { stat, panel, segmented } from './common.js';
 
 let activity = 'study';
@@ -125,6 +126,7 @@ export default {
     const weekWorkouts = state.workouts.filter(w => w.date >= weekStart(today) && w.date <= today);
     const food = mealTotals(state.meals.filter(m => m.date === today));
     const cur = state.settings.currency;
+    const waiting = dueCards(state.cards, today).length;
     const night = state.sleeps.find(s => s.date === today);
 
     return html`
@@ -171,10 +173,11 @@ export default {
           <button class="link small" data-action="go" data-page="journal">${hasText(entryFor(state.notes, today)) ? 'Open today\'s journal' : 'Write about your day'}</button>
           <div class="sleep-line"><span>${icon('moon')} ${night ? `Slept ${fmtHours(night.hours)}${night.rested ? ` · ${RESTED[night.rested]}` : ''}` : 'Last night’s sleep'}</span><button class="btn sm" data-action="sleep">${night ? 'Edit' : 'Log'}</button></div>`)}
 
-        ${panel('Reading', reading.length ? html`<ul class="dash-books">${reading.map(b => html`<li>
+        ${panel('Reading', html`${reading.length ? html`<ul class="dash-books">${reading.map(b => html`<li>
             <div class="cat-head"><span>${b.title}</span><span class="small muted">${pct(b.pagesRead, b.pages)}%</span></div>
             ${bar(pct(b.pagesRead, b.pages))}
-          </li>`)}</ul>` : html`<p class="muted small">Books you are reading show here.</p>`,
+          </li>`)}</ul>` : html`<p class="muted small">Books you are reading show here.</p>`}
+          ${state.cards.length ? html`<div class="sleep-line"><span>${icon('cards')} ${waiting ? `${plural(waiting, 'flashcard')} waiting` : 'Flashcards done for today'}</span>${waiting ? html`<button class="btn sm" data-action="go" data-page="cards">Start</button>` : ''}</div>` : ''}`,
           { action: html`<button class="btn sm" data-action="go" data-page="books">Books</button>` })}
 
         ${panel('This month', html`

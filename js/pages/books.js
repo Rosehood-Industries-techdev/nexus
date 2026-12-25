@@ -1,6 +1,7 @@
 import { store } from '../store.js';
 import { html, icon, empty, bar, openForm, fieldError } from '../ui.js';
-import { pct, todayKey, fmtDate, fmtNumber, matches, sum } from '../util.js';
+import { readingProgress } from '../logic/reading.js';
+import { pct, plural, todayKey, fmtDate, fmtNumber, matches, sum } from '../util.js';
 import { refresh } from '../app.js';
 import { pageHeader, primaryButton, stat, segmented, removeWithUndo, openFromParams, stars } from './common.js';
 
@@ -66,6 +67,32 @@ function logPages(book) {
   });
 }
 
+function setGoal() {
+  const { readingGoal } = store.state.settings;
+  const year = new Date().getFullYear();
+  const late = new Date().getMonth() >= 9; // setting a goal for a year that is nearly over makes little sense
+  openForm({
+    title: 'Reading goal',
+    fields: [
+      { name: 'books', label: 'Books a year', type: 'number', min: 1, max: 1000, step: 1, required: true, half: true },
+      { name: 'year', label: 'Starting', type: 'select', options: { [year]: `This year (${year})`, [year + 1]: `1 January ${year + 1}` }, half: true },
+    ],
+    values: { books: readingGoal?.books || 12, year: Math.max(year, readingGoal?.year || (late ? year + 1 : year)) },
+    onSubmit: data => { store.setSettings({ readingGoal: { books: data.books, year: Number(data.year) } }); },
+    onDelete: readingGoal ? () => { store.setSettings({ readingGoal: null }); } : null,
+    deleteLabel: 'Remove goal',
+  });
+}
+
+function goalPanel(state) {
+  const p = readingProgress(state.books, state.settings.readingGoal, todayKey());
+  if (!p) return html`<section class="panel nudge reading-goal">${icon('target')}<div><strong>Set a reading goal</strong><p class="muted small">Pick a number of books for the year, and see if you are on track.</p></div><button class="btn sm" data-action="goal">Set a goal</button></section>`;
+  const status = !p.started ? `Starts on 1 January ${p.year}.` : !p.left ? 'You reached your goal!' : p.ahead > 0 ? `${plural(p.ahead, 'book')} ahead.` : p.ahead < 0 ? `${plural(-p.ahead, 'book')} behind.` : 'Right on track.';
+  return html`<section class="panel reading-goal"><div class="cat-head"><strong>Reading goal ${p.year}</strong><button class="btn sm" data-action="goal">Change</button></div>
+    ${bar(pct(p.done, p.goal), { tone: p.left ? '' : 'good', label: `${p.done} of ${p.goal} books` })}
+    <p class="small"><strong>${p.done} of ${plural(p.goal, 'book')}.</strong> ${status} ${p.started && p.left ? html`<span class="muted">${plural(p.left, 'book')} to go, about one every ${p.pace === 1 ? 'day' : `${p.pace} days`}.</span>` : ''}</p></section>`;
+}
+
 const hue = text => [...String(text)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 
 function card(b) {
@@ -108,6 +135,7 @@ export default {
         ${stat('Average rating', rated.length ? (sum(rated, b => b.rating) / rated.length).toFixed(1) : '–', rated.length ? `from ${rated.length} rated` : 'Rate finished books')}
       </div>
       ${state.books.length ? html`
+        ${goalPanel(state)}
         <div class="toolbar">
           ${segmented('filter', FILTERS, filter, 'Filter books')}
           <label class="search-field">${icon('search')}<input type="search" placeholder="Search books" value="${query}" data-input="search" data-focus-key="book-search" aria-label="Search books"></label>
@@ -119,6 +147,7 @@ export default {
   actions: {
     add: () => edit(),
     edit: el => edit(store.find('books', el.dataset.id)),
+    goal: () => setGoal(),
     log: el => logPages(store.find('books', el.dataset.id)),
     start: el => { const b = store.find('books', el.dataset.id); store.update('books', b.id, tidy({ ...b, status: 'reading' }, b)); },
     filter: el => { filter = el.dataset.value; refresh(); },

@@ -8,6 +8,7 @@ import { logWeight } from './pages/body.js';
 import { logSleep } from './pages/sleep.js';
 import { addHabit } from './pages/habits.js';
 import { addBook } from './pages/books.js';
+import { addCard } from './pages/cards.js';
 import { newNote } from './pages/notes.js';
 import { go } from './app.js';
 
@@ -23,6 +24,7 @@ const CHOICES = {
   journal: { label: 'Journal', icon: 'calendar', run: () => { go('journal'); setTimeout(() => document.getElementById('journal-body')?.focus(), 50); } },
   habit: { label: 'Habit', icon: 'flame', run: addHabit },
   book: { label: 'Book', icon: 'book', run: addBook },
+  card: { label: 'Flashcard', icon: 'cards', run: addCard },
 };
 
 async function openQuickAdd() {

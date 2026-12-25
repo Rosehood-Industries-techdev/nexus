@@ -12,6 +12,8 @@ import { foodNamed, portionOf, rememberFood, shown, toPer100 } from '../js/logic
 import { fmtHours, hoursBetween, sleepAverage } from '../js/logic/sleep.js';
 import { addSet, describeGroups, lastTime, planFrom, setNumber, setsLeft, startTraining, tickSet, toWorkout } from '../js/logic/training.js';
 import { workoutVolume } from '../js/logic/fitness.js';
+import { answer, decks, dueCards, nextInterval, readMany } from '../js/logic/cards.js';
+import { readingProgress } from '../js/logic/reading.js';
 
 const T = '2026-12-16'; // a Wednesday
 
@@ -159,4 +161,41 @@ test('workout plans: start with last time, tick off sets, save what was done', (
   assert.deepEqual([s.state.plans[0].exercises[0].weight, s.state.training.exercises[0].sets[0].weight], [110.23, 176.37]);
   s.setWeightUnit('kg');
   assert.deepEqual([s.state.plans[0].exercises[0].weight, s.state.training.exercises[0].sets[0].weight], [50, 80]);
+});
+
+test('flashcards come back later the better they are known', () => {
+  let c = { id: 'a', deck: 'Spanish', front: 'perro', back: 'dog', due: T, interval: 0, reviews: 0 };
+  const seen = [];
+  for (let day = T, i = 0; i < 6; i += 1) { c = { ...c, ...answer(c, 'good', day) }; day = c.due; seen.push(c.interval); }
+  assert.deepEqual(seen, [2, 5, 13, 33, 83, 208]);
+  assert.equal(nextInterval({ ...c, interval: 300 }, 'easy'), 365, 'never longer than a year');
+  for (const interval of [0, 1, 2, 5, 40, 100]) {
+    const [hard, good, easy] = ['hard', 'good', 'easy'].map(g => nextInterval({ ...c, interval }, g));
+    assert.ok(interval < hard && hard <= good && good < easy, `${interval}: ${hard}, ${good}, ${easy}`);
+  }
+  const lost = { ...c, ...answer(c, 'again', T) };
+  assert.deepEqual([lost.interval, lost.due, lost.lapses, lost.ease], [0, T, 1, 2.3]);
+  let hard = c;
+  for (let i = 0; i < 20; i += 1) hard = { ...hard, ...answer(hard, 'again', T) };
+  assert.equal(hard.ease, 1.3);
+
+  const cards = [{ id: 1, deck: 'B', due: T, reviews: 0 }, { id: 2, deck: 'A', due: addDays(T, -2), reviews: 3, interval: 30 }, { id: 3, deck: 'A', due: addDays(T, 1), reviews: 1, interval: 1 }, { id: 4, deck: 'A', due: T, reviews: 1, interval: 4 }];
+  assert.deepEqual(dueCards(cards, T).map(x => x.id), [2, 4, 1], 'new ones last');
+  assert.deepEqual(dueCards(cards, T, 'A').map(x => x.id), [2, 4]);
+  assert.deepEqual(decks(cards, T), [{ name: 'A', count: 3, due: 2, known: 1 }, { name: 'B', count: 1, due: 1, known: 0 }]);
+  assert.deepEqual(readMany('perro = dog\n\nbuenos días – good morning\n self-made = a = b\ngato\tcat\nnothing here'),
+    { cards: [{ front: 'perro', back: 'dog' }, { front: 'buenos días', back: 'good morning' }, { front: 'self-made', back: 'a = b' }, { front: 'gato', back: 'cat' }], left: ['nothing here'] });
+});
+
+test('reading goal: on track or not', () => {
+  const read = d => ({ status: 'finished', finishedAt: d });
+  const books = [read('2026-01-10'), read('2026-03-10'), read('2025-12-30'), { status: 'reading' }];
+  assert.equal(readingProgress(books, null, T), null);
+  const mid = readingProgress(books, { books: 12, year: 2026 }, '2026-07-02');
+  assert.deepEqual([mid.done, mid.left, mid.ahead, mid.pace], [2, 10, -4, 18]);
+  assert.equal(readingProgress(books.slice(0, 1), { books: 12, year: 2026 }, '2026-01-20').ahead, 1);
+  const soon = readingProgress(books, { books: 10, year: 2027 }, T);
+  assert.deepEqual([soon.year, soon.started, soon.done], [2027, false, 0]);
+  assert.equal(readingProgress(books, { books: 2, year: 2026 }, T).pace, null, 'reached');
+  assert.equal(readingProgress([], { books: 12, year: 2026 }, '2028-01-01').year, 2028, 'the goal goes on every year');
 });

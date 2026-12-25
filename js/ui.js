@@ -195,8 +195,8 @@ export function fieldError(form, name, message) {
 }
 
 /** One call for the common "edit these fields" dialog. */
-export function openForm({ title, fields, values = {}, submitLabel, onSubmit, onDelete, wide, openMore }) {
-  return openDialog({ title, body: formFields(fields, values, { openMore }), submitLabel, wide, onDelete, onSubmit: form => onSubmit(readForm(form, fields), form) });
+export function openForm({ title, fields, values = {}, submitLabel, onSubmit, onDelete, deleteLabel, wide, openMore }) {
+  return openDialog({ title, body: formFields(fields, values, { openMore }), submitLabel, wide, onDelete, deleteLabel, onSubmit: form => onSubmit(readForm(form, fields), form) });
 }
 
 export function confirmDialog(message, { title = 'Are you sure?', confirmLabel = 'Delete', danger = true } = {}) {
