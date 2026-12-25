@@ -1,5 +1,6 @@
 // Reads the rows of a bank statement (a CSV file, or a PDF through pdf-table.js) and compares it with what was logged. Nothing here changes any data.
 // Every bank lays its file out differently, so columns are found by their names, or by what is in them.
+import { FROM_SAVINGS } from './money.js';
 import { daysBetween } from '../util.js';
 
 export const SKIP = 'skip'; // instead of a category: money moved between the user's own accounts
@@ -195,7 +196,8 @@ export function readLines(rows, { first, columns, order, flip }) {
     }
     if (!date || (!net && !fee) || /^(opening|closing|openings|sluitings)[- ]?(balance|saldo)|(brought|carried) forward/i.test(get(row, 'text') || '')) {
       // An opening or closing balance is not a payment, so it is not worth mentioning.
-      if (!(balance !== undefined && !amount && !moneyIn && !moneyOut) && !/balance/i.test(row.join(' '))) leftOut.push(row.filter(Boolean).join(' · '));
+      const unread = !!date && !!get(row, 'text');
+      if ((unread || !(balance !== undefined && !amount && !moneyIn && !moneyOut)) && !/balance/i.test(row.join(' '))) leftOut.push(row.filter(Boolean).join(' · '));
       continue;
     }
     entries.push({ date, text: String(get(row, 'text') || '').replace(/\s+/g, ' ').trim() || 'No description', group: String(get(row, 'category') || '').trim(), net, fee, balance });
@@ -228,7 +230,9 @@ function checkBalance(entries) {
   const straight = breaks(rows);
   const byDay = Object.values(Object.groupBy ? Object.groupBy(rows, e => e.date) : rows.reduce((g, e) => ({ ...g, [e.date]: [...(g[e.date] || []), e] }), {})).flatMap(day => [...day].reverse());
   const reversed = breaks(byDay);
-  return { gaps: straight.length <= reversed.length ? straight : reversed };
+  const inOrder = straight.length <= reversed.length;
+  const last = (inOrder ? rows : byDay).at(-1);
+  return { gaps: inOrder ? straight : reversed, closing: { date: last.date, amount: last.balance } };
 }
 
 /* ---------- Telling lines apart ---------- */
@@ -331,21 +335,26 @@ const OWN_MOVE = new RegExp([
   `\\b${MOVE_WORD} (?:to|from|between) (?:my )?${OWN_PLACE}(?: acc(?:oun)?t)?\\b`, `\\b(?:own|cheque|chq|current|main) acc(?:oun)?t ${MOVE_WORD}\\b`,
 ].join('|'));
 // Money coming back out of savings was income when it was first earned. Interest on it is new money.
-const FROM_SAVINGS = /\b(savings?|save ?pocket|savings? pocket|goal ?save|money ?market|(notice|fixed|call) deposit|\d+ ?-?day (notice|call))\b/;
+const POT = '(?:savings?|save ?pocket|goal ?save|money ?market|(?:notice|fixed|call) deposit|\\d+ ?day (?:notice|call)|(?:short|mid|medium|long) term)';
+const OUT_OF_POT = new RegExp(`\\b${POT}\\b|\\bnotice transfer received\\b`);
+const INTO_POT = new RegExp(`\\b${MOVE_WORD} to (?:my |own )?(?:[a-z]+ )?${POT}\\b|\\bround ?up (?:transfer|trf|savings?)\\b|\\binterest sweep\\b`);
 const NEW_MONEY = /\b(interest|int|dividends?|bonus|reward|cash ?back|salary|salaris|wages?)\b/;
-/** Is this the user's own money moving, going by its description? Money put into savings is not: it counts as Savings. */
-export function isOwnMove(text, type) {
+/** How to file the user's own money moving, going by its description: into savings, out of savings, or not at all. Null for other payments. */
+export function ownMove(text, type) {
   const s = String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ');
-  return !NEW_MONEY.test(s) && (OWN_MOVE.test(s) || (type === 'income' && FROM_SAVINGS.test(s)));
+  if (type === 'expense' && INTO_POT.test(s)) return 'Savings';
+  if (NEW_MONEY.test(s)) return null;
+  if (type === 'income' && OUT_OF_POT.test(s)) return FROM_SAVINGS;
+  return OWN_MOVE.test(s) ? SKIP : null;
 }
 /** The other half of the move, if the other account's statement is in Nexus too. */
 const otherHalf = (line, transactions) => transactions.some(t => t.bank && t.bank.split('|')[0] !== line.key.split('|')[0] && t.type !== typeOf(line)
   && cents(t.amount) === Math.abs(cents(line.amount)) && Math.abs(daysBetween(t.date, line.date)) <= 1 && /\b(transfer|trf|tfr|savings?|own|inter)/i.test(`${t.note} ${t.category} ${line.text}`));
 
-/** Income already in Nexus that looks like the user's own money, unless they said it is income. */
-export const countedMoves = (transactions, rules) => {
+/** Payments in Nexus that are the user's own money moving but were filed as something else, unless they chose that. */
+export const misfiledMoves = (transactions, rules) => {
   const kept = new Set(rules.filter(r => r.category !== SKIP).map(r => r.key));
-  return transactions.filter(t => t.type === 'income' && isOwnMove(t.note, 'income') && !kept.has(`income|${shopKey(t.note)}`));
+  return transactions.map(tx => ({ tx, as: ownMove(tx.note, tx.type) })).filter(({ tx, as }) => as && as !== tx.category && !kept.has(`${tx.type}|${shopKey(tx.note)}`));
 };
 
 /* ---------- Suggesting a category ---------- */
@@ -371,7 +380,7 @@ const INCOME_HINTS = [
 
 // The bank's own category names, in Nexus's words. Vague ones ("Transfer", "Uncategorised") are left to the shop name.
 const BANK_GROUPS = [
-  ['Bank fees', /fees?\b|bank charge/], ['Groceries', /grocer|supermarket/], ['Dining', /restaurant|takeaway|take-away|eating|dining|coffee|fast food/],
+  ['Bank fees', /fees?\b|bank charge/], ['Groceries', /grocer|supermarket|other food|butcher/], ['Dining', /restaurant|takeaway|take-away|eating|dining|coffee|fast food/],
   ['Transport', /fuel|petrol|transport|vehicle|car\b|taxi|parking|toll/], ['Utilities', /utilit|electric|water|cellphone|mobile|airtime|internet|telephone|communication/],
   ['Subscriptions', /subscription|streaming|software/], ['Health', /health|medical|pharmac|doctor|fitness|gym|personal care/], ['Housing', /rent\b|home loan|bond|housing|levies/],
   ['Education', /educat|school|tuition/], ['Travel', /travel|holiday|accommodation|flights?/], ['Entertainment', /entertain|leisure|gambling|betting|alcohol/],
@@ -399,9 +408,12 @@ export function categoryFinder(rules, transactions) {
     if (line.fee) return 'Bank fees';
     const text = line.text.toLowerCase();
     const own = chosen.get(`line|${line.key}`) || chosen.get(ruleKey(line));
-    if (own) return own;
+    const move = ownMove(text, type);
+    // Savings coming back used to be left out; now it is taken off what was saved.
+    if (own) return own === SKIP && move === FROM_SAVINGS ? move : own;
     const group = String(line.group || '').toLowerCase();
-    if (isOwnMove(text, type) || isOwnMove(group, type) || (line.key && otherHalf(line, transactions))) return SKIP;
+    if (line.key && otherHalf(line, transactions)) return SKIP;
+    if (move || ownMove(group, type)) return move || ownMove(group, type);
     return known.get(ruleKey(line)) || fromBank(line.group, type) || (type === 'income' ? INCOME_HINTS : HINTS).find(([, pattern]) => pattern.test(text))?.[0] || 'Other';
   };
 }
@@ -412,7 +424,7 @@ export const ruleKey = line => `${typeOf(line)}|${shopKey(line.text)}`;
  */
 export function moveRuleKey(type, text, bankKey) {
   const shop = shopKey(text);
-  return isOwnMove(text, type) || shop.includes(' ') || !bankKey ? `${type}|${shop}` : `line|${bankKey}`;
+  return ownMove(text, type) || shop.includes(' ') || !bankKey ? `${type}|${shop}` : `line|${bankKey}`;
 }
 
 /** The logged item a statement line becomes. */

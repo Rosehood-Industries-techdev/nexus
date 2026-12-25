@@ -56,6 +56,16 @@ function review() {
   return { ...read, ...result, lines, missing, aside, adding, categoryOf };
 }
 
+/** The statement's last balance, if it is newer than the one Nexus has. Another account's statement does not replace it. */
+function newBalance({ balance }) {
+  const closing = balance?.closing;
+  const { cash } = store.state.money;
+  if (!closing) return null;
+  if (!cash) return closing;
+  if (cash.account ? cash.account !== account : cash.date >= closing.date) return null;
+  return closing.date > cash.date || (closing.date === cash.date && closing.amount !== cash.amount) ? closing : null;
+}
+
 const categorySelect = (line, current) => {
   const list = line.amount < 0 ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
   return html`<select data-change="category" data-key="${line.key}" data-focus-key="cat-${line.key}" aria-label="Category for ${line.text}">
@@ -110,9 +120,10 @@ export default {
     const months = [...new Set(r.lines.map(l => monthKey(l.date)))];
     const other = savedUnder(r.lines, store.state.transactions);
     const newRules = [...taught].filter(([, c]) => c === SKIP).length;
-    const canSave = r.adding.length + r.matched.length + newRules > 0;
+    const closing = newBalance(r);
+    const canSave = r.adding.length + r.matched.length + newRules > 0 || !!closing;
     const allDone = !r.missing.length && !r.similar.length && !r.matched.length;
-    const parts = [r.adding.length && `add ${plural(r.adding.length, 'item')}`, r.matched.length && `tick off ${plural(r.matched.length, 'match', 'matches')}`].filter(Boolean).join(' and ');
+    const parts = [r.adding.length && `add ${plural(r.adding.length, 'item')}`, r.matched.length && `tick off ${plural(r.matched.length, 'match', 'matches')}`, closing && `set your account to ${money(closing.amount)} on ${fmtDate(closing.date)}`].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1');
 
     return html`
       ${header(chooseButton('Choose another file', false))}
@@ -207,7 +218,9 @@ export default {
     elsewhere: el => { store.update('transactions', el.dataset.id, t => ({ notIn: [...(t.notIn || []), account.trim().toLowerCase().replaceAll('|', ' ')] })); },
     edit: el => editTx(store.find('transactions', el.dataset.id)),
     save: () => {
-      const { adding, matched, missing, categoryOf } = review();
+      const checked = review();
+      const { adding, matched, missing, categoryOf } = checked;
+      const closing = newBalance(checked);
       const now = new Date().toISOString();
       const added = adding.map(l => ({ id: uid(), createdAt: now, ...toTransaction(l, categoryOf(l)), bankAccount: account }));
       const ticked = new Map(matched.map(({ line, tx }) => [tx.id, line.key]));
@@ -216,6 +229,7 @@ export default {
       const learned = new Map([...[...taught].filter(([, c]) => c !== SKIP), ...moves]);
       store.replace({
         ...state,
+        money: closing ? { ...state.money, cash: { ...closing, at: now, account } } : state.money,
         transactions: [...added, ...state.transactions.map(t => (ticked.has(t.id) ? { ...t, bank: ticked.get(t.id), bankAccount: account } : t))],
         bankRules: [...[...learned].map(([key, category]) => ({ id: uid(), createdAt: now, key, category })), ...state.bankRules.filter(r => !learned.has(r.key))],
       });
@@ -227,6 +241,7 @@ export default {
         actionLabel: 'Undo',
         onAction: () => store.replace({
           ...store.state,
+          money: { ...store.state.money, cash: state.money.cash },
           transactions: store.state.transactions.filter(t => !ids.has(t.id)).map(t => { if (!ticked.has(t.id)) return t; const { bank, bankAccount, ...rest } = t; return rest; }),
         }),
       });

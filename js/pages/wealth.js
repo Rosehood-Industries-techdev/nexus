@@ -6,7 +6,7 @@ import { chainKey } from '../logic/insights.js';
 import { comingUp, insightPanels } from './insights.js';
 import { cashNow } from '../logic/bills.js';
 import { turnOnReminders } from '../reminders.js';
-import { SKIP, countedMoves, moveRuleKey, shopKey } from '../logic/statement.js';
+import { SKIP, misfiledMoves, moveRuleKey, shopKey } from '../logic/statement.js';
 import { refresh } from '../app.js';
 import { pageHeader, primaryButton, stat, panel, removeWithUndo, openFromParams } from './common.js';
 
@@ -37,15 +37,23 @@ function stopCounting(list) {
     onAction: () => store.replace({ ...store.state, transactions: [...list, ...store.state.transactions.filter(t => !ids.has(t.id))], bankRules }) });
 }
 
+/** Files the user's own moves as savings in or out, or takes them out if they are neither. */
+function fixMoves() {
+  const { transactions, bankRules } = store.state;
+  const as = new Map(misfiledMoves(transactions, bankRules).map(m => [m.tx.id, m.as]));
+  store.replace({ ...store.state, transactions: transactions.filter(t => as.get(t.id) !== SKIP).map(t => (as.has(t.id) ? { ...t, category: as.get(t.id) } : t)) });
+  toast(`${plural(as.size, 'move')} corrected.`, { timeout: 10000, actionLabel: 'Undo', onAction: () => store.replace({ ...store.state, transactions }) });
+}
+
 function movesPanel(state, money) {
-  const list = countedMoves(state.transactions, state.bankRules);
+  const list = misfiledMoves(state.transactions, state.bankRules).map(m => m.tx);
   if (!list.length) return '';
   const one = list.length === 1;
   return html`<section class="panel nudge">
     ${icon('bank')}
-    <div><strong>${one ? `${money(list[0].amount)} looks like your own money, not income` : `${list.length} payments look like your own money, not income`}</strong>
-    <p class="muted small">${list.slice(0, 4).map(t => `${t.note} (${fmtDate(t.date)}${one ? '' : `, ${money(t.amount)}`})`).join(', ')}${list.length > 4 ? ` and ${list.length - 4} more` : ''}. Money moved between your own accounts should not count as income.</p></div>
-    <div class="panel-actions"><button class="btn primary sm" data-action="moves-out">Don't count ${one ? 'it' : 'them'}</button><button class="btn sm" data-action="moves-keep">${one ? 'It is income' : 'They are income'}</button></div>
+    <div><strong>${one ? `${money(list[0].amount)} looks like your own money moving` : `${list.length} payments look like your own money moving`}</strong>
+    <p class="muted small">${list.slice(0, 4).map(t => `${t.note} (${fmtDate(t.date)}${one ? '' : `, ${money(t.amount)}`})`).join(', ')}${list.length > 4 ? ` and ${list.length - 4} more` : ''}. Money moved to or from your own savings should not count as income or spending.</p></div>
+    <div class="panel-actions"><button class="btn primary sm" data-action="moves-fix">Correct ${one ? 'it' : 'them'}</button><button class="btn sm" data-action="moves-keep">Leave as is</button></div>
   </section>`;
 }
 
@@ -137,6 +145,7 @@ export default {
     const budgets = budgetProgress(state.budgets, state.transactions, m);
     const rule = rule503020(state.budgets, state.transactions, m);
     const categories = Object.entries(totals.byCategory).sort((a, b) => b[1] - a[1]);
+    const inAccount = cashNow(state.money.cash, state.transactions, todayKey());
     const ideas = suggestBudgets(state.budgets, state.transactions);
     const maxCat = categories[0]?.[1] || 1;
     const txs = state.transactions
@@ -164,8 +173,9 @@ export default {
       <div class="stats">
         ${stat('Income', money(totals.income), '', 'good')}
         ${stat('Spending', money(totals.expense))}
+        ${totals.saved ? stat(totals.saved > 0 ? 'Saved' : 'From savings', money(Math.abs(totals.saved)), totals.saved > 0 ? 'put away, less what you took out' : 'taken out, less what you put away') : ''}
         ${stat('Left over', money(totals.net), totals.income ? `${Math.round((totals.net / totals.income) * 100)}% of income` : '', totals.net < 0 ? 'bad' : '')}
-        ${stat('Balance', money(balance(state.transactions)), 'all time')}
+        ${state.money.cash ? stat('In your account', money(inAccount), m === monthKey() ? `${money(inAccount - totals.net)} at the start of the month` : 'today') : stat('Balance', money(balance(state.transactions)), 'everything logged')}
       </div>
       <div class="grid-2-1">
         ${panel('Cash flow', barChart(flow.map(f => ({ ...f, label: parseKey(`${f.month}-01`).toLocaleDateString(undefined, { month: 'short' }) })), [{ key: 'income', label: 'Income', cls: 'good' }, { key: 'expense', label: 'Spending', cls: 'spend' }], { height: 170, format: money }), { sub: 'Last 6 months' })}
@@ -215,10 +225,10 @@ export default {
     edit: el => editTx(store.find('transactions', el.dataset.id)),
     budget: el => editBudget(store.find('budgets', el.dataset.id)),
     'new-budget': () => editBudget(),
-    'moves-out': () => stopCounting(countedMoves(store.state.transactions, store.state.bankRules)),
+    'moves-fix': () => fixMoves(),
     'moves-keep': () => {
       const { transactions, bankRules } = store.state;
-      const keep = new Map(countedMoves(transactions, bankRules).map(t => [`income|${shopKey(t.note)}`, t.category || 'Other']));
+      const keep = new Map(misfiledMoves(transactions, bankRules).map(({ tx }) => [`${tx.type}|${shopKey(tx.note)}`, tx.category || 'Other']));
       const now = new Date().toISOString();
       store.replace({ ...store.state, bankRules: [...[...keep].map(([key, category]) => ({ id: uid(), createdAt: now, key, category })), ...bankRules.filter(r => !keep.has(r.key))] });
     },

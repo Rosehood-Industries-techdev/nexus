@@ -29,7 +29,7 @@ export function comingUp(state, money) {
       <button class="btn sm" data-action="cash">${icon('wallet')} ${r.now === null ? 'See what will be left' : 'Update balance'}</button>
       ${remind ? html`<button class="btn sm" data-action="remind">${icon('bell')} Remind me</button>` : ''}
     </div>
-    ${r.now === null ? '' : html`<p class="muted small">Your balance from ${fmtDate(state.money.cash.date)}, plus what you logged after that. Things you have not logged, and moves between your accounts, are not in it.</p>`}`,
+    ${r.now === null ? '' : html`<p class="muted small">Your balance from ${fmtDate(state.money.cash.date)}, plus what you logged after that. Things you have not logged are not in it.</p>`}`,
     { sub: r.payday ? `Regular payments before payday, around ${fmtDate(r.payday)}` : 'Regular payments in the next 30 days' });
 }
 

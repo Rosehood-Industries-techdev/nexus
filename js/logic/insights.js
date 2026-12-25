@@ -80,7 +80,7 @@ export function regularPayments(transactions, until = todayKey(), { type = 'expe
 export function insights(transactions, month = monthKey(), today = todayKey(), { hidden = [] } = {}) {
   const running = month === monthKey(today);
   const end = running ? today : addDays(`${addMonths(month, 1)}-01`, -1);
-  const spent = transactions.filter(t => t.type === 'expense' && t.date <= end);
+  const spent = transactions.filter(t => t.type === 'expense' && t.category !== 'Savings' && t.date <= end);
   const now = spent.filter(t => monthKey(t.date) === month).sort(byDate);
   const total = sum(now, amountOf);
 

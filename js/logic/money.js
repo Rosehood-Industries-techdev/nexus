@@ -2,23 +2,30 @@
 import { monthKey, addMonths, sum } from '../util.js';
 
 export const EXPENSE_CATEGORIES = ['Housing', 'Groceries', 'Dining', 'Transport', 'Utilities', 'Health', 'Shopping', 'Entertainment', 'Subscriptions', 'Education', 'Travel', 'Savings', 'Bank fees', 'Other'];
-export const INCOME_CATEGORIES = ['Salary', 'Freelance', 'Business', 'Investments', 'Gifts', 'Other'];
+/** Money taken back out of savings. It is not income: it is taken off what was saved. */
+export const FROM_SAVINGS = 'From savings';
+export const INCOME_CATEGORIES = ['Salary', 'Freelance', 'Business', 'Investments', 'Gifts', FROM_SAVINGS, 'Other'];
 export const BUDGET_KINDS = { need: 'Need', want: 'Want', saving: 'Saving' };
 export const RULE_503020 = { need: 50, want: 30, saving: 20 };
 
 const signed = t => (t.type === 'income' ? 1 : -1) * (Number(t.amount) || 0);
 
+/** Income − spending − saved = net, which is how much the account went up or down. */
 export function monthTotals(transactions, month = monthKey()) {
   const items = transactions.filter(t => monthKey(t.date) === month);
-  const income = sum(items.filter(t => t.type === 'income'), t => t.amount);
-  const expense = sum(items.filter(t => t.type === 'expense'), t => t.amount);
+  const total = test => sum(items.filter(test), t => t.amount);
+  const income = total(t => t.type === 'income' && t.category !== FROM_SAVINGS);
+  const expense = total(t => t.type === 'expense' && t.category !== 'Savings');
+  // Below zero when more came out of savings than went in.
+  const saved = total(t => t.type === 'expense' && t.category === 'Savings') - total(t => t.type === 'income' && t.category === FROM_SAVINGS);
   const byCategory = {};
   for (const t of items) {
-    if (t.type !== 'expense') continue;
+    if (t.type !== 'expense' || t.category === 'Savings') continue;
     const key = t.category || 'Other';
     byCategory[key] = (byCategory[key] || 0) + (Number(t.amount) || 0);
   }
-  return { income, expense, net: income - expense, byCategory, count: items.length };
+  if (saved > 0) byCategory.Savings = saved;
+  return { income, expense, saved, net: income - expense - saved, byCategory, count: items.length };
 }
 
 export const balance = transactions => sum(transactions, signed);
@@ -28,8 +35,8 @@ export function cashflow(transactions, month = monthKey(), count = 6) {
   const months = [];
   for (let i = count - 1; i >= 0; i -= 1) {
     const m = addMonths(month, -i);
-    const { income, expense } = monthTotals(transactions, m);
-    months.push({ month: m, income, expense, net: income - expense });
+    const { income, expense, net } = monthTotals(transactions, m);
+    months.push({ month: m, income, expense, net });
   }
   return months;
 }

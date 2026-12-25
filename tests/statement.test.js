@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SKIP, decodeText, parseCsv, parseDate, parseAmount, findLayout, readLines, withKeys, savedUnder, shopKey, compare, categoryFinder, countedMoves, moveRuleKey, toTransaction } from '../js/logic/statement.js';
+import { SKIP, decodeText, parseCsv, parseDate, parseAmount, findLayout, readLines, withKeys, savedUnder, shopKey, compare, categoryFinder, misfiledMoves, moveRuleKey, toTransaction } from '../js/logic/statement.js';
 
 const read = (text, change = {}) => { const rows = parseCsv(text); return readLines(rows, { ...findLayout(rows), ...change }); };
 const short = r => r.lines.map(l => [l.date, l.text, l.amount]);
@@ -21,14 +21,14 @@ test('a statement with separate in, out and fee columns', () => {
 3,123,2026-12-04,2026-12-04,Monthly account fee,Fees,,,-5.00,634.50
 4,123,2026-12-25,2026-12-25,Salary ACME,Income,5000.00,,,5634.50`);
   assert.deepEqual(short(r), [['2026-12-01', 'Checkers, Sandton', -250.5], ['2026-12-03', 'Cash withdrawal', -100], ['2026-12-03', 'Cash withdrawal (bank fee)', -10], ['2026-12-04', 'Monthly account fee (bank fee)', -5], ['2026-12-25', 'Salary ACME', 5000]]);
-  assert.deepEqual(r.balance, { gaps: [] });
+  assert.deepEqual(r.balance.gaps, []);
   assert.deepEqual(r.leftOut, []);
 });
 
 test('details above the table, semicolons, decimal commas and newest first', () => {
   const r = read(`Account name;My Account\nAccount number;'62000000000'\n\nDate;Amount;Balance;Description\n05/12/2026;-85,50;914,50;NANDOS ROSEBANK\n01/12/2026;1 000,00;1 000,00;DEPOSIT`);
   assert.deepEqual(short(r), [['2026-12-01', 'DEPOSIT', 1000], ['2026-12-05', 'NANDOS ROSEBANK', -85.5]]);
-  assert.deepEqual(r.balance, { gaps: [] });
+  assert.deepEqual(r.balance.gaps, []);
 });
 
 test('no column names at all', () => {
@@ -117,7 +117,7 @@ test('categories: earlier choices first, then past items, then known shops', () 
   assert.equal(of('UBER EATS JHB'), 'Dining');
   assert.equal(of('UBER TRIP'), 'Transport');
   assert.equal(of('Transfer to savings'), 'Savings', 'counts towards the 50/30/20 check');
-  assert.equal(of('Transfer from savings', 500), SKIP);
+  assert.equal(of('Transfer from savings', 500), 'From savings');
   assert.equal(of('Transfer to credit card'), SKIP);
   assert.equal(of('ACME SALARY', 900), 'Salary');
   assert.equal(of('Mystery'), 'Other');
@@ -138,15 +138,19 @@ test('the same month as a PDF and as a CSV is only counted once', () => {
 
 test('money moved between own accounts is not income', () => {
   const of = (text, amount = 500, group = '') => categoryFinder([], [])({ text, amount, group, date: '2026-12-01' });
-  for (const text of ['TRANSFER FROM SAVINGS', 'SAVINGS TRANSFER', 'Savings Pocket Withdrawal', 'IB TRANSFER FROM SAVINGS ACC 1234', 'INTER-ACC TRANSFER', 'INTERACC TRF 0012', 'TRF FROM MY CHEQUE ACC', 'Transfer between own accounts', 'FNB APP TRANSFER FROM MONEY MARKET', '32 DAY NOTICE WITHDRAWAL', 'GOALSAVE WITHDRAWAL', 'OWN ACCOUNT TRANSFER']) assert.equal(of(text), SKIP, text);
-  assert.equal(of('MOBILE APP CREDIT', 500, 'Savings'), SKIP, "the bank's own category says so");
+  for (const text of ['TRANSFER FROM SAVINGS', 'SAVINGS TRANSFER', 'Savings Pocket Withdrawal', 'IB TRANSFER FROM SAVINGS ACC 1234', 'Immediate Notice Transfer Received', 'Transfer Received from Savings Account: Transfer Groceries', 'Transfer from Mid Term', 'FNB APP TRANSFER FROM MONEY MARKET', '32 DAY NOTICE WITHDRAWAL', 'GOALSAVE WITHDRAWAL']) assert.equal(of(text), 'From savings', text);
+  for (const text of ['Banking App Transfer to Savings Account: Transfer Petrol', 'Transfer to Mid Term: Transfer Car', 'Transfer to Long Term', 'Live Better Round-up Transfer', 'Live Better Interest Sweep', 'IB TRANSFER TO 32 DAY NOTICE']) assert.equal(of(text, -500, 'Transfer'), 'Savings', text);
+  assert.equal(of('Payment to Woolworths', -5), 'Groceries');
+  for (const text of ['INTER-ACC TRANSFER', 'INTERACC TRF 0012', 'TRF FROM MY CHEQUE ACC', 'Transfer between own accounts', 'OWN ACCOUNT TRANSFER']) assert.equal(of(text), SKIP, text);
+  assert.equal(of('MOBILE APP CREDIT', 500, 'Savings'), 'From savings', "the bank's own category says so");
   for (const [text, category] of [['ACME SALARY', 'Salary'], ['INTEREST ON SAVINGS', 'Investments'], ['TRANSFER FROM J SMITH', 'Other'], ['PAYMENT FROM MAINTENANCE CO', 'Other'], ['EFT CREDIT INV 204', 'Other']]) assert.equal(of(text), category, text);
   assert.equal(of('TRANSFER TO SAVINGS', -500), 'Savings', 'putting money away still counts as saving');
   assert.equal(of('TRANSFER TO MY CREDIT CARD', -500), SKIP);
 
   // Whatever was guessed in the past does not win from a clear description, but the user's own choice does.
   const past = [{ type: 'income', note: 'Savings transfer', category: 'Gifts', date: '2026-11-01', amount: 5 }];
-  assert.equal(categoryFinder([], past)({ text: 'SAVINGS TRANSFER', amount: 5 }), SKIP);
+  assert.equal(categoryFinder([], past)({ text: 'SAVINGS TRANSFER', amount: 5 }), 'From savings');
+  assert.equal(categoryFinder([{ key: 'income|savings transfer', category: SKIP }], [])({ text: 'SAVINGS TRANSFER', amount: 5 }), 'From savings', 'version 1.1.6 left these out');
   assert.equal(categoryFinder([{ key: 'income|savings transfer', category: 'Gifts' }], [])({ text: 'SAVINGS TRANSFER', amount: 5 }), 'Gifts');
 
   assert.equal(moveRuleKey('income', 'MAGTAPE CREDIT 7', 'main|x'), 'line|main|x', 'too vague to remember by its wording');
@@ -163,8 +167,8 @@ test('money moved between own accounts is not income', () => {
   assert.equal(categoryFinder([], saved)({ ...into, amount: 751 }), 'Other');
 });
 
-test('own money already saved as income is found, unless the user said it is income', () => {
-  const list = [{ id: 'a', type: 'income', note: 'SAVINGS TRANSFER', amount: 5 }, { id: 'b', type: 'income', note: 'ACME SALARY', amount: 5 }, { id: 'c', type: 'expense', note: 'Savings transfer', amount: 5 }, { id: 'd', type: 'income', note: '', category: 'Salary', amount: 5 }];
-  assert.deepEqual(countedMoves(list, []).map(t => t.id), ['a']);
-  assert.deepEqual(countedMoves(list, [{ key: 'income|savings transfer', category: 'Gifts' }]), []);
+test('own money already saved as something else is found, unless the user chose that', () => {
+  const list = [{ id: 'a', type: 'income', note: 'SAVINGS TRANSFER', category: 'Other' }, { id: 'b', type: 'income', note: 'ACME SALARY', category: 'Salary' }, { id: 'c', type: 'expense', note: 'Transfer to Mid Term', category: 'Transport' }, { id: 'd', type: 'income', note: '', category: 'Salary' }, { id: 'e', type: 'expense', note: 'Transfer to savings', category: 'Savings' }, { id: 'f', type: 'income', note: 'Inter-account transfer', category: 'Other' }];
+  assert.deepEqual(misfiledMoves(list, []).map(m => [m.tx.id, m.as]), [['a', 'From savings'], ['c', 'Savings'], ['f', SKIP]]);
+  assert.deepEqual(misfiledMoves(list.slice(0, 2), [{ key: 'income|savings transfer', category: 'Gifts' }]), []);
 });

@@ -278,7 +278,10 @@ test('money totals, budgets and the 50/30/20 check', () => {
   ];
   const m = monthTotals(tx, '2026-12');
   assert.equal(m.income, 3000);
-  assert.equal(m.expense, 2100);
+  assert.equal(m.expense, 1500, 'savings are not spending');
+  assert.equal(m.saved, 600);
+  const back = monthTotals([...tx, { type: 'income', amount: 700, category: 'From savings', date: '2026-12-07' }], '2026-12');
+  assert.deepEqual([back.income, back.expense, back.saved, back.net, back.byCategory.Savings], [3000, 1500, -100, 1600, undefined], 'nor is taking them back income');
   assert.equal(m.net, 900);
   assert.equal(m.byCategory.Dining, 300);
   assert.equal(balance(tx), 800);

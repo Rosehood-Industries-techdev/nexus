@@ -21,7 +21,7 @@ test('money in, money out and fee columns, wrapped descriptions and two pages', 
     page([head, [['03/11/2026', 40], ['ATM Withdrawal', 100], ['Cash', 260], ['-100.00', 440, 'r'], ['-10.00', 480, 'r'], ['4 739.50', 550, 'r']], [['Page 2 of 2', 260]]]),
   ]);
   assert.deepEqual(short(r), [['2026-11-01', 'Payment Received: ACME', 5000], ['2026-11-02', 'Checkers Sandton Main Road Branch', -250.5], ['2026-11-03', 'ATM Withdrawal', -100], ['2026-11-03', 'ATM Withdrawal (bank fee)', -10]]);
-  assert.deepEqual(r.balance, { gaps: [] });
+  assert.deepEqual(r.balance.gaps, []);
   assert.equal(r.lines[1].group, 'Groceries');
 });
 
@@ -33,7 +33,7 @@ test('dates without a year across New Year, and only money in marked with Cr', (
     [['25 Dec', 40], ['Magtape Credit ACME', 90], ['1,000.00Cr', 400, 'r'], ['1,414.50Cr', 480, 'r']],
     [['02 Jan', 40], ['Fuel Purchase Shell', 90], ['1,500.00', 400, 'r'], ['85.50Dr', 480, 'r'], ['3.50', 540, 'r']]])]);
   assert.deepEqual(short(r), [['2025-12-16', 'POS Purchase Spar 4412*1234 14 Dec', -85.5], ['2025-12-25', 'Magtape Credit ACME', 1000], ['2026-01-02', 'Fuel Purchase Shell', -1500]]);
-  assert.deepEqual(r.balance, { gaps: [] });
+  assert.deepEqual(r.balance.gaps, []);
 });
 
 test('month before day, the date in the middle and minus signs at the end', () => {
@@ -44,7 +44,7 @@ test('month before day, the date in the middle and minus signs at the end', () =
     [['NANDOS ROSEBANK', 40]],
     [['CREDIT TRANSFER', 40], ['50.00', 400, 'r'], ['11 05', 430], ['850.00', 540, 'r']]])]);
   assert.deepEqual(short(r), [['2026-11-02', 'CHEQUE CARD PURCHASE NANDOS ROSEBANK', -200], ['2026-11-05', 'CREDIT TRANSFER', 50]]);
-  assert.deepEqual(r.balance, { gaps: [] });
+  assert.deepEqual(r.balance.gaps, []);
 });
 
 test('stacked headings, a date printed once per day and amounts inside descriptions', () => {
@@ -55,7 +55,7 @@ test('stacked headings, a date printed once per day and amounts inside descripti
     [['Coffee', 100], ['30.00', 440, 'r'], ['740.00', 540, 'r']],
     [['Total', 100], ['260.00', 440, 'r']]])]);
   assert.deepEqual(short(r), [['2026-11-01', 'Online shop USD 12.50', -230], ['2026-11-01', 'Coffee', -30]]);
-  assert.deepEqual(r.balance, { gaps: [] });
+  assert.deepEqual(r.balance.gaps, []);
 });
 
 test('rows drawn as one piece of text, with no headings', () => {
@@ -63,4 +63,18 @@ test('rows drawn as one piece of text, with no headings', () => {
   const r = read([lines.map((s, i) => ({ s, x: 40, y: 50 + i * 12, w: s.length * 5.4, h: 9 }))]);
   assert.deepEqual(short(r).slice(1), [['2026-11-02', 'SHELL GARAGE', -400], ['2026-11-03', 'SPAR', -50.25]]);
   assert.deepEqual(pdfRows([page([[['Dear customer', 40]], [['Thank you', 40]]])]), []);
+});
+
+test('footnote stars after amounts, and a description that runs into the category column', () => {
+  const head = [['Date', 35], ['Description', 85], ['Category', 303], ['Money In', 420, 'r'], ['Money Out', 474, 'r'], ['Fee*', 518, 'r'], ['Balance', 560, 'r']];
+  const long = 'Banking App Airtime Advance Payment (ABCDEFGHIJKL) Cellphone'; // one piece of text, 85 to 355
+  const r = read([page([head,
+    [['01/11/2026', 34], ['Payment Received', 84], ['Salary', 302], ['500.00', 419, 'r'], ['529.44', 559, 'r']],
+    [['02/11/2026', 34], ['Prepaid Purchase', 84], ['Cellphone', 302], ['-10.00', 474, 'r'], ['*', 474], ['-0.50', 517, 'r'], ['518.94', 559, 'r']],
+    [['03/11/2026', 34], [long, 84], ['-5.00', 474, 'r'], ['*', 474], ['513.94', 559, 'r']],
+    [['* Includes VAT at 15%', 479]]])
+    .map(i => (i.s === long ? { ...i, w: (302 - 84) / long.indexOf('Cellphone') * long.length } : i))]);
+  assert.deepEqual(short(r), [['2026-11-01', 'Payment Received', 500], ['2026-11-02', 'Prepaid Purchase', -10], ['2026-11-02', 'Prepaid Purchase (bank fee)', -0.5], ['2026-11-03', 'Banking App Airtime Advance Payment (ABCDEFGHIJKL)', -5]]);
+  assert.equal(r.lines.at(-1).group, 'Cellphone');
+  assert.deepEqual(r.balance, { gaps: [], closing: { date: '2026-11-03', amount: 513.94 } });
 });

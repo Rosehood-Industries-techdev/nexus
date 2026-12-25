@@ -153,6 +153,7 @@ export default {
           <dl class="summary">
             <div><dt>Income</dt><dd class="good-text">${fmtMoney(money.income, cur)}</dd></div>
             <div><dt>Spending</dt><dd>${fmtMoney(money.expense, cur)}</dd></div>
+            ${money.saved ? html`<div><dt>${money.saved > 0 ? 'Saved' : 'From savings'}</dt><dd>${fmtMoney(Math.abs(money.saved), cur)}</dd></div>` : ''}
             <div><dt>Left over</dt><dd class="${money.net < 0 ? 'bad-text' : ''}">${fmtMoney(money.net, cur)}</dd></div>
           </dl>
           <h3 class="group-title">Today's food</h3>

@@ -10,6 +10,8 @@ const FULL_DATE = /\d{4}[-/]\d{2}[-/]\d{2}|\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2
 const LEADING_DATE = /^(\d{4}[-/]\d{2}[-/]\d{2}|\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2})|\d{1,2}[ -](?:jan|feb|m[aä]r|mrt|apr|may|mei|jun|jul|aug|sep|o[ck]t|nov|de[cs])[a-z]*(?:[ -]\d{4})?)\s+(\S.*)$/i;
 
 /* ---------- Words to lines ---------- */
+/** "-10.00*": the star points to a footnote and is not part of the amount. */
+const withoutStar = s => { const plain = s.replace(/\s*\*+$/, ''); return plain !== s && isMoney(plain) ? plain : s; };
 /** Fonts whose letters are all equally wide have wide spaces too. Maps each such font to its letter width, relative to its height. */
 function evenFonts(items) {
   const fonts = new Map();
@@ -42,7 +44,7 @@ function toLines(items, page, spaces = new Map()) {
       if (gap > line.h * Math.max(0.42, (spaces.get(font) || 0) * 1.4) || (gap > line.h * 0.12 && apart(last.s, s))) cells.push({ s: s.trim(), x0: x, x1: x + w });
       else { last.s += (gap > line.h * 0.12 && !/\s$/.test(last.s) ? ' ' : '') + s; last.x1 = Math.max(last.x1, x + w); }
     }
-    line.cells = cells.map(c => ({ ...c, s: c.s.replace(/\s+/g, ' ').trim() })).filter(c => c.s).flatMap(splitDate);
+    line.cells = cells.map(c => ({ ...c, s: withoutStar(c.s.replace(/\s+/g, ' ').trim()) })).filter(c => c.s).flatMap(splitDate);
     delete line.items;
   }
   return lines;
@@ -92,6 +94,18 @@ function columnFor(cell, { cells: heads, roles }, h) {
   // An amount inside a description ("USD 12.50") sits well away from every money heading.
   const overlaps = heads[nearest].x0 - h * 2 < cell.x1 && cell.x0 < heads[nearest].x1 + h * 2;
   return overlaps || distance(nearest) < distance(inText) ? nearest : inText;
+}
+
+/** A long description can run into the next text column with only a space between them. Cuts it where that column starts. */
+function cutAtColumns(cell, { cells: heads, roles }, others) {
+  if (isMoney(cell.s) || cell.x1 <= cell.x0) return [cell];
+  const next = heads.map((c, i) => ({ x: c.x0, i })).filter(({ x, i }) => i === roles.category && x > cell.x0 && x < cell.x1).sort((a, b) => a.x - b.x)[0];
+  if (!next || others.some(o => o !== cell && Math.abs(o.x0 - next.x) < 12)) return [cell];
+  const wide = (cell.x1 - cell.x0) / cell.s.length;
+  const expected = (next.x - cell.x0) / wide;
+  const spaces = [...cell.s.matchAll(/ /g)].map(m => m.index).sort((a, b) => Math.abs(a + 1 - expected) - Math.abs(b + 1 - expected));
+  if (!spaces.length || Math.abs(spaces[0] + 1 - expected) > 4) return [cell];
+  return [{ s: cell.s.slice(0, spaces[0]).trim(), x0: cell.x0, x1: next.x - wide }, { s: cell.s.slice(spaces[0]).trim(), x0: next.x, x1: cell.x1 }];
 }
 
 /* ---------- Dates without a year ---------- */
@@ -152,7 +166,7 @@ export function pdfRows(pages, today = todayKey()) {
     if (!heading) continue;
     const { roles } = heading;
     const row = heading.cells.map(() => '');
-    for (const cell of line.cells) {
+    for (const cell of line.cells.flatMap(c => cutAtColumns(c, heading, line.cells))) {
       const at = columnFor(cell, heading, line.h);
       row[at] = `${row[at]} ${cell.s}`.trim();
     }
