@@ -3,6 +3,7 @@
 import { store } from '../store.js';
 import { html, raw, icon, toast, openForm } from '../ui.js';
 import { isPdf, readPdf } from '../pdf.js';
+import { isNative } from '../native.js';
 import { availableBalance, pdfRows } from '../logic/pdf-table.js';
 import { uid, fmtDate, fmtMoney, parseKey, monthKey, plural, sum } from '../util.js';
 import { NEW, askCategory, categoryOptions, optionTags } from './categories.js';
@@ -38,6 +39,27 @@ function start(name, rows, pdf, available = null) {
   file = { name, rows, pdf, available, layout: findLayout(rows) };
   chosen = new Map(); taught = new Map(); left = new Set(); apart = new Set(); opened = new Set();
   account ||= store.state.transactions.find(t => t.bankAccount)?.bankAccount || 'My account';
+}
+
+/** Reads a CSV or PDF and shows it on the page. Throws a readable error if it is not a statement. */
+export async function openStatement(name, buffer) {
+  let rows;
+  let available = null;
+  const pdf = isPdf(buffer);
+  if (pdf) {
+    toast('Reading the PDF…', { timeout: 2000 });
+    const pages = await readPdf(buffer, askPassword);
+    if (!pages) return;
+    rows = pdfRows(pages);
+    available = availableBalance(pages);
+    if (!rows.length) throw new Error('Nexus could not find a list of payments in this PDF. If your bank offers a CSV file, use that instead.');
+  } else {
+    rows = parseCsv(decodeText(buffer));
+    if (!rows.length) throw new Error('That file is not a CSV or PDF statement.');
+  }
+  start(name, rows, pdf, available);
+  refresh();
+  window.scrollTo(0, 0);
 }
 
 /** Everything the page shows, worked out afresh so it always fits the current data. */
@@ -109,6 +131,7 @@ export default {
             <li>Choose that file here. Nexus compares every line with what you logged.</li>
             <li>Check the result, then save. Nothing changes before that.</li>
           </ol>
+          ${isNative ? html`<p class="small">${icon('spark')} Quicker: open the statement in your bank's app or email, tap <strong>Share</strong> and pick <strong>Nexus</strong>.</p>` : ''}
           ${chooseButton('Choose statement')}
           <p class="muted small st-note">${icon('lock')} The file is read on this device. It is not sent anywhere, and Nexus does not keep a copy.</p>`)}`;
     }
@@ -182,24 +205,7 @@ export default {
       if (!picked) return;
       try {
         if (picked.size > 10e6) throw new Error('That file is too big to be a statement.');
-        const buffer = await picked.arrayBuffer();
-        const pdf = isPdf(buffer);
-        let rows;
-        let available = null;
-        if (pdf) {
-          toast('Reading the PDF…', { timeout: 2000 });
-          const pages = await readPdf(buffer, askPassword);
-          if (!pages) return;
-          rows = pdfRows(pages);
-          available = availableBalance(pages);
-          if (!rows.length) throw new Error('Nexus could not find a list of payments in this PDF. If your bank offers a CSV file, use that instead.');
-        } else {
-          rows = parseCsv(decodeText(buffer));
-          if (!rows.length) throw new Error('That file is not a CSV or PDF statement.');
-        }
-        start(picked.name, rows, pdf, available);
-        refresh();
-        window.scrollTo(0, 0);
+        await openStatement(picked.name, await picked.arrayBuffer());
       } catch (error) {
         toast(error.message, { timeout: 7000 });
       }

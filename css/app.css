@@ -533,6 +533,16 @@ dl.bills-sum dt { font-size: 14px; }
 .reading-goal { margin-bottom: 18px; }
 .reading-goal .bar { margin-bottom: 8px; }
 
+/* ---------- Savings goals ---------- */
+.goal-list { display: flex; flex-direction: column; gap: 14px; }
+.goal .bar { margin: 8px 0 10px; }
+.goal .panel-actions { margin-top: 12px; flex-wrap: wrap; }
+.goal p .icon { width: 15px; height: 15px; vertical-align: -3px; }
+.goal-history { margin-top: 12px; }
+.goal-sub { display: block; }
+.goal-move { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.plain-list select { max-width: 46%; }
+
 /* ---------- Flashcards ---------- */
 .round { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
 .round-top { display: flex; align-items: center; gap: 10px; }

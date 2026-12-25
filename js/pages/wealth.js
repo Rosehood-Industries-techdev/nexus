@@ -5,6 +5,8 @@ import { categoryList, BUDGET_KINDS, monthTotals, balance, cashflow, budgetProgr
 import { chainKey } from '../logic/insights.js';
 import { comingUp, insightPanels } from './insights.js';
 import { cashNow } from '../logic/bills.js';
+import { goalProgress } from '../logic/goals.js';
+import { goalRow } from './goals.js';
 import { turnOnReminders } from '../reminders.js';
 import { categoryOptions, optionTags, watchCategory } from './categories.js';
 import { SKIP, betterCategories, misfiledMoves, moveRuleKey, shopKey } from '../logic/statement.js';
@@ -205,6 +207,7 @@ export default {
             <div class="cat-head"><span>${c}</span><span class="small">${money(v)}</span></div>${bar((v / maxCat) * 100)}</li>`)}</ul>`
           : html`<p class="muted small">No spending this month.</p>`)}
       </div>
+      ${m === monthKey() && state.goals.length ? panel('Savings goals', html`<ul class="budget-list">${state.goals.slice(0, 4).map(g => html`<li>${goalRow(g, goalProgress(g, state.goals, state.transactions, todayKey()))}</li>`)}</ul>`, { action: html`<a class="btn sm" href="#/goals">Open</a>` }) : ''}
       ${m === monthKey() ? comingUp(state, money) : ''}
       ${insightPanels(state.transactions, m, money, state.money.hidden)}
       <div class="grid-2-1">

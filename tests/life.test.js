@@ -14,6 +14,7 @@ import { addSet, describeGroups, lastTime, planFrom, setNumber, setsLeft, startT
 import { workoutVolume } from '../js/logic/fitness.js';
 import { answer, decks, dueCards, nextInterval, readMany } from '../js/logic/cards.js';
 import { readingProgress } from '../js/logic/reading.js';
+import { goalProgress, unsorted } from '../js/logic/goals.js';
 
 const T = '2026-12-16'; // a Wednesday
 
@@ -198,4 +199,25 @@ test('reading goal: on track or not', () => {
   assert.deepEqual([soon.year, soon.started, soon.done], [2027, false, 0]);
   assert.equal(readingProgress(books, { books: 2, year: 2026 }, T).pace, null, 'reached');
   assert.equal(readingProgress([], { books: 12, year: 2026 }, '2028-01-01').year, 2028, 'the goal goes on every year');
+});
+
+test('savings goals grow with savings payments, once each', () => {
+  const save = (id, date, amount, more = {}) => ({ id, date, amount, type: 'expense', category: 'Savings', ...more });
+  const take = (id, date, amount, more = {}) => ({ id, date, amount, type: 'income', category: 'From savings', ...more });
+  const trip = { id: 'trip', target: 5000, start: 1000, from: '2026-10-01', by: '2027-03-16', auto: true, adds: [{ id: 'x', date: '2026-10-05', amount: 100 }] };
+  const car = { id: 'car', target: 200, start: 0, from: '2026-11-01', adds: [] };
+  const goals = [trip, car];
+  const tx = [save(1, '2026-09-20', 999), save(2, '2026-10-01', 999), save(3, '2026-11-02', 500), take(4, '2026-11-10', 200), save(5, '2026-12-01', 250, { goal: 'car' }),
+    save(6, '2026-12-02', 70, { goal: 'none' }), save(7, '2026-12-03', 30, { goal: 'deleted' }), { id: 8, date: '2026-12-04', amount: 40, type: 'expense', category: 'Groceries', goal: 'trip' }];
+  const p = goalProgress(trip, goals, tx, T);
+  assert.equal(p.saved, 1000 + 100 + 500 - 200 + 30);
+  assert.deepEqual([p.left, p.months, p.perMonth], [3570, 3, 1190]);
+  assert.ok(p.pace > 0 && p.reached > '2027-03-16', 'at this pace it is late');
+  const c = goalProgress(car, goals, tx, T);
+  assert.deepEqual([c.saved, c.done, c.perMonth], [250, true, null]);
+  assert.deepEqual(unsorted(goals, tx), []);
+  assert.deepEqual(unsorted([{ ...trip, auto: false }, car], tx).map(t => t.id), [7, 4, 3]);
+  assert.deepEqual(unsorted([], tx), []);
+  assert.equal(goalProgress({ ...trip, by: '2026-12-01' }, goals, tx, T).late, true);
+  assert.equal(goalProgress({ id: 'new', target: 10, start: 0, from: T, adds: [] }, goals, tx, T).pace, null, 'too early to say');
 });

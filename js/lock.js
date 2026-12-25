@@ -14,6 +14,10 @@ let screen = null;
 let hiddenAt = 0;
 let scanning = false;
 let scanHidPage = false;
+let waiting = []; // what to do once Nexus is unlocked
+
+/** Resolves at once if Nexus is not locked, or else as soon as it is unlocked. */
+export const whenUnlocked = () => new Promise(resolve => { if (screen) waiting.push(resolve); else resolve(); });
 
 const waitText = seconds => (seconds >= 60 ? `${Math.ceil(seconds / 60)} min` : `${seconds} s`);
 
@@ -65,6 +69,7 @@ function hide() {
   screen = null; // first, so its close event does not bring it back
   old.close();
   old.remove();
+  waiting.splice(0).forEach(resolve => resolve());
   hiddenAt = 0; // the prompt itself can briefly hide the page; that must not lock Nexus again
 }
 

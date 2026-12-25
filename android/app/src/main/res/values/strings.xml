@@ -4,6 +4,7 @@
     <string name="title_activity_main">Nexus</string>
     <string name="package_name">app.nexus.offline</string>
     <string name="custom_url_scheme">app.nexus.offline</string>
+    <string name="share_statement">Check statement</string>
     <string name="widget_title">Today</string>
     <string name="widget_description">Today\'s habits and tasks, to tick off without opening Nexus</string>
     <string name="widget_first">Open Nexus once to show your habits and tasks here.</string>

@@ -8,6 +8,7 @@ import { startReminders } from './reminders.js';
 import { startAutoBackup } from './backup.js';
 import { startUpdates } from './updates.js';
 import { startWidget } from './widget.js';
+import { startShared } from './shared.js';
 import { matches, fmtDate, fmtMinutes } from './util.js';
 import { finishTimer } from './logic/timer.js';
 import { computeXP, levelInfo } from './logic/leveling.js';
@@ -29,17 +30,18 @@ import records from './pages/records.js';
 import sleep from './pages/sleep.js';
 import wealth from './pages/wealth.js';
 import statements from './pages/statements.js';
+import goals from './pages/goals.js';
 import leveling from './pages/leveling.js';
 import settings from './pages/settings.js';
 
-export const PAGES = { dashboard, books, skills, languages, certificates, cards, journal, notes, tasks, habits, workouts, body, meals, records, sleep, wealth, statements, leveling, settings };
+export const PAGES = { dashboard, books, skills, languages, certificates, cards, journal, notes, tasks, habits, workouts, body, meals, records, sleep, wealth, goals, statements, leveling, settings };
 
 const NAV = [
   { page: 'dashboard', icon: 'home', label: 'Dashboard' },
   { group: 'Mind', items: [['books', 'book', 'Books'], ['skills', 'spark', 'Skills'], ['languages', 'globe', 'Languages'], ['cards', 'cards', 'Flashcards'], ['certificates', 'award', 'Certificates']] },
   { group: 'Journal', items: [['journal', 'calendar', 'Journal'], ['notes', 'note', 'Notes'], ['tasks', 'check', 'Tasks'], ['habits', 'flame', 'Habits']] },
   { group: 'Health', items: [['workouts', 'dumbbell', 'Workouts'], ['body', 'body', 'Body'], ['meals', 'meal', 'Meals'], ['sleep', 'moon', 'Sleep'], ['records', 'trophy', 'Records']] },
-  { group: 'Progress', items: [['wealth', 'wallet', 'Wealth'], ['statements', 'bank', 'Statements'], ['leveling', 'zap', 'Leveling']] },
+  { group: 'Progress', items: [['wealth', 'wallet', 'Wealth'], ['goals', 'target', 'Goals'], ['statements', 'bank', 'Statements'], ['leveling', 'zap', 'Leveling']] },
 ];
 // Bottom bar on phones: [first page to open, icon, label, group in NAV]. The group's other pages are tabs at the top of the page.
 // Without a group, the button is for that page alone, which is then left out of its group's tabs.
@@ -172,6 +174,7 @@ function searchResults(query) {
   s.certificates.forEach(c => matches(query, c.name, c.issuer) && push('Certificate', c.name, c.issuer, 'certificates', c.id));
   s.cards.forEach(c => matches(query, c.front, c.back) && push('Card', c.front, c.back, 'cards', c.id));
   s.workouts.forEach(w => matches(query, w.name, (w.exercises || []).map(e => e.name).join(' ')) && push('Workout', w.name, w.date, 'workouts', w.id));
+  s.goals.forEach(g => matches(query, g.name) && push('Goal', g.name, 'Savings goal', 'goals', g.id));
   s.transactions.forEach(t => matches(query, t.note, t.category) && push('Money', t.note || t.category, t.date, 'wealth', t.id));
   return out.slice(0, 12);
 }
@@ -314,6 +317,7 @@ function boot() {
   handleBackButton({ closeDrawer });
   startReminders({ go, statusChanged: () => { if (['settings', 'wealth'].includes(route.page) && !document.querySelector('dialog[open]')) render(); } });
   startWidget();
+  startShared(go);
   startAutoBackup(() => { if (route.page === 'settings' && !document.querySelector('dialog[open]')) render(); });
   startUpdates(() => { if (['settings', 'dashboard'].includes(route.page) && !document.querySelector('dialog[open]')) render(); });
   if (store.foundDamage) toast('Some saved data could not be read. Nexus kept a copy: see Settings, Your data.', { timeout: 12000 });
