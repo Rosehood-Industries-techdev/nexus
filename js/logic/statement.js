@@ -360,17 +360,22 @@ export const misfiledMoves = (transactions, rules) => {
 /* ---------- Suggesting a category ---------- */
 export const HINTS = [
   ['Bank fees', /\b(fees?|service charge|monthly charge|admin charge|bank charges?)\b/],
+  // Before the shops: "ATM WITHDRAWAL SPAR" is cash, not groceries.
+  ['Cash', /\b(cash withdrawals?|(atm|autobank|cash) (cash )?(withdrawals?|wdl|w\/d)|withdrawals?)\b/],
   ['Dining', /\b(uber ?eats|mr ?d( food)?|kfc|nando'?s?|steers|debonairs|mcdonald'?s?|spur|wimpy|ocean basket|roman'?s|burger|pizza|coffee|cafe|vida e|starbucks|restaurant|bootlegger|kauai)\b/],
-  ['Groceries', /\b(checkers|shoprite|pick ?n ?pay|pnp|woolworths|spar|superspar|kwikspar|food lover'?s|boxer|usave|makro|sixty ?60|tesco|aldi|lidl|walmart|supermarket)\b/],
+  ['Groceries', /\b(checkers|shoprite|pick ?n ?pay|pnp|woolworths|spar|superspar|kwikspar|food lover'?s|boxer|usave|makro|sixty ?60|tesco|aldi|lidl|walmart|supermarket|butcher\w*|slaghuis)\b/],
   ['Transport', /\b(uber|bolt|engen|shell|sasol|bp|caltex|totalenergies|astron|petrol|fuel|garage|gautrain|parking|e-?toll|sanral|myciti|prasa)\b/],
   ['Utilities', /\b(eskom|prepaid elec\w*|electricity|city power|municipal\w*|water|vodacom|vodapay|mtn|telkom|cell ?c|rain|afrihost|webafrica|vumatel|airtime|data bundle|fibre)\b/],
   ['Subscriptions', /\b(netflix|showmax|spotify|dstv|multichoice|youtube|apple\.com|icloud|google one|disney|audible|amazon prime|microsoft|adobe)\b/],
   ['Health', /\b(clicks|dis-?chem|pharmacy|doctor|dr|dentist|hospital|medical|discovery health|bonitas|virgin active|planet fitness|gym)\b/],
   ['Housing', /\b(rent|bond|home loan|levy|levies)\b/],
   ['Shopping', /\b(takealot|amazon|mr ?price|pep|ackermans|truworths|foschini|edgars|h&m|zara|game|builders|leroy merlin|incredible|superbalist|shein|temu)\b/],
-  ['Entertainment', /\b(ster-?kinekor|nu ?metro|steam|playstation|xbox|computicket|ticketmaster|webtickets)\b/],
+  ['Entertainment', /\b(ster-?kinekor|nu ?metro|steam|playstation|xbox|computicket|ticketmaster|webtickets)\b|\bliquo/],
   ['Education', /\b(school|university|unisa|college|tuition|udemy|coursera)\b/],
   ['Travel', /\b(flysafair|airlink|lift airline|saa|airbnb|booking\.com|hotel|lodge)\b/],
+  ['Crypto', /\b(luno|valr|binance|coinbase|bitcoin|btc|crypto\w*)\b/],
+  // Only in a payment to someone, as shops use these words too.
+  ['Family', /\b(payment|pay|payshap|transfer|trf|eft|send|sent)\b.*\b(ouma|oupa|gogo|mkhulu|mom|mum|mama|mamma|dad|daddy|papa|granny|grandma|grandpa|sister|brother|family|allowance|pocket money)\b/],
   ['Savings', /\b(savings?|easy ?equities|satrix|investment|unit trust|tfsa)\b/],
 ];
 const INCOME_HINTS = [
@@ -380,10 +385,10 @@ const INCOME_HINTS = [
 
 // The bank's own category names, in Nexus's words. Vague ones ("Transfer", "Uncategorised") are left to the shop name.
 const BANK_GROUPS = [
-  ['Bank fees', /fees?\b|bank charge/], ['Groceries', /grocer|supermarket|other food|butcher/], ['Dining', /restaurant|takeaway|take-away|eating|dining|coffee|fast food/],
+  ['Bank fees', /fees?\b|bank charge/], ['Cash', /cash withdrawal|^cash$/], ['Crypto', /crypto/], ['Groceries', /grocer|supermarket|other food|butcher/], ['Dining', /restaurant|takeaway|take-away|eating|dining|coffee|fast food/],
   ['Transport', /fuel|petrol|transport|vehicle|car\b|taxi|parking|toll/], ['Utilities', /utilit|electric|water|cellphone|mobile|airtime|internet|telephone|communication/],
   ['Subscriptions', /subscription|streaming|software/], ['Health', /health|medical|pharmac|doctor|fitness|gym|personal care/], ['Housing', /rent\b|home loan|bond|housing|levies/],
-  ['Education', /educat|school|tuition/], ['Travel', /travel|holiday|accommodation|flights?/], ['Entertainment', /entertain|leisure|gambling|betting|alcohol/],
+  ['Education', /educat|school|tuition/], ['Family', /allowance|children|child ?care|dependants?/], ['Travel', /travel|holiday|accommodation|flights?/], ['Entertainment', /entertain|leisure|gambling|betting|alcohol/],
   ['Shopping', /shopping|clothing|furniture|electronics|online store|gifts?/], ['Savings', /saving|invest/],
 ];
 const BANK_INCOME_GROUPS = [['Salary', /salary|wage/], ['Investments', /interest|dividend|invest/], ['Business', /business/], ['Freelance', /freelance/], ['Gifts', /gift/]];
@@ -398,10 +403,10 @@ const fromBank = (group, type) => {
 export function categoryFinder(rules, transactions) {
   const known = new Map();
   const chosen = new Map(rules.map(r => [r.key, r.category]));
-  // Newest first, so keep the first one seen for each shop.
+  // Newest first, so keep the first one seen for each shop. Bank fees teach nothing: a payment's own fee carries the same name.
   for (const t of transactions) {
     const key = `${t.type}|${shopKey(t.note)}`;
-    if (t.note && t.category && t.category !== 'Other' && !known.has(key)) known.set(key, t.category);
+    if (t.note && t.category && t.category !== 'Other' && t.category !== 'Bank fees' && !known.has(key)) known.set(key, t.category);
   }
   return line => {
     const type = typeOf(line);
@@ -416,6 +421,17 @@ export function categoryFinder(rules, transactions) {
     if (move || ownMove(group, type)) return move || ownMove(group, type);
     return known.get(ruleKey(line)) || fromBank(line.group, type) || (type === 'income' ? INCOME_HINTS : HINTS).find(([, pattern]) => pattern.test(text))?.[0] || 'Other';
   };
+}
+/**
+ * Payments in Nexus under "Other" that have a better category, unless the user chose to leave them there. Also payments under
+ * "Bank fees" that are not fees: version 1.1.7 filed some there.
+ */
+export function betterCategories(transactions, rules) {
+  const find = categoryFinder(rules, transactions);
+  const isFee = HINTS.find(([c]) => c === 'Bank fees')[1];
+  const unsorted = t => (t.category || 'Other') === 'Other' || (t.category === 'Bank fees' && t.imported && !isFee.test(t.note.toLowerCase()));
+  return transactions.filter(t => t.note && unsorted(t) && !ownMove(t.note, t.type))
+    .map(tx => ({ tx, as: find({ text: tx.note, amount: tx.type === 'income' ? 1 : -1 }) })).filter(({ tx, as }) => as !== 'Other' && as !== SKIP && as !== tx.category);
 }
 export const ruleKey = line => `${typeOf(line)}|${shopKey(line.text)}`;
 /**

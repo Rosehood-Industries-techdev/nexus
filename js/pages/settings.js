@@ -10,6 +10,7 @@ import { convertWeights } from '../logic/fitness.js';
 import { pageHeader, panel, segmented } from './common.js';
 import { canRemind, reminderStatus, turnOnReminders, allowExactReminders } from '../reminders.js';
 import { isNative } from '../native.js';
+import { askCategory, editCategory } from './categories.js';
 
 // Your donation pages. A link left empty is hidden; with both empty, the whole Support section is hidden.
 // They open in the normal browser, so the phone app still needs no internet permission.
@@ -66,6 +67,12 @@ export default {
             <input id="s-protein" type="number" min="0" step="5" value="${s.proteinTarget}" data-change="proteinTarget">
           </div>`)}
 
+        ${panel('Your money categories', html`
+          ${[['expense', 'Spending'], ['income', 'Income']].map(([type, label]) => html`<div class="setting">
+            <div><strong>${label}</strong><span class="muted small">${state.money.categories[type].length ? 'Tap one to rename or delete it.' : 'None of your own yet.'}</span></div>
+            <div class="panel-actions">${state.money.categories[type].map(c => html`<button class="btn sm" data-action="category-edit" data-type="${type}" data-name="${c}">${c}</button>`)}<button class="btn sm" data-action="category-add" data-type="${type}" aria-label="Add a category for ${label.toLowerCase()}">${icon('plus')} Add</button></div>
+          </div>`)}`, { sub: 'Used next to the ones Nexus already has.' })}
+
         ${canRemind ? panel('Reminders', html`
           <div class="setting">
             <div><strong>Notifications</strong><span class="muted small">For tasks and habits with a reminder time, and the money reminders below. Your phone shows them, with no internet needed.</span></div>
@@ -76,12 +83,16 @@ export default {
             ${reminderStatus.exact ? html`<span class="pill valid">On</span>` : html`<button class="btn" data-action="reminders-exact">Allow</button>`}
           </div>
           <div class="setting">
-            <div><strong>Regular payments</strong><span class="muted small">At 9 in the morning, before a payment Nexus expects. Amounts are not shown.</span></div>
+            <div><strong>Regular payments</strong><span class="muted small">Before a payment Nexus expects. Amounts are not shown.</span></div>
             ${segmented('bill-reminder', { 0: 'Off', 1: '1 day', 2: '2 days' }, String(s.billReminder), 'Remind me before regular payments')}
           </div>
           <div class="setting">
             <div><strong>New bank statement</strong><span class="muted small">About a month after the last statement you imported.</span></div>
             ${segmented('statement-reminder', { off: 'Off', on: 'On' }, s.statementReminder ? 'on' : 'off', 'Remind me about new bank statements')}
+          </div>
+          <div class="setting">
+            <label for="s-money-time"><strong>Time for money reminders</strong><span class="muted small">For regular payments and new statements.</span></label>
+            <input id="s-money-time" type="time" value="${s.moneyRemindAt}" data-change="moneyRemindAt">
           </div>
           <p class="muted small">Reminders are set 30 days ahead each time you open Nexus.</p>`) : ''}
 
@@ -158,6 +169,9 @@ export default {
     'reminders-on': () => turnOnReminders(),
     'bill-reminder': el => store.setSettings({ billReminder: Number(el.dataset.value) }),
     'statement-reminder': el => store.setSettings({ statementReminder: el.dataset.value === 'on' }),
+    moneyRemindAt: el => store.setSettings({ moneyRemindAt: el.value || '09:00' }),
+    'category-add': el => askCategory(el.dataset.type),
+    'category-edit': el => editCategory(el.dataset.type, el.dataset.name),
     'reminders-exact': () => allowExactReminders(),
     'damaged-save': () => saveFile(`nexus-unreadable-${todayKey()}.txt`, store.damagedCopy()),
     'damaged-remove': async () => {

@@ -28,7 +28,7 @@ export function reminderId(itemId, day) {
 
 const taskReminds = t => t.status !== 'done' && !!t.due && isTime(t.remindAt);
 
-const MONEY_TIME = '09:00';
+const moneyTime = settings => (isTime(settings.moneyRemindAt) ? settings.moneyRemindAt : '09:00');
 /** One notice per due day, so five debit orders on the 1st are one notification. Amounts stay out of it: others may see the screen. */
 function billNotices(state, today) {
   const before = Number(state.settings.billReminder) || 0;
@@ -64,7 +64,7 @@ export function upcomingReminders(state, now = new Date()) {
     }
   }
   for (const { id, day, page, title, body } of moneyNotices(state, today)) {
-    const at = momentOf(day, MONEY_TIME);
+    const at = momentOf(day, moneyTime(state.settings));
     if (at > now) list.push({ id, page, title, body, at });
   }
   return list.sort((a, b) => a.at - b.at).slice(0, REMINDER_LIMIT);

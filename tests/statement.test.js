@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SKIP, decodeText, parseCsv, parseDate, parseAmount, findLayout, readLines, withKeys, savedUnder, shopKey, compare, categoryFinder, misfiledMoves, moveRuleKey, toTransaction } from '../js/logic/statement.js';
+import { SKIP, decodeText, parseCsv, parseDate, parseAmount, findLayout, readLines, withKeys, savedUnder, shopKey, compare, categoryFinder, misfiledMoves, betterCategories, ruleKey, moveRuleKey, toTransaction } from '../js/logic/statement.js';
 
 const read = (text, change = {}) => { const rows = parseCsv(text); return readLines(rows, { ...findLayout(rows), ...change }); };
 const short = r => r.lines.map(l => [l.date, l.text, l.amount]);
@@ -171,4 +171,29 @@ test('own money already saved as something else is found, unless the user chose 
   const list = [{ id: 'a', type: 'income', note: 'SAVINGS TRANSFER', category: 'Other' }, { id: 'b', type: 'income', note: 'ACME SALARY', category: 'Salary' }, { id: 'c', type: 'expense', note: 'Transfer to Mid Term', category: 'Transport' }, { id: 'd', type: 'income', note: '', category: 'Salary' }, { id: 'e', type: 'expense', note: 'Transfer to savings', category: 'Savings' }, { id: 'f', type: 'income', note: 'Inter-account transfer', category: 'Other' }];
   assert.deepEqual(misfiledMoves(list, []).map(m => [m.tx.id, m.as]), [['a', 'From savings'], ['c', 'Savings'], ['f', SKIP]]);
   assert.deepEqual(misfiledMoves(list.slice(0, 2), [{ key: 'income|savings transfer', category: 'Gifts' }]), []);
+});
+
+test('family, cash and crypto, and sorting what was saved under Other', () => {
+  const find = categoryFinder([], []);
+  const of = (text, group) => find({ text, amount: -50, group });
+  for (const text of ['ATM Cash Withdrawal: Main Road', 'Cash Withdrawal: Spar Main Road', 'AUTOBANK WITHDRAWAL 123']) assert.equal(of(text), 'Cash', text);
+  for (const text of ['Immediate Payment: Ouma', 'PayShap Payment: Mama']) assert.equal(of(text), 'Family', text);
+  assert.equal(of('Capitec Pay Payment: Luno (ABC)'), 'Crypto');
+  assert.equal(of('Immediate Payment: J Smith', 'Allowance'), 'Family');
+  assert.equal(of('Payment to J Smith', 'Crypto Currencies'), 'Crypto');
+  assert.equal(of('Mama Mia Pizza'), 'Dining');
+  assert.equal(of('Mama Fashion Store'), 'Other');
+  const tx = (id, note, category, type = 'expense') => ({ id, note, category, type, amount: 5 });
+  const list = [tx('a', 'Payment: Ouma', 'Other'), tx('b', 'Payment: J Smith', 'Other'), tx('c', 'Luno', 'Shopping'), tx('d', '', 'Other'), tx('e', 'Transfer to savings', 'Other')];
+  assert.deepEqual(betterCategories(list, []).map(s => [s.tx.id, s.as]), [['a', 'Family']]);
+  assert.deepEqual(betterCategories([tx('f', 'Payment: J Smith', 'Pets'), ...list], []).map(s => [s.tx.id, s.as]), [['a', 'Family'], ['b', 'Pets']], 'learns from what the user changed');
+  assert.deepEqual(betterCategories(list, [{ key: ruleKey({ text: 'Payment: Ouma', amount: -5 }), category: 'Other' }]), []);
+});
+
+test('the fee of a payment does not make the payment itself a bank fee', () => {
+  const past = [{ id: 'a', type: 'expense', note: 'Prepaid Purchase: Vodacom (bank fee)', category: 'Bank fees', imported: true }];
+  assert.equal(categoryFinder([], past)({ text: 'Prepaid Purchase: Vodacom', amount: -10 }), 'Utilities');
+  const wrong = { id: 'b', type: 'expense', note: 'Prepaid Purchase: Vodacom', category: 'Bank fees', imported: true };
+  const real = { id: 'c', type: 'expense', note: 'MONTHLY ACCOUNT FEE', category: 'Bank fees', imported: true };
+  assert.deepEqual(betterCategories([...past, wrong, real], []).map(s => [s.tx.id, s.as]), [['b', 'Utilities']]);
 });

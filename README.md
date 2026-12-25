@@ -5,7 +5,7 @@ Your private, offline home for learning, habits, health and money.
 - **Mind:** books, skills, languages (CEFR levels), certificates with expiry warnings
 - **Journal:** notes with Markdown and autosave, a daily journal template, tasks with checklists and repeats, habits with streaks and a 16-week heatmap
 - **Health:** workouts with exercises, sets and weights; a muscle map with a male or female figure; meals with calorie and protein targets; personal records (best lifts are detected automatically); weight tracking
-- **Wealth:** income and spending by month, cash-flow chart, category budgets, and a 50/30/20 check
+- **Wealth:** income and spending by month, cash-flow chart, category budgets, your own categories, and a 50/30/20 check
 - **Leveling:** everything you record earns XP in four areas, with levels and achievements
 - **Everywhere:** search (Ctrl K or /), focus timer, dark and light themes, five accent colours, undo after deleting, works offline, installable as an app
 

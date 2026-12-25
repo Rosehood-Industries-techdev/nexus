@@ -5,7 +5,7 @@ import { dateKey, addDays, weekStart, addMonths, daysBetween, relDay, pct } from
 import { createStore, validateBackup, COLLECTIONS, blankState, STORAGE_KEY } from '../js/store.js';
 import { toggleDay, currentStreak, bestStreak, completionRate, isDueToday, weekCount } from '../js/logic/habits.js';
 import { taskView, sortTasks, nextDue, nextOccurrence, isOverdue, doneOn } from '../js/logic/tasks.js';
-import { monthTotals, cashflow, budgetProgress, rule503020, balance } from '../js/logic/money.js';
+import { monthTotals, cashflow, budgetProgress, rule503020, balance, categoryList, nameProblem, tidyName, renameCategory, removeCategory, suggestBudgets as budgetIdeas } from '../js/logic/money.js';
 import { estimate1RM, muscleLoad, bestLifts, workoutVolume, mealTotals, convertWeight } from '../js/logic/fitness.js';
 import { computeXP, levelInfo, xpForNext, achievementStatus } from '../js/logic/leveling.js';
 import { upcomingReminders, currentReminderIds, reminderId, REMINDER_LIMIT } from '../js/logic/reminders.js';
@@ -343,4 +343,20 @@ test('example data has the full shape and sensible content', () => {
   const ids = Object.values(data).filter(Array.isArray).flat().map(x => x.id);
   assert.equal(new Set(ids).size, ids.length, 'ids are unique');
   assert.ok(computeXP(data).total > 1000);
+});
+
+test('own categories: names, renaming and removing', () => {
+  const own = { expense: ['Pets'], income: [] };
+  assert.deepEqual(categoryList('expense', own).slice(-2), ['Pets', 'Other']);
+  assert.equal(tidyName('  side   job '), 'Side job');
+  assert.equal(nameProblem('Side job', 'income', own), '');
+  for (const name of ['', 'pets', 'groceries', 'savings', 'from savings', 'skip', '-x', 'x'.repeat(25)]) assert.ok(nameProblem(name, 'expense', own), name);
+  assert.equal(nameProblem('PETS', 'expense', own, 'Pets'), '', 'its own name in other letters is fine');
+  const state = { money: { hidden: [], categories: own }, transactions: [{ type: 'expense', category: 'Pets' }, { type: 'income', category: 'Pets' }], budgets: [{ category: 'Pets', limit: 5 }], bankRules: [{ key: 'expense|vet', category: 'Pets' }] };
+  const renamed = renameCategory(state, 'expense', 'Pets', 'Dogs');
+  assert.deepEqual([renamed.money.categories.expense, renamed.transactions.map(t => t.category), renamed.budgets[0].category, renamed.bankRules[0].category], [['Dogs'], ['Dogs', 'Pets'], 'Dogs', 'Dogs']);
+  const removed = removeCategory(state, 'expense', 'Pets');
+  assert.deepEqual([removed.money.categories.expense, removed.transactions.map(t => t.category), removed.budgets, removed.bankRules], [[], ['Other', 'Pets'], [], []]);
+  const spent = ['2026-11-01', '2026-11-30'].map(date => ({ type: 'expense', category: 'Pets', amount: 50, date }));
+  assert.deepEqual(budgetIdeas([], spent, '2026-12').map(s => [s.category, s.limit]), [['Pets', 100]]);
 });

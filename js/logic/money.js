@@ -1,12 +1,49 @@
 // Money rules: monthly totals, cash flow history and budget progress.
 import { monthKey, addMonths, sum } from '../util.js';
 
-export const EXPENSE_CATEGORIES = ['Housing', 'Groceries', 'Dining', 'Transport', 'Utilities', 'Health', 'Shopping', 'Entertainment', 'Subscriptions', 'Education', 'Travel', 'Savings', 'Bank fees', 'Other'];
+export const EXPENSE_CATEGORIES = ['Housing', 'Groceries', 'Dining', 'Transport', 'Utilities', 'Health', 'Shopping', 'Entertainment', 'Subscriptions', 'Education', 'Travel', 'Family', 'Cash', 'Crypto', 'Savings', 'Bank fees', 'Other'];
 /** Money taken back out of savings. It is not income: it is taken off what was saved. */
 export const FROM_SAVINGS = 'From savings';
-export const INCOME_CATEGORIES = ['Salary', 'Freelance', 'Business', 'Investments', 'Gifts', FROM_SAVINGS, 'Other'];
+export const INCOME_CATEGORIES = ['Salary', 'Freelance', 'Business', 'Investments', 'Gifts', 'Family', FROM_SAVINGS, 'Other'];
 export const BUDGET_KINDS = { need: 'Need', want: 'Want', saving: 'Saving' };
 export const RULE_503020 = { need: 50, want: 30, saving: 20 };
+
+/* ---------- The user's own categories ---------- */
+/** Nexus's categories and the user's own ones, with "Other" last. */
+export function categoryList(type, own) {
+  const base = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  return [...base.slice(0, -1), ...(own?.[type] || []), 'Other'];
+}
+export const tidyName = name => { const s = String(name || '').replace(/\s+/g, ' ').trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
+/** Why a name cannot be used, or an empty string. */
+export function nameProblem(name, type, own, except = '') {
+  if (!/^[\p{L}\p{N}]/u.test(name)) return 'Start the name with a letter or a number.';
+  if (name.length > 24) return 'Use 24 letters or fewer.';
+  // These steer the totals, so they cannot stand for anything else, whichever list they are in.
+  const taken = [...categoryList(type, own).filter(c => c !== except), 'Savings', FROM_SAVINGS, 'Bank fees', 'Skip', 'New-category'];
+  return taken.some(c => c.toLowerCase() === name.toLowerCase()) ? 'That category already exists.' : '';
+}
+/** Changes a category's name wherever it is used. `rest` is the list of own categories afterwards. */
+function moveCategory(state, type, from, to, rest) {
+  const move = x => (x.category === from ? { ...x, category: to } : x);
+  return {
+    ...state,
+    money: { ...state.money, categories: { ...state.money.categories, [type]: rest } },
+    transactions: state.transactions.map(t => (t.type === type ? move(t) : t)),
+    budgets: type === 'expense' ? state.budgets.map(move) : state.budgets,
+    bankRules: state.bankRules.map(r => (r.key.startsWith(`${type}|`) ? move(r) : r)),
+  };
+}
+export const renameCategory = (state, type, from, to) => moveCategory(state, type, from, to, state.money.categories[type].map(c => (c === from ? to : c)));
+/** Its payments go to Other. Its budget and what Nexus remembered about it are dropped. */
+export function removeCategory(state, type, name) {
+  const next = moveCategory(state, type, name, 'Other', state.money.categories[type].filter(c => c !== name));
+  return {
+    ...next,
+    budgets: type === 'expense' ? state.budgets.filter(b => b.category !== name) : state.budgets,
+    bankRules: state.bankRules.filter(r => !(r.key.startsWith(`${type}|`) && r.category === name)),
+  };
+}
 
 const signed = t => (t.type === 'income' ? 1 : -1) * (Number(t.amount) || 0);
 
@@ -41,7 +78,7 @@ export function cashflow(transactions, month = monthKey(), count = 6) {
   return months;
 }
 
-const NEEDS = ['Housing', 'Groceries', 'Utilities', 'Transport', 'Health', 'Education'];
+const NEEDS = ['Housing', 'Groceries', 'Utilities', 'Transport', 'Health', 'Education', 'Family'];
 export const usualKind = category => (NEEDS.includes(category) ? 'need' : category === 'Savings' ? 'saving' : 'want');
 /** Rounds up to a tidy amount: 437 becomes 440 and 1936 becomes 2000. */
 const tidy = v => { const step = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 1); return Math.ceil(v / step - 1e-9) * step; };
@@ -56,7 +93,7 @@ export function suggestBudgets(budgets, transactions, month = monthKey()) {
   const months = [1, 2, 3].map(i => addMonths(month, -i)).filter(m => first <= `${m}-05` && last >= `${m}-25`).map(m => monthTotals(transactions, m).byCategory).filter(c => Object.keys(c).length);
   if (!months.length) return [];
   const taken = new Set([...budgets.map(b => b.category), 'Savings', 'Bank fees']);
-  return EXPENSE_CATEGORIES.filter(c => !taken.has(c)).map(category => {
+  return [...new Set([...EXPENSE_CATEGORIES, ...months.flatMap(Object.keys)])].filter(c => !taken.has(c)).map(category => {
     const spent = months.map(m => m[category] || 0).sort((a, b) => a - b);
     const usual = (spent[Math.floor((spent.length - 1) / 2)] + spent[Math.ceil((spent.length - 1) / 2)]) / 2;
     return { category, usual, limit: usual >= 1 ? tidy(usual) : 0, kind: usualKind(category), months: months.length };

@@ -73,10 +73,19 @@ test('reminders for bills and the next statement', () => {
 });
 
 test('the balance and hidden bills are kept in backups and removed with the data', () => {
-  assert.deepEqual(normalize({ money: { hidden: 'x' } }).money, { cash: null, hidden: [], snoozedUntil: null });
+  assert.deepEqual(normalize({ money: { hidden: 'x' } }).money, { cash: null, hidden: [], snoozedUntil: null, categories: { expense: [], income: [] } });
   const s = createStore();
   s.setMoney({ hidden: ['rent'] });
   assert.deepEqual(s.exportData().money.hidden, ['rent']);
   s.reset();
   assert.deepEqual(s.state.money.hidden, []);
+});
+
+test('money reminders come at the chosen time, or at nine', async () => {
+  const { upcomingReminders } = await import('../js/logic/reminders.js');
+  const transactions = ['2026-09-20', '2026-10-20', '2026-11-20'].map((date, i) => ({ id: String(i), type: 'expense', category: 'Subscriptions', note: 'Netflix', amount: 199, date }));
+  const at = moneyRemindAt => { const s = normalize({ transactions, settings: { billReminder: 1, statementReminder: false, moneyRemindAt } }); const [r] = upcomingReminders(s, new Date(2026, 11, 10)); return [r.at.getDate(), r.at.getHours(), r.at.getMinutes()]; };
+  assert.deepEqual(at('19:15'), [19, 19, 15]);
+  assert.deepEqual(at(''), [19, 9, 0]);
+  assert.deepEqual(at(undefined), [19, 9, 0]);
 });

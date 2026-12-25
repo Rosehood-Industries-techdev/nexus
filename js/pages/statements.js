@@ -5,7 +5,7 @@ import { html, raw, icon, toast, openForm } from '../ui.js';
 import { isPdf, readPdf } from '../pdf.js';
 import { availableBalance, pdfRows } from '../logic/pdf-table.js';
 import { uid, fmtDate, fmtMoney, parseKey, monthKey, plural, sum } from '../util.js';
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../logic/money.js';
+import { NEW, askCategory, categoryOptions, optionTags } from './categories.js';
 import { SKIP, COLUMN_ROLES, decodeText, parseCsv, findLayout, readLines, withKeys, savedUnder, compare, categoryFinder, ruleKey, moveRuleKey, toTransaction } from '../logic/statement.js';
 import { refresh } from '../app.js';
 import { pageHeader, panel, stat } from './common.js';
@@ -72,10 +72,9 @@ function newBalance({ balance }) {
 }
 
 const categorySelect = (line, current) => {
-  const list = line.amount < 0 ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
+  const options = categoryOptions(line.amount < 0 ? 'expense' : 'income', current, [{ value: SKIP, label: "Between my accounts (don't count)" }]);
   return html`<select data-change="category" data-key="${line.key}" data-focus-key="cat-${line.key}" aria-label="Category for ${line.text}">
-    ${[...new Set([...list, ...(current === SKIP || list.includes(current) ? [] : [current])])].map(c => html`<option ${c === current ? raw('selected') : ''}>${c}</option>`)}
-    <option value="${SKIP}" ${current === SKIP ? raw('selected') : ''}>Between my accounts (don't count)</option>
+    ${optionTags(options, current)}
   </select>`;
 };
 const what = (title, date, extra = '') => html`<div class="st-what"><strong>${title}</strong><span class="muted small">${fmtDate(date)}${extra ? ` · ${extra}` : ''}</span></div>`;
@@ -210,11 +209,13 @@ export default {
     order: el => { file.layout.order = el.value; refresh(); },
     flip: el => { file.layout.flip = el.checked; refresh(); },
     tick: el => { el.checked ? left.delete(el.dataset.key) : left.add(el.dataset.key); refresh(); },
-    category: el => {
+    category: async el => {
       const line = review().lines.find(l => l.key === el.dataset.key);
       if (!line) return;
-      chosen.set(line.key, el.value);
-      if (!line.fee) taught.set(ruleKey(line), el.value);
+      const picked = el.value === NEW ? await askCategory(line.amount < 0 ? 'expense' : 'income') : el.value;
+      if (!picked) { refresh(); return; }
+      chosen.set(line.key, picked);
+      if (!line.fee) taught.set(ruleKey(line), picked);
       refresh();
     },
     apart: el => { apart.add(`${el.dataset.key}>${el.dataset.id}`); refresh(); },

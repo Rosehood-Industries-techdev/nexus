@@ -2,7 +2,7 @@
 import { addDays, addMonths, daysBetween, monthKey, sum, todayKey } from '../util.js';
 import { HINTS, shopKey } from './statement.js';
 
-const NOT_SHOPS = ['Savings', 'Bank fees'];
+const NOT_SHOPS = ['Savings', 'Bank fees', 'Cash'];
 const MONTH = 30.44;
 const amountOf = t => Number(t.amount) || 0;
 const median = list => { const s = [...list].sort((a, b) => a - b); return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; };
