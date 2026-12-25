@@ -61,7 +61,7 @@ function dropBlankNotes(keepId = null) {
   store.state.notes.filter(n => n.id !== keepId && isBlank(n)).forEach(n => store.remove('notes', n.id, { silent: true }));
 }
 
-function newNote(template = {}) {
+export function newNote(template = {}) {
   dropBlankNotes();
   const note = store.add('notes', { title: '', body: '', tags: [], pinned: false, ...template });
   selectedId = note.id;

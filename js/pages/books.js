@@ -12,12 +12,12 @@ let query = '';
 const fields = [
   { name: 'title', label: 'Title', required: true, placeholder: 'e.g. Deep Work' },
   { name: 'author', label: 'Author', half: true },
-  { name: 'genre', label: 'Genre', half: true, placeholder: 'e.g. Productivity' },
+  { name: 'genre', label: 'Genre', half: true, placeholder: 'e.g. Productivity', more: true },
   { name: 'status', label: 'Status', type: 'select', options: STATUS, half: true },
-  { name: 'rating', label: 'Rating', type: 'select', options: { 0: 'Not rated', 1: '★', 2: '★★', 3: '★★★', 4: '★★★★', 5: '★★★★★' }, half: true },
+  { name: 'rating', label: 'Rating', type: 'select', options: { 0: 'Not rated', 1: '★', 2: '★★', 3: '★★★', 4: '★★★★', 5: '★★★★★' }, half: true, more: true },
   { name: 'pages', label: 'Total pages', type: 'number', min: 0, half: true },
-  { name: 'pagesRead', label: 'Pages read', type: 'number', min: 0, half: true },
-  { name: 'notes', label: 'Notes and takeaways', type: 'textarea' },
+  { name: 'pagesRead', label: 'Pages read', type: 'number', min: 0, half: true, more: true },
+  { name: 'notes', label: 'Notes and takeaways', type: 'textarea', more: true },
 ];
 
 /** Keeps status, pages and dates consistent whichever field the user changed. */
@@ -37,7 +37,8 @@ function tidy(data, previous = {}) {
 }
 
 function edit(book) {
-  openForm({
+  return openForm({
+    openMore: !!book,
     title: book ? 'Edit book' : 'Add a book',
     fields,
     values: book || { status: 'reading', rating: 0 },
@@ -49,6 +50,8 @@ function edit(book) {
     onDelete: book ? () => removeWithUndo('books', book.id, `“${book.title}”`) : null,
   });
 }
+
+export const addBook = () => edit();
 
 function logPages(book) {
   openForm({

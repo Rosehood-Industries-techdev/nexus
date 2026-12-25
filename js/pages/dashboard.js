@@ -102,7 +102,7 @@ export default {
 
       <div class="dash-grid">
         ${panel('Today', html`
-          <div class="quick-add">${icon('plus')}<input type="text" placeholder="Add a task for today and press Enter" data-enter="quick" data-focus-key="dash-task" aria-label="Add a task for today"></div>
+          <div class="quick-add"><button class="icon-btn" data-action="quick" aria-label="Add this task">${icon('plus')}</button><input type="text" enterkeyhint="done" placeholder="Add a task for today" data-enter="quick" data-focus-key="dash-task" aria-label="Add a task for today"></div>
           ${dueTasks.length ? html`<ul class="task-list">${dueTasks.slice(0, 6).map(t => taskRow(t, { compact: true }))}</ul>` : html`<p class="muted small pad">${state.tasks.length ? 'Nothing due today.' : 'Your tasks for today will show here.'}</p>`}
           ${dueTasks.length > 6 ? html`<button class="link small" data-action="go" data-page="tasks">See all ${dueTasks.length} tasks</button>` : ''}`,
           { cls: 'span-2', action: html`<button class="btn sm" data-action="go" data-page="tasks">Open tasks</button>` })}
@@ -138,7 +138,9 @@ export default {
   actions: {
     go: el => go(el.dataset.page),
     quick: el => {
-      const title = el.value.trim();
+      const input = el.closest('.quick-add').querySelector('input');
+      input.focus(); // keeps the keyboard up for the next one
+      const title = input.value.trim();
       if (title) store.add('tasks', { title, due: todayKey(), priority: 'medium', repeat: 'none', status: 'todo', subtasks: [] });
     },
     toggle: el => (store.find('tasks', el.dataset.id) ? toggleTask(el.dataset.id) : toggleHabit(el.dataset.id)),

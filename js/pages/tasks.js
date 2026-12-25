@@ -12,13 +12,13 @@ let view = 'today';
 const fields = [
   { name: 'title', label: 'Task', required: true, placeholder: 'What needs doing?' },
   { name: 'due', label: 'Due date', type: 'date', half: true },
-  { name: 'priority', label: 'Priority', type: 'select', options: PRIORITIES, half: true },
-  { name: 'project', label: 'Project or area', half: true, placeholder: 'e.g. Work', list: 'project-list' },
-  { name: 'repeat', label: 'Repeat', type: 'select', options: REPEATS, half: true },
+  { name: 'priority', label: 'Priority', type: 'select', options: PRIORITIES, half: true, more: true },
+  { name: 'project', label: 'Project or area', half: true, placeholder: 'e.g. Work', list: 'project-list', more: true },
+  { name: 'repeat', label: 'Repeat', type: 'select', options: REPEATS, half: true, more: true },
   // Only the phone app can show reminders.
   ...(canRemind ? [{ name: 'remindAt', label: 'Remind me at', type: 'time', hint: 'On the due date.' }] : []),
-  { name: 'subtasks', label: 'Checklist', type: 'textarea', rows: 3, placeholder: 'One step per line', hint: 'Each line becomes a step you can tick off.' },
-  { name: 'notes', label: 'Notes', type: 'textarea', rows: 3 },
+  { name: 'subtasks', label: 'Checklist', type: 'textarea', rows: 3, placeholder: 'One step per line', hint: 'Each line becomes a step you can tick off.', more: true },
+  { name: 'notes', label: 'Notes', type: 'textarea', rows: 3, more: true },
 ];
 
 /** Turns the checklist textarea back into subtasks, keeping ticks on steps that did not change. */
@@ -31,7 +31,8 @@ function toSubtasks(text, previous = []) {
 
 function edit(task, defaults = {}) {
   const projects = [...new Set(store.state.tasks.map(t => t.project).filter(Boolean))];
-  openForm({
+  const result = openForm({
+    openMore: !!task,
     title: task ? 'Edit task' : 'New task',
     fields,
     values: task ? { ...task, subtasks: (task.subtasks || []).map(s => s.title).join('\n') } : { priority: 'medium', repeat: 'none', ...defaults },
@@ -52,7 +53,10 @@ function edit(task, defaults = {}) {
     list.innerHTML = projects.map(p => `<option value="${p.replace(/"/g, '&quot;')}"></option>`).join('');
     dialog.append(list);
   }
+  return result;
 }
+
+export const addTask = () => edit(null, { due: todayKey() });
 
 export function toggleTask(id) {
   const task = store.find('tasks', id);
@@ -109,7 +113,7 @@ export default {
 
     let body;
     if (!state.tasks.length) {
-      body = empty({ iconName: 'check', title: 'Nothing on your list', text: 'Type a task above and press Enter, or add one with a due date and checklist.', action: { id: 'add', label: 'New task' } });
+      body = empty({ iconName: 'check', title: 'Nothing on your list', text: 'Type a task above, or add one with a due date and checklist.', action: { id: 'add', label: 'New task' } });
     } else if (!list.length) {
       const messages = { today: 'All clear for today. Nice work.', upcoming: 'Nothing scheduled ahead.', someday: 'Every task has a date.', all: 'No open tasks.', done: 'Finished tasks will show here.' };
       body = html`<div class="empty compact"><div class="empty-icon">${icon('tick')}</div><p>${messages[view]}</p></div>`;
@@ -125,8 +129,8 @@ export default {
       ${pageHeader({ eyebrow: 'Journal', title: 'Tasks', subtitle: overdue ? `${overdue} overdue. Pick one and clear it first.` : 'Plan the day and keep moving.', actions: primaryButton('add', 'New task') })}
       <div class="panel">
         <div class="quick-add">
-          ${icon('plus')}
-          <input type="text" placeholder="Add a task for ${view === 'upcoming' ? 'tomorrow' : view === 'someday' ? 'someday' : 'today'} and press Enter" data-enter="quick" data-focus-key="quick-task" aria-label="Quick add task">
+          <button class="icon-btn" data-action="quick" aria-label="Add this task">${icon('plus')}</button>
+          <input enterkeyhint="done" type="text" placeholder="Add a task for ${view === 'upcoming' ? 'tomorrow' : view === 'someday' ? 'someday' : 'today'}" data-enter="quick" data-focus-key="quick-task" aria-label="Quick add task">
         </div>
         <div class="toolbar flush">${segmented('view', labels, view, 'Task views')}</div>
         ${body}
@@ -136,7 +140,9 @@ export default {
   actions: {
     add: () => edit(null, { due: view === 'today' ? todayKey() : view === 'upcoming' ? addDays(todayKey(), 1) : '' }),
     quick: el => {
-      const title = el.value.trim();
+      const input = el.closest('.quick-add').querySelector('input');
+      input.focus(); // keeps the keyboard up for the next one
+      const title = input.value.trim();
       if (!title) return;
       const due = view === 'someday' ? '' : view === 'upcoming' ? addDays(todayKey(), 1) : todayKey();
       store.add('tasks', { title, due, priority: 'medium', repeat: 'none', status: 'todo', subtasks: [] });

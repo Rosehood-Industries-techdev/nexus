@@ -2,6 +2,7 @@
 import { store } from './store.js';
 import { isNative, handleBackButton, onDeviceSaveError, setStatusBarTheme } from './native.js';
 import { html, icon, esc, toast } from './ui.js';
+import { setupQuickAdd } from './quick-add.js';
 import { startReminders } from './reminders.js';
 import { matches, fmtMinutes } from './util.js';
 import { computeXP, levelInfo } from './logic/leveling.js';
@@ -278,6 +279,7 @@ function boot() {
   $('#scrim').addEventListener('click', closeDrawer);
   $('#timer-pill').addEventListener('click', () => go('dashboard'));
   setupSearch();
+  setupQuickAdd();
 
   store.subscribe(({ error }) => {
     if (error) {

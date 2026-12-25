@@ -9,16 +9,20 @@ let month = null;
 let query = '';
 
 const txFields = type => [
-  { name: 'type', label: 'Type', type: 'select', options: { expense: 'Expense', income: 'Income' }, half: true },
-  { name: 'amount', label: 'Amount', type: 'number', min: 0.01, step: 0.01, required: true, half: true },
+  { name: 'amount', label: 'Amount', type: 'number', min: 0.01, step: 0.01, required: true, half: true, placeholder: '0.00' },
   { name: 'category', label: 'Category', type: 'select', options: type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES, half: true },
-  { name: 'date', label: 'Date', type: 'date', required: true, half: true },
-  { name: 'note', label: 'Description', placeholder: 'e.g. Weekly groceries' },
+  { name: 'note', label: 'Description', placeholder: type === 'income' ? 'e.g. December pay' : 'e.g. Weekly groceries' },
+  { name: 'type', label: 'Type', type: 'select', options: { expense: 'Expense', income: 'Income' }, half: true, more: true },
+  { name: 'date', label: 'Date', type: 'date', required: true, half: true, more: true },
 ];
 
 function editTx(tx, defaults = {}) {
-  const values = tx || { type: 'expense', date: month && month !== monthKey() ? `${month}-01` : todayKey(), category: 'Groceries', ...defaults };
-  openForm({
+  const type = defaults.type || 'expense';
+  // Start on the category used last, which is often the right one.
+  const last = store.state.transactions.find(t => t.type === type)?.category;
+  const values = tx || { type, date: month && month !== monthKey() ? `${month}-01` : todayKey(), category: last || (type === 'income' ? 'Salary' : 'Groceries'), ...defaults };
+  const result = openForm({
+    openMore: !!tx || values.date !== todayKey(),
     title: tx ? 'Edit transaction' : values.type === 'income' ? 'Add income' : 'Add expense',
     fields: txFields(values.type),
     values,
@@ -32,7 +36,10 @@ function editTx(tx, defaults = {}) {
     const list = event.target.value === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
     dialog.querySelector('[name="category"]').innerHTML = list.map(c => `<option>${c}</option>`).join('');
   });
+  return result;
 }
+
+export const addMoney = type => editTx(null, { type, date: todayKey() });
 
 function editBudget(budget) {
   const used = new Set(store.state.budgets.map(b => b.category));
@@ -131,7 +138,7 @@ export default {
   },
   actions: {
     expense: () => editTx(null, { type: 'expense' }),
-    income: () => editTx(null, { type: 'income', category: 'Salary' }),
+    income: () => editTx(null, { type: 'income' }),
     edit: el => editTx(store.find('transactions', el.dataset.id)),
     budget: el => editBudget(store.find('budgets', el.dataset.id)),
     'new-budget': () => editBudget(),

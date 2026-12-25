@@ -100,6 +100,7 @@ export function openDialog({ title, body, submitLabel = 'Save', onSubmit, onDele
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (!form.checkValidity()) {
+        form.querySelectorAll(':invalid').forEach(reveal);
         form.reportValidity();
         return;
       }
@@ -110,6 +111,9 @@ export function openDialog({ title, body, submitLabel = 'Save', onSubmit, onDele
     (dialog.querySelector('[autofocus]') || dialog.querySelector('.dialog-body input, .dialog-body textarea, .dialog-body select'))?.focus();
   });
 }
+
+/** Opens the "More" section a field sits in, so its error message can be seen. */
+const reveal = el => { const more = el.closest('details'); if (more) more.open = true; };
 
 /* ---------- Form builder ---------- */
 const optionList = options => (Array.isArray(options) ? options.map(o => (typeof o === 'object' ? o : { value: o, label: o })) : Object.entries(options).map(([v, l]) => ({ value: v, label: l })));
@@ -129,16 +133,22 @@ function field(f, values) {
     case 'checkbox':
       return html`<label class="check-field ${f.half ? 'half' : ''}"><input type="checkbox" id="${id}" name="${f.name}" ${v ? raw('checked') : ''}> <span>${f.label}</span></label>`;
     default:
-      control = html`<input type="${f.type || 'text'}" ${common} value="${v}" ${f.min != null ? html`min="${f.min}"` : ''} ${f.max != null ? html`max="${f.max}"` : ''} ${f.step != null ? html`step="${f.step}"` : ''} ${f.list ? html`list="${f.list}"` : ''} autocomplete="off">`;
+      control = html`<input type="${f.type || 'text'}" ${common} value="${v}" ${f.min != null ? html`min="${f.min}"` : ''} ${f.max != null ? html`max="${f.max}"` : ''} ${f.type === 'number' ? html`inputmode="decimal"` : ''} ${f.step != null ? html`step="${f.step}"` : ''} ${f.list ? html`list="${f.list}"` : ''} autocomplete="off">`;
   }
-  return html`<div class="field ${f.half ? 'half' : ''}">
-    <label for="${id}">${f.label}${f.required ? '' : html` <span class="optional">optional</span>`}</label>
+  return html`<div class="field ${f.half ? 'half' : ''} ${f.type === 'number' ? 'number' : ''}">
+    <label for="${id}">${f.label}${f.required || f.type === 'select' ? '' : html` <span class="optional">optional</span>`}</label>
     ${control}
     ${f.hint ? html`<small class="hint">${f.hint}</small>` : ''}
   </div>`;
 }
 
-export const formFields = (fields, values = {}) => html`<div class="form-grid">${fields.map(f => field(f, values))}</div>`;
+/** Fields marked `more` are tucked into a "More options" section, which starts open if `openMore` is set. */
+export const formFields = (fields, values = {}, { openMore = false } = {}) => {
+  const grid = list => html`<div class="form-grid">${list.map(f => field(f, values))}</div>`;
+  const main = fields.filter(f => !f.more);
+  const more = fields.filter(f => f.more);
+  return html`${main.length ? grid(main) : ''}${more.length ? html`<details class="more" ${openMore ? raw('open') : ''}><summary>${icon('right')} More options</summary>${grid(more)}</details>` : ''}`;
+};
 
 /** Reads a form built by formFields back into a typed object. */
 export function readForm(form, fields) {
@@ -160,6 +170,7 @@ export function readForm(form, fields) {
 export function fieldError(form, name, message) {
   const el = form.elements[name];
   if (!el) return false;
+  reveal(el);
   el.setCustomValidity(message);
   el.reportValidity();
   const clear = () => {
@@ -173,8 +184,8 @@ export function fieldError(form, name, message) {
 }
 
 /** One call for the common "edit these fields" dialog. */
-export function openForm({ title, fields, values = {}, submitLabel, onSubmit, onDelete, wide }) {
-  return openDialog({ title, body: formFields(fields, values), submitLabel, wide, onDelete, onSubmit: form => onSubmit(readForm(form, fields), form) });
+export function openForm({ title, fields, values = {}, submitLabel, onSubmit, onDelete, wide, openMore }) {
+  return openDialog({ title, body: formFields(fields, values, { openMore }), submitLabel, wide, onDelete, onSubmit: form => onSubmit(readForm(form, fields), form) });
 }
 
 export function confirmDialog(message, { title = 'Are you sure?', confirmLabel = 'Delete', danger = true } = {}) {

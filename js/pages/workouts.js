@@ -5,10 +5,11 @@ import { MUSCLES, EXERCISES, workoutVolume, workoutSets } from '../logic/fitness
 import { pageHeader, primaryButton, stat, panel, removeWithUndo, openFromParams } from './common.js';
 
 const baseFields = [
-  { name: 'name', label: 'Workout name', required: true, placeholder: 'e.g. Upper body', half: true },
-  { name: 'date', label: 'Date', type: 'date', required: true, half: true },
-  { name: 'duration', label: 'Duration (minutes)', type: 'number', min: 0, half: true },
-  { name: 'feeling', label: 'How did it feel?', type: 'select', options: { '': 'Not set', great: 'Great', good: 'Good', ok: 'Okay', tough: 'Tough' }, half: true },
+  { name: 'name', label: 'Workout name', required: true, placeholder: 'e.g. Upper body' },
+  { name: 'duration', label: 'Duration (minutes)', type: 'number', min: 0, half: true, more: true },
+  { name: 'feeling', label: 'How did it feel?', type: 'select', options: { '': 'Not set', great: 'Great', good: 'Good', ok: 'Okay', tough: 'Tough' }, half: true, more: true },
+  { name: 'date', label: 'Date', type: 'date', required: true, half: true, more: true },
+  { name: 'notes', label: 'Notes', type: 'textarea', rows: 2, more: true },
 ];
 
 const muscleOptions = selected => Object.entries(MUSCLES).map(([k, v]) => html`<option value="${k}" ${k === selected ? 'selected' : ''}>${v}</option>`);
@@ -26,17 +27,18 @@ function edit(workout, template) {
   const unit = store.state.settings.weightUnit;
   const source = workout || template;
   const exercises = source?.exercises?.length ? source.exercises : [{}];
-  openDialog({
+  const values = source ? { ...source, date: workout ? source.date : todayKey() } : { date: todayKey() };
+  return openDialog({
     title: workout ? 'Edit workout' : 'Log a workout',
     wide: true,
     submitLabel: workout ? 'Save changes' : 'Save workout',
     body: html`
-      ${formFields(baseFields, source ? { ...source, date: workout ? source.date : todayKey() } : { date: todayKey() })}
+      ${formFields(baseFields.filter(f => !f.more), values)}
       <div class="ex-head"><span>Exercise</span><span>Muscle</span><span>Sets</span><span>Reps</span><span>${unit}</span><span></span></div>
       <div class="ex-rows">${exercises.map(ex => exerciseRow(ex, unit))}</div>
       <button type="button" class="btn sm" data-add-row>${icon('plus')} Add exercise</button>
       <datalist id="exercise-list">${Object.keys(EXERCISES).map(name => html`<option value="${name}"></option>`)}</datalist>
-      <div class="field"><label for="f-notes">Notes <span class="optional">optional</span></label><textarea id="f-notes" name="notes" rows="2">${source?.notes || ''}</textarea></div>`,
+      ${formFields(baseFields.filter(f => f.more), values, { openMore: !!workout })}`,
     onOpen: dialog => {
       const rows = dialog.querySelector('.ex-rows');
       dialog.querySelector('[data-add-row]').addEventListener('click', () => {
@@ -57,7 +59,6 @@ function edit(workout, template) {
     },
     onSubmit: form => {
       const data = readForm(form, baseFields);
-      data.notes = form.elements.notes.value.trim();
       data.exercises = [...form.querySelectorAll('.ex-row')].map(row => {
         const get = n => row.querySelector(`[name="ex-${n}"]`).value;
         return { name: get('name').trim(), muscle: get('muscle'), sets: Number(get('sets')) || 0, reps: Number(get('reps')) || 0, weight: Number(get('weight')) || 0 };
@@ -67,6 +68,8 @@ function edit(workout, template) {
     onDelete: workout ? () => removeWithUndo('workouts', workout.id, 'Workout') : null,
   });
 }
+
+export const addWorkout = () => edit();
 
 function row(w, unit) {
   const muscles = [...new Set((w.exercises || []).map(e => MUSCLES[e.muscle]).filter(Boolean))];

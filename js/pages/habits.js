@@ -9,17 +9,18 @@ export const HABIT_COLORS = { violet: 'Violet', blue: 'Blue', emerald: 'Green', 
 
 const fields = [
   { name: 'name', label: 'Habit', required: true, placeholder: 'e.g. Read 20 pages' },
-  { name: 'category', label: 'Category', half: true, placeholder: 'e.g. Health' },
-  { name: 'color', label: 'Colour', type: 'select', options: HABIT_COLORS, half: true },
+  { name: 'category', label: 'Category', half: true, placeholder: 'e.g. Health', more: true },
+  { name: 'color', label: 'Colour', type: 'select', options: HABIT_COLORS, half: true, more: true },
   { name: 'frequency', label: 'How often', type: 'select', options: { daily: 'Every day', weekly: 'Some days each week' }, half: true },
   { name: 'target', label: 'Days per week', type: 'number', min: 1, max: 7, half: true, hint: 'Only used for weekly habits.' },
   // Only the phone app can show reminders.
   ...(canRemind ? [{ name: 'remindAt', label: 'Remind me at', type: 'time', hint: 'Skipped on days you have already done it, or once a weekly habit has met its target.' }] : []),
-  { name: 'why', label: 'Why it matters to you', type: 'textarea', rows: 2, placeholder: 'A reason you can come back to on hard days' },
+  { name: 'why', label: 'Why it matters to you', type: 'textarea', rows: 2, placeholder: 'A reason you can come back to on hard days', more: true },
 ];
 
 function edit(habit) {
-  openForm({
+  return openForm({
+    openMore: !!habit,
     title: habit ? 'Edit habit' : 'New habit',
     fields,
     values: habit || { frequency: 'daily', target: 3, color: 'violet' },
@@ -32,6 +33,8 @@ function edit(habit) {
     onDelete: habit ? () => removeWithUndo('habits', habit.id, `“${habit.name}”`) : null,
   });
 }
+
+export const addHabit = () => edit();
 
 export const toggleHabit = (id, key = todayKey()) => store.update('habits', id, h => ({ completions: toggleDay(h, key) }));
 

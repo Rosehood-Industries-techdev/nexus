@@ -9,13 +9,13 @@ const TYPES = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack:
 let day = null;
 
 const fields = [
-  { name: 'name', label: 'What did you eat?', required: true, placeholder: 'e.g. Chicken salad' },
-  { name: 'type', label: 'Meal', type: 'select', options: TYPES, half: true },
-  { name: 'date', label: 'Date', type: 'date', required: true, half: true },
+  { name: 'name', label: 'What did you eat?', required: true, placeholder: 'e.g. Chicken salad', list: 'meal-list' },
   { name: 'calories', label: 'Calories', type: 'number', min: 0, half: true },
   { name: 'protein', label: 'Protein (g)', type: 'number', min: 0, half: true },
-  { name: 'carbs', label: 'Carbs (g)', type: 'number', min: 0, half: true },
-  { name: 'fat', label: 'Fat (g)', type: 'number', min: 0, half: true },
+  { name: 'carbs', label: 'Carbs (g)', type: 'number', min: 0, half: true, more: true },
+  { name: 'fat', label: 'Fat (g)', type: 'number', min: 0, half: true, more: true },
+  { name: 'type', label: 'Meal', type: 'select', options: TYPES, half: true, more: true },
+  { name: 'date', label: 'Date', type: 'date', required: true, half: true, more: true },
 ];
 
 function guessType() {
@@ -24,15 +24,37 @@ function guessType() {
 }
 
 function edit(meal, defaults = {}) {
-  openForm({
+  const values = meal || { date: day || todayKey(), type: guessType(), ...defaults };
+  const result = openForm({
+    openMore: !!meal || values.date !== todayKey(),
     title: meal ? 'Edit meal' : 'Log a meal',
     fields,
-    values: meal || { date: day || todayKey(), type: guessType(), ...defaults },
+    values,
     submitLabel: meal ? 'Save' : 'Log meal',
     onSubmit: data => { meal ? store.update('meals', meal.id, data) : store.add('meals', data); },
     onDelete: meal ? () => removeWithUndo('meals', meal.id, 'Meal') : null,
   });
+  // Suggest meals logged before. Picking one fills in its numbers, but never replaces one the user typed.
+  const known = new Map(store.state.meals.map(m => [m.name.toLowerCase(), m]).reverse());
+  const dialog = document.querySelector('dialog.dialog:last-of-type');
+  const list = document.createElement('datalist');
+  list.id = 'meal-list';
+  known.forEach(m => list.append(new Option('', m.name)));
+  dialog.append(list);
+  const name = dialog.querySelector('[name="name"]');
+  name.addEventListener('input', () => {
+    if (meal) return;
+    const match = known.get(name.value.trim().toLowerCase());
+    for (const key of ['calories', 'protein', 'carbs', 'fat']) {
+      const input = dialog.querySelector(`[name="${key}"]`);
+      if (input.value !== (input.dataset.filled || '')) continue;
+      input.value = input.dataset.filled = match?.[key] ?? '';
+    }
+  });
+  return result;
 }
+
+export const addMeal = () => edit(null, { date: todayKey() });
 
 const macro = (label, value, target, unit) => html`<div class="macro">
   <div class="macro-head"><span>${label}</span><span class="small"><strong>${fmtNumber(value)}</strong>${target ? html` <span class="muted">/ ${fmtNumber(target)} ${unit}</span>` : ` ${unit}`}</span></div>

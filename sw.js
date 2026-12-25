@@ -1,9 +1,9 @@
 // Offline support. Every app file is cached on install; afterwards files are served from the cache
 // straight away and refreshed in the background, so new versions arrive on the next visit.
-const CACHE = 'nexus-v13';
+const CACHE = 'nexus-v14';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'icon.svg', 'css/app.css',
-  'js/vendor/capacitor.js', 'js/boot.js', 'js/native.js', 'js/store-key.js', 'js/reminders.js',
+  'js/vendor/capacitor.js', 'js/boot.js', 'js/native.js', 'js/store-key.js', 'js/reminders.js', 'js/quick-add.js',
   'js/app.js', 'js/store.js', 'js/ui.js', 'js/util.js', 'js/sample.js', 'js/bodymap.js', 'js/bodymap-data.js',
   'js/logic/habits.js', 'js/logic/leveling.js', 'js/logic/money.js', 'js/logic/fitness.js', 'js/logic/tasks.js', 'js/logic/reminders.js',
   'js/pages/common.js', 'js/pages/dashboard.js', 'js/pages/books.js', 'js/pages/skills.js', 'js/pages/languages.js',
