@@ -145,6 +145,7 @@ export default {
     const budgets = budgetProgress(state.budgets, state.transactions, m);
     const rule = rule503020(state.budgets, state.transactions, m);
     const categories = Object.entries(totals.byCategory).sort((a, b) => b[1] - a[1]);
+    const held = state.money.cash?.held || 0;
     const inAccount = cashNow(state.money.cash, state.transactions, todayKey());
     const ideas = suggestBudgets(state.budgets, state.transactions);
     const maxCat = categories[0]?.[1] || 1;
@@ -175,7 +176,7 @@ export default {
         ${stat('Spending', money(totals.expense))}
         ${totals.saved ? stat(totals.saved > 0 ? 'Saved' : 'From savings', money(Math.abs(totals.saved)), totals.saved > 0 ? 'put away, less what you took out' : 'taken out, less what you put away') : ''}
         ${stat('Left over', money(totals.net), totals.income ? `${Math.round((totals.net / totals.income) * 100)}% of income` : '', totals.net < 0 ? 'bad' : '')}
-        ${state.money.cash ? stat('In your account', money(inAccount), m === monthKey() ? `${money(inAccount - totals.net)} at the start of the month` : 'today') : stat('Balance', money(balance(state.transactions)), 'everything logged')}
+        ${state.money.cash ? stat('In your account', money(inAccount), m === monthKey() ? `${held ? `${money(held)} more is not available to spend yet. ` : ''}${money(inAccount + held - totals.net)} at the start of the month` : 'today') : stat('Balance', money(balance(state.transactions)), 'everything logged')}
       </div>
       <div class="grid-2-1">
         ${panel('Cash flow', barChart(flow.map(f => ({ ...f, label: parseKey(`${f.month}-01`).toLocaleDateString(undefined, { month: 'short' }) })), [{ key: 'income', label: 'Income', cls: 'good' }, { key: 'expense', label: 'Spending', cls: 'spend' }], { height: 170, format: money }), { sub: 'Last 6 months' })}

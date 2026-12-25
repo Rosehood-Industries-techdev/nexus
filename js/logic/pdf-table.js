@@ -126,6 +126,19 @@ function yearFinder(lines, today) {
 }
 const SHORT = /^(\d{1,2})[-/ ]?([A-Za-z]{3,9}|(?<=[-/ ])\d{1,2})$/;
 
+/**
+ * The "available balance" printed above the payments: what can be spent, without money the bank is holding.
+ * It is the balance on the day of printing, so it only counts if the statement runs up to that day.
+ */
+export function availableBalance(pages) {
+  const text = toLines(pages[0] || [], 0, evenFonts(pages.flat())).map(l => l.cells.map(c => c.s).join(' | ')).join('\n');
+  const after = (label, value) => text.match(new RegExp(`\\b${label}\\b[ :|]*(${value})`, 'i'))?.[1];
+  const day = label => parseDate(after(label, '\\d[\\d/.-]{7,9}') || '');
+  const printed = day('print(?:ed)? date');
+  if (!printed || day('to date') !== printed) return null;
+  return parseAmount(after('available balance', '[^|\\n]*\\d[.,]\\d{2}(?!\\d)') || '')?.value ?? null;
+}
+
 /** Rows of cells, the first one being the heading if the statement has one. */
 export function pdfRows(pages, today = todayKey()) {
   const spaces = evenFonts(pages.flat());

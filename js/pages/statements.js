@@ -3,7 +3,7 @@
 import { store } from '../store.js';
 import { html, raw, icon, toast, openForm } from '../ui.js';
 import { isPdf, readPdf } from '../pdf.js';
-import { pdfRows } from '../logic/pdf-table.js';
+import { availableBalance, pdfRows } from '../logic/pdf-table.js';
 import { uid, fmtDate, fmtMoney, parseKey, monthKey, plural, sum } from '../util.js';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../logic/money.js';
 import { SKIP, COLUMN_ROLES, decodeText, parseCsv, findLayout, readLines, withKeys, savedUnder, compare, categoryFinder, ruleKey, moveRuleKey, toTransaction } from '../logic/statement.js';
@@ -34,8 +34,8 @@ function askPassword(wrong) {
   }).then(() => password);
 }
 
-function start(name, rows, pdf) {
-  file = { name, rows, pdf, layout: findLayout(rows) };
+function start(name, rows, pdf, available = null) {
+  file = { name, rows, pdf, available, layout: findLayout(rows) };
   chosen = new Map(); taught = new Map(); left = new Set(); apart = new Set(); opened = new Set();
   account ||= store.state.transactions.find(t => t.bankAccount)?.bankAccount || 'My account';
 }
@@ -58,7 +58,10 @@ function review() {
 
 /** The statement's last balance, if it is newer than the one Nexus has. Another account's statement does not replace it. */
 function newBalance({ balance }) {
-  const closing = balance?.closing;
+  const last = balance?.closing;
+  // Money the bank is holding is not there to spend. More than the balance would be an overdraft, which is not the user's money.
+  const held = last && file.available !== null && file.available < last.amount ? Math.round((last.amount - file.available) * 100) / 100 : 0;
+  const closing = last && (held ? { ...last, amount: file.available, held } : last);
   const { cash } = store.state.money;
   if (!closing) return null;
   if (!cash) return closing;
@@ -181,17 +184,19 @@ export default {
         const buffer = await picked.arrayBuffer();
         const pdf = isPdf(buffer);
         let rows;
+        let available = null;
         if (pdf) {
           toast('Reading the PDF…', { timeout: 2000 });
           const pages = await readPdf(buffer, askPassword);
           if (!pages) return;
           rows = pdfRows(pages);
+          available = availableBalance(pages);
           if (!rows.length) throw new Error('Nexus could not find a list of payments in this PDF. If your bank offers a CSV file, use that instead.');
         } else {
           rows = parseCsv(decodeText(buffer));
           if (!rows.length) throw new Error('That file is not a CSV or PDF statement.');
         }
-        start(picked.name, rows, pdf);
+        start(picked.name, rows, pdf, available);
         refresh();
         window.scrollTo(0, 0);
       } catch (error) {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pdfRows } from '../js/logic/pdf-table.js';
+import { availableBalance, pdfRows } from '../js/logic/pdf-table.js';
 import { findLayout, readLines } from '../js/logic/statement.js';
 
 const SIZE = 9;
@@ -77,4 +77,15 @@ test('footnote stars after amounts, and a description that runs into the categor
   assert.deepEqual(short(r), [['2026-11-01', 'Payment Received', 500], ['2026-11-02', 'Prepaid Purchase', -10], ['2026-11-02', 'Prepaid Purchase (bank fee)', -0.5], ['2026-11-03', 'Banking App Airtime Advance Payment (ABCDEFGHIJKL)', -5]]);
   assert.equal(r.lines.at(-1).group, 'Cellphone');
   assert.deepEqual(r.balance, { gaps: [], closing: { date: '2026-11-03', amount: 513.94 } });
+});
+
+test('the available balance counts only when the statement runs up to the day it was printed', () => {
+  const top = (to, amount = 'R1 170.00') => [page([
+    [['From Date:', 34], ['01/11/2026', 208, 'r'], ['Opening Balance:', 220], ['R29.44', 400, 'r']],
+    [['To Date:', 34], [to, 208, 'r'], ['Closing Balance:', 220], ['R1 200.00', 400, 'r']],
+    [['Print Date:', 34], ['25/12/2026 18:09', 208, 'r'], ['Available Balance:', 220], [amount, 400, 'r']]])];
+  assert.equal(availableBalance(top('25/12/2026')), 1170);
+  assert.equal(availableBalance(top('25/12/2026', '-R12.34')), -12.34);
+  assert.equal(availableBalance(top('30/11/2026')), null, 'printed later, so it is a later balance');
+  assert.equal(availableBalance([page([[['Statement', 40]]])]), null);
 });
