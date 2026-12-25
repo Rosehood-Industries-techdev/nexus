@@ -9,6 +9,8 @@ import { monthTotals, cashflow, budgetProgress, rule503020, balance } from '../j
 import { estimate1RM, muscleLoad, bestLifts, workoutVolume, mealTotals, convertWeight } from '../js/logic/fitness.js';
 import { computeXP, levelInfo, xpForNext, achievementStatus } from '../js/logic/leveling.js';
 import { upcomingReminders, currentReminderIds, reminderId, REMINDER_LIMIT } from '../js/logic/reminders.js';
+import { createLock, pinMatches, waitAfter, secondsLeft, shouldLock } from '../js/logic/lock.js';
+import { backupNudge } from '../js/logic/backup.js';
 import { sampleData } from '../js/sample.js';
 
 const T = '2026-12-16'; // a Wednesday
@@ -217,6 +219,53 @@ test('reminders: tasks on their due date, habits on the days still needed', () =
   assert.equal(all.length, REMINDER_LIMIT);
   assert.equal(new Set(all.map(r => r.id)).size, all.length, 'ids do not clash');
   assert.ok(all.every(r => Number.isInteger(r.id) && r.id > 0 && r.id < 2 ** 31));
+});
+
+test('PIN lock: only the right PIN matches and wrong tries slow down', async () => {
+  const lock = await createLock('0412', 5);
+  assert.ok(!JSON.stringify(lock).includes('0412'), 'the PIN itself is not kept');
+  assert.equal(await pinMatches(lock, '0412'), true);
+  assert.equal(await pinMatches(lock, '412'), false);
+  assert.notEqual((await createLock('0412')).hash, lock.hash, 'same PIN, different hash');
+  for (const bad of ['123', '123456789', '12a4', '']) await assert.rejects(createLock(bad));
+  assert.deepEqual([1, 4, 5, 6, 50].map(waitAfter), [0, 0, 30, 60, 900]);
+  assert.equal(secondsLeft({ waitUntil: 31000 }, 1000), 30);
+  assert.equal(secondsLeft({ waitUntil: 9e15 }, 1000), 900, 'a changed clock cannot lock for ever');
+  assert.equal(shouldLock(lock, 1000, 1000 + 299999), false);
+  assert.equal(shouldLock(lock, 1000, 1000 + 300000), true);
+  assert.equal(shouldLock(lock, 5000, 1000), true, 'clock turned back');
+  assert.equal(shouldLock(null, 1000, 9e9), false);
+});
+
+test('the lock stays on the device: not in backups, not removed by a restore or reset', async () => {
+  const store = createStore();
+  store.setLock(await createLock('1234'));
+  store.setBackup({ lastAt: '2026-01-01T00:00:00Z' });
+  const data = JSON.parse(JSON.stringify(store.exportData()));
+  assert.equal('lock' in data, false);
+  assert.equal('backup' in data, false);
+  store.importData({ ...data, lock: null });
+  assert.ok(store.state.lock);
+  store.replace(blankState());
+  assert.ok(store.state.lock);
+  store.reset();
+  assert.ok(store.state.lock);
+  const other = createStore();
+  other.importData({ ...data, lock: { hash: 'x' } });
+  assert.equal(other.state.lock, null, 'a backup cannot bring a lock along');
+});
+
+test('backup reminders: only when there is something new worth keeping', () => {
+  const now = Date.parse('2026-12-16T12:00:00Z');
+  const ago = days => new Date(now - days * 86400000).toISOString();
+  const state = (count, age, backup = null) => ({ ...blankState(), backup, tasks: Array.from({ length: count }, () => ({ createdAt: ago(age) })) });
+  assert.equal(backupNudge(state(3, 60), now), null, 'hardly any data');
+  assert.equal(backupNudge(state(20, 2), now), null, 'only just started');
+  assert.deepEqual(backupNudge(state(20, 8), now), { days: null });
+  assert.equal(backupNudge(state(20, 8, { snoozedUntil: ago(-3) }), now), null, 'asked for later');
+  assert.equal(backupNudge(state(20, 5, { lastAt: ago(10) }), now), null, 'recent backup');
+  assert.deepEqual(backupNudge(state(20, 5, { lastAt: ago(31) }), now), { days: 31 });
+  assert.equal(backupNudge(state(20, 50, { lastAt: ago(31) }), now), null, 'nothing new since');
 });
 
 test('money totals, budgets and the 50/30/20 check', () => {

@@ -49,6 +49,7 @@ const PATHS = {
   calendar: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',
   link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
   star: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z',
+  fingerprint: 'M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4M14 13.12c0 2.38 0 6.38-1 8.88M17.29 21.02c.12-.6.43-2.3.5-3.02M2 12a10 10 0 0 1 18-6M2 16h.01M21.8 16c.2-2 .131-5.354 0-6M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2M8.65 22c.21-.66.45-1.32.57-2M9 6.8a6 6 0 0 1 9 5.2v2',
   lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
 };
 export const icon = (name, cls = '') => raw(`<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[name] || PATHS.spark}"/></svg>`);
@@ -133,7 +134,7 @@ function field(f, values) {
     case 'checkbox':
       return html`<label class="check-field ${f.half ? 'half' : ''}"><input type="checkbox" id="${id}" name="${f.name}" ${v ? raw('checked') : ''}> <span>${f.label}</span></label>`;
     default:
-      control = html`<input type="${f.type || 'text'}" ${common} value="${v}" ${f.min != null ? html`min="${f.min}"` : ''} ${f.max != null ? html`max="${f.max}"` : ''} ${f.type === 'number' ? html`inputmode="decimal"` : ''} ${f.step != null ? html`step="${f.step}"` : ''} ${f.list ? html`list="${f.list}"` : ''} autocomplete="off">`;
+      control = html`<input type="${f.type || 'text'}" ${common} value="${v}" ${f.min != null ? html`min="${f.min}"` : ''} ${f.max != null ? html`max="${f.max}"` : ''} ${f.inputmode || f.type === 'number' ? html`inputmode="${f.inputmode || 'decimal'}"` : ''} ${f.step != null ? html`step="${f.step}"` : ''} ${f.list ? html`list="${f.list}"` : ''} autocomplete="off">`;
   }
   return html`<div class="field ${f.half ? 'half' : ''} ${f.type === 'number' ? 'number' : ''}">
     <label for="${id}">${f.label}${f.required || f.type === 'select' ? '' : html` <span class="optional">optional</span>`}</label>

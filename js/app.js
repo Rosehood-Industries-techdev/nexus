@@ -2,6 +2,7 @@
 import { store } from './store.js';
 import { isNative, handleBackButton, onDeviceSaveError, setStatusBarTheme } from './native.js';
 import { html, icon, esc, toast } from './ui.js';
+import { startLock } from './lock.js';
 import { setupQuickAdd } from './quick-add.js';
 import { startReminders } from './reminders.js';
 import { matches, fmtMinutes } from './util.js';
@@ -265,6 +266,7 @@ function tick() {
 /* ---------- Boot ---------- */
 function boot() {
   applyTheme();
+  startLock();
   systemDark.addEventListener('change', applyTheme);
   ['click', 'change', 'input', 'submit'].forEach(type => delegate(type, `data-${type === 'click' ? 'action' : type}`));
   $('#main').addEventListener('keydown', event => {

@@ -9,6 +9,8 @@ import { mealTotals, workoutSets } from '../logic/fitness.js';
 import { go, refresh, startTimer, stopTimer, timerElapsed, clock, ACTIVITIES } from '../app.js';
 import { toggleTask, taskRow } from './tasks.js';
 import { toggleHabit, habitCheck } from './habits.js';
+import { backUp } from '../backup.js';
+import { backupNudge, snoozeUntil } from '../logic/backup.js';
 import { stat, panel, segmented } from './common.js';
 
 let activity = 'study';
@@ -39,6 +41,17 @@ function gettingStarted(state) {
       ${s.done ? '' : html`<button class="btn sm" data-action="go" data-page="${s.page}">Start</button>`}
     </li>`)}</ol>
     <p class="muted small">Want to look around first? <button class="link" data-action="go" data-page="settings">Load example data in Settings</button>.</p>
+  </section>`;
+}
+
+function backupPanel(state) {
+  const nudge = backupNudge(state);
+  if (!nudge) return '';
+  return html`<section class="panel nudge">
+    ${icon('lock')}
+    <div><strong>${nudge.days === null ? 'You have not made a backup yet' : `Your last backup was ${nudge.days} days ago`}</strong>
+    <p class="muted small">Nexus lives only on this device. If it is lost or cleared, a backup brings everything back.</p></div>
+    <div class="panel-actions"><button class="btn primary sm" data-action="backup-now">Back up now</button><button class="btn sm" data-action="backup-later">Later</button></div>
   </section>`;
 }
 
@@ -91,6 +104,7 @@ export default {
         </a>
       </header>
 
+      ${backupPanel(state)}
       ${gettingStarted(state)}
 
       <div class="stats">
@@ -146,6 +160,8 @@ export default {
     toggle: el => (store.find('tasks', el.dataset.id) ? toggleTask(el.dataset.id) : toggleHabit(el.dataset.id)),
     edit: el => go('tasks', { open: el.dataset.id }),
     activity: el => { activity = el.dataset.value; refresh(); },
+    'backup-now': () => backUp(),
+    'backup-later': () => { store.setBackup({ snoozedUntil: snoozeUntil() }); },
     start: () => startTimer(activity),
     stop: () => stopTimer(),
   },

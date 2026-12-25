@@ -2,6 +2,7 @@
 // so Nexus works fully offline and a backup is just that document.
 // In the phone app it is also mirrored to a file on the device (see native.js).
 import { uid } from './util.js';
+import { COLLECTIONS } from './collections.js';
 import { STORAGE_KEY } from './store-key.js';
 import { deviceBackedStorage } from './native.js';
 import { convertWeights } from './logic/fitness.js';
@@ -11,12 +12,7 @@ export const DATA_VERSION = 1;
 /** Where saved data that could not be read is kept, so it is never overwritten. */
 export const DAMAGED_KEY = 'nexus:damaged';
 
-export const COLLECTIONS = [
-  'books', 'skills', 'languages', 'certificates',
-  'notes', 'tasks', 'habits',
-  'workouts', 'meals', 'records', 'weights',
-  'transactions', 'budgets', 'sessions',
-];
+export { COLLECTIONS };
 
 export const DEFAULT_SETTINGS = {
   theme: 'dark',          // dark | light | system
@@ -29,7 +25,7 @@ export const DEFAULT_SETTINGS = {
 };
 
 export function blankState() {
-  const state = { version: DATA_VERSION, profile: { name: '' }, settings: { ...DEFAULT_SETTINGS }, timer: null };
+  const state = { version: DATA_VERSION, profile: { name: '' }, settings: { ...DEFAULT_SETTINGS }, timer: null, lock: null, backup: null };
   for (const name of COLLECTIONS) state[name] = [];
   return state;
 }
@@ -164,10 +160,17 @@ export function createStore(storage = memoryStorage()) {
     setProfile(patch) { state = { ...state, profile: { ...state.profile, ...patch } }; commit(); },
     setTimer(timer) { state = { ...state, timer }; commit(); },
 
-    exportData() { return { app: 'nexus', exportedAt: new Date().toISOString(), ...state }; },
-    importData(data) { state = validateBackup(data); commit(); },
-    replace(next) { state = normalize(next); commit(); },
-    reset() { state = { ...blankState(), settings: state.settings }; commit(); },
+    /** The PIN lock (see logic/lock.js) and when the last backup was made belong to this device, not to the data. */
+    setLock(lock, options) { state = { ...state, lock }; commit(options); },
+    setBackup(patch) { state = { ...state, backup: { ...state.backup, ...patch } }; commit(); },
+
+    exportData() {
+      const { lock, backup, ...data } = state;
+      return { app: 'nexus', exportedAt: new Date().toISOString(), ...data };
+    },
+    importData(data) { state = { ...validateBackup(data), lock: state.lock, backup: { lastAt: new Date().toISOString() } }; commit(); },
+    replace(next) { state = { ...normalize(next), lock: state.lock, backup: state.backup }; commit(); },
+    reset() { state = { ...blankState(), settings: state.settings, lock: state.lock }; commit(); },
 
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   };

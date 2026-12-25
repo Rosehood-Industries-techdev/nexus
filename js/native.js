@@ -146,6 +146,7 @@ export async function shareBackup(filename, text) {
 export function handleBackButton({ closeDrawer }) {
   if (!isNative) return;
   App.addListener('backButton', () => {
+    if (document.getElementById('lock')) { App.minimizeApp(); return; }
     const dialog = [...document.querySelectorAll('dialog[open]')].pop();
     if (dialog) { dialog.dispatchEvent(new Event('cancel', { cancelable: true })); return; }
     if (document.body.classList.contains('drawer-open')) { closeDrawer(); return; }

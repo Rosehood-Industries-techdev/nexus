@@ -1,11 +1,15 @@
 import { store, validateBackup, COLLECTIONS } from '../store.js';
 import { html, icon, confirmDialog, toast } from '../ui.js';
-import { todayKey } from '../util.js';
+import { todayKey, dateKey, relDay } from '../util.js';
+import { backUp, shareBackupFile, saveFile } from '../backup.js';
+import { canLock, canScan, toggleScan, choosePin, removePin, lockNow } from '../lock.js';
+import { LOCK_AFTER } from '../logic/lock.js';
+import { snoozeUntil } from '../logic/backup.js';
 import { sampleData } from '../sample.js';
 import { convertWeights } from '../logic/fitness.js';
 import { pageHeader, panel, segmented } from './common.js';
 import { canRemind, reminderStatus, turnOnReminders, allowExactReminders } from '../reminders.js';
-import { isNative, saveBackupToDevice, shareBackup } from '../native.js';
+import { isNative } from '../native.js';
 
 // Your donation pages. A link left empty is hidden; with both empty, the whole Support section is hidden.
 // They open in the normal browser, so the phone app still needs no internet permission.
@@ -17,30 +21,7 @@ const SUPPORT_LINKS = [
 const ACCENTS = { violet: 'Violet', blue: 'Blue', emerald: 'Emerald', rose: 'Rose', amber: 'Amber' };
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'NZD', 'JPY', 'CHF', 'INR', 'ZAR', 'BRL', 'MXN', 'SGD', 'PHP', 'NGN', 'KES'];
 
-function download(filename, text) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 const isEmpty = state => COLLECTIONS.every(k => !state[k].length);
-
-/** Saves a file to Documents in the phone app, or downloads it in a browser. Says where it went. */
-async function saveFile(filename, text) {
-  if (!isNative) {
-    download(filename, text);
-    toast('File downloaded.');
-    return;
-  }
-  try {
-    toast(`Saved to ${await saveBackupToDevice(filename, text)}.`, { timeout: 6000 });
-  } catch (error) {
-    toast(error.message || 'Could not save the file.', { timeout: 7000 });
-  }
-}
 
 export default {
   title: 'Settings',
@@ -96,7 +77,23 @@ export default {
           </div>
           <p class="muted small">Reminders are set 30 days ahead each time you open Nexus.</p>`) : ''}
 
+        ${canLock ? panel('Privacy', html`
+          <div class="setting">
+            <div><strong>App lock</strong><span class="muted small">${state.lock ? 'Nexus asks for your PIN when it opens.' : 'Ask for a PIN when Nexus opens.'}</span></div>
+            ${state.lock ? html`<div class="panel-actions"><button class="btn" data-action="lock-now">${icon('lock')} Lock now</button><button class="btn" data-action="pin-set">Change PIN</button><button class="btn" data-action="pin-off">Turn off</button></div>` : html`<button class="btn" data-action="pin-set">${icon('lock')} Set a PIN</button>`}
+          </div>
+          ${state.lock && canScan ? html`<div class="setting">
+            <div><strong>Fingerprint or face</strong><span class="muted small">A quicker way in. Your PIN still works. Anyone whose fingerprint or face is saved on this phone can open Nexus.</span></div>
+            <button class="btn" data-action="scan-toggle">${icon('fingerprint')} ${state.lock.bio ? 'Turn off' : 'Turn on'}</button>
+          </div>` : ''}
+          ${state.lock ? html`<div class="setting">
+            <div><strong>Lock after leaving</strong><span class="muted small">How long you can be in another app or tab first.</span></div>
+            ${segmented('lock-after', LOCK_AFTER, String(state.lock.after), 'Lock after leaving')}
+          </div>` : ''}
+          <p class="muted small">The lock keeps other people using this device out of Nexus. Backup files are not locked, so keep them somewhere private.</p>`) : ''}
+
         ${panel('Your data', html`
+          <p class="small"><strong>Last backup:</strong> ${state.backup?.lastAt ? relDay(dateKey(new Date(state.backup.lastAt))) : 'never'}</p>
           ${isNative ? html`
           <p class="muted small">Nexus keeps everything on this phone, in the app's private storage. It works with no internet connection and nothing is sent anywhere. Uninstalling the app deletes the data, so keep a backup.</p>
           <div class="setting">
@@ -159,27 +156,13 @@ export default {
     currency: el => store.setSettings({ currency: el.value }),
     calorieTarget: el => store.setSettings({ calorieTarget: Math.max(0, Number(el.value) || 0) }),
     proteinTarget: el => store.setSettings({ proteinTarget: Math.max(0, Number(el.value) || 0) }),
-    export: async () => {
-      const filename = `nexus-backup-${todayKey()}.json`;
-      const text = JSON.stringify(store.exportData(), null, 2);
-      if (!isNative) {
-        download(filename, text);
-        toast('Backup downloaded.');
-        return;
-      }
-      try {
-        toast(`Backup saved to ${await saveBackupToDevice(filename, text)}.`, { timeout: 6000 });
-      } catch (error) {
-        toast(error.message || 'Could not save the backup.', { timeout: 7000 });
-      }
-    },
-    share: async () => {
-      try {
-        await shareBackup(`nexus-backup-${todayKey()}.json`, JSON.stringify(store.exportData(), null, 2));
-      } catch (error) {
-        toast(error.message || 'Could not share the backup.', { timeout: 7000 });
-      }
-    },
+    export: () => backUp(),
+    share: () => shareBackupFile(),
+    'pin-set': () => choosePin(),
+    'pin-off': () => removePin(),
+    'lock-now': () => lockNow({ ask: false }),
+    'scan-toggle': () => toggleScan(),
+    'lock-after': el => store.setLock({ ...store.state.lock, after: Number(el.dataset.value) }),
     import: async el => {
       const file = el.files?.[0];
       el.value = '';
@@ -199,6 +182,7 @@ export default {
       const examples = sampleData(); // its weights are in kg
       const { settings, profile } = store.state;
       store.replace({ ...examples, ...convertWeights(examples, 'kg', settings.weightUnit), settings, profile });
+      store.setBackup({ lastAt: null, snoozedUntil: snoozeUntil() }); // examples are not worth a backup reminder yet
       toast('Example data loaded. Have a look around.');
     },
     reset: async () => {
