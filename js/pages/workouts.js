@@ -16,9 +16,9 @@ const muscleOptions = selected => Object.entries(MUSCLES).map(([k, v]) => html`<
 const exerciseRow = (ex = {}, unit = 'kg') => html`<div class="ex-row">
   <input name="ex-name" placeholder="Exercise" value="${ex.name || ''}" list="exercise-list" aria-label="Exercise name" required>
   <select name="ex-muscle" aria-label="Main muscle">${muscleOptions(ex.muscle || 'chest')}</select>
-  <input name="ex-sets" type="number" min="0" placeholder="Sets" value="${ex.sets ?? 3}" aria-label="Sets">
-  <input name="ex-reps" type="number" min="0" placeholder="Reps" value="${ex.reps ?? 10}" aria-label="Reps">
-  <input name="ex-weight" type="number" min="0" step="0.5" placeholder="${unit}" value="${ex.weight ?? ''}" aria-label="Weight in ${unit}">
+  <label class="ex-field"><span>Sets</span><input name="ex-sets" type="number" min="0" placeholder="Sets" value="${ex.sets ?? 3}" aria-label="Sets"></label>
+  <label class="ex-field"><span>Reps</span><input name="ex-reps" type="number" min="0" placeholder="Reps" value="${ex.reps ?? 10}" aria-label="Reps"></label>
+  <label class="ex-field"><span>${unit}</span><input name="ex-weight" type="number" min="0" step="any" placeholder="${unit}" value="${ex.weight ?? ''}" aria-label="Weight in ${unit}"></label>
   <button type="button" class="icon-btn" data-remove-row aria-label="Remove exercise">${icon('x')}</button>
 </div>`;
 

@@ -30,28 +30,40 @@ export function sortTasks(tasks) {
   });
 }
 
-export function nextDue(due, repeat) {
+/** The date `times` repeats after `due`, or null if the task does not repeat. */
+export function nextDue(due, repeat, times = 1) {
   const base = due || todayKey();
-  if (repeat === 'daily') return addDays(base, 1);
-  if (repeat === 'weekly') return addDays(base, 7);
+  if (repeat === 'daily') return addDays(base, times);
+  if (repeat === 'weekly') return addDays(base, 7 * times);
   if (repeat === 'monthly') {
     const d = parseKey(base);
     const day = d.getDate();
     d.setDate(1);
-    d.setMonth(d.getMonth() + 1);
+    d.setMonth(d.getMonth() + times);
     d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
     return dateKey(d);
   }
   return null;
 }
 
-/** The copy of a repeating task that should appear once the current one is finished, or null. */
-export function nextOccurrence(task) {
-  const due = nextDue(task.due, task.repeat);
+/**
+ * The copy of a repeating task that should appear once the current one is finished, or null.
+ * A task finished late skips the dates already missed, so the next one is always after today.
+ */
+export function nextOccurrence(task, today = todayKey()) {
+  let times = 1;
+  let due = nextDue(task.due, task.repeat);
   if (!due) return null;
-  const { id, createdAt, updatedAt, completedAt, ...rest } = task;
+  while (due <= today) {
+    times += 1;
+    due = nextDue(task.due, task.repeat, times);
+  }
+  const { id, createdAt, updatedAt, completedAt, nextId, ...rest } = task;
   return { ...rest, due, status: 'todo', subtasks: (task.subtasks || []).map(s => ({ ...s, done: false })) };
 }
+
+/** Whether a finished task was completed on the given day, by the user's own clock. */
+export const doneOn = (task, day = todayKey()) => task.status === 'done' && !!task.completedAt && dateKey(new Date(task.completedAt)) === day;
 
 export const subtaskProgress = task => {
   const list = task.subtasks || [];

@@ -14,7 +14,7 @@ function logWeight(entry) {
   openForm({
     title: entry ? 'Edit weigh-in' : 'Log weight',
     fields: [
-      { name: 'weight', label: `Weight (${unit})`, type: 'number', min: 1, step: 0.1, required: true, half: true },
+      { name: 'weight', label: `Weight (${unit})`, type: 'number', min: 1, step: 'any', required: true, half: true },
       { name: 'date', label: 'Date', type: 'date', required: true, half: true },
       { name: 'bodyFat', label: 'Body fat %', type: 'number', min: 1, max: 75, step: 0.1, half: true },
       { name: 'note', label: 'Note', half: true },

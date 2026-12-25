@@ -115,11 +115,11 @@ export default {
       </div>
       ${panel(`Transactions · ${fmtMonth(m)}`, html`
         <label class="search-field">${icon('search')}<input type="search" placeholder="Search transactions" value="${query}" data-input="search" data-focus-key="tx-search" aria-label="Search transactions"></label>
-        ${txs.length ? html`<div class="table-wrap"><table class="table">
+        ${txs.length ? html`<div class="table-wrap"><table class="table tx-table">
           <thead><tr><th>Date</th><th>Description</th><th>Category</th><th class="num">Amount</th><th><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>${txs.map(t => html`<tr>
             <td class="muted">${fmtDate(t.date)}</td>
-            <td>${t.note || t.category}</td>
+            <td>${t.note || t.category}${t.note ? html`<span class="tx-cat muted small">${t.category}</span>` : ''}</td>
             <td><span class="chip">${t.category}</span></td>
             <td class="num ${t.type === 'income' ? 'good-text' : ''}">${t.type === 'income' ? '+' : '−'}${money(t.amount)}</td>
             <td class="num"><button class="icon-btn" data-action="edit" data-id="${t.id}" aria-label="Edit transaction">${icon('edit')}</button></td>

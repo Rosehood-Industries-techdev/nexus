@@ -4,9 +4,12 @@
 import { uid } from './util.js';
 import { STORAGE_KEY } from './store-key.js';
 import { deviceBackedStorage } from './native.js';
+import { convertWeights } from './logic/fitness.js';
 
 export { STORAGE_KEY };
 export const DATA_VERSION = 1;
+/** Where saved data that could not be read is kept, so it is never overwritten. */
+export const DAMAGED_KEY = 'nexus:damaged';
 
 export const COLLECTIONS = [
   'books', 'skills', 'languages', 'certificates',
@@ -58,15 +61,35 @@ function memoryStorage() {
 }
 
 export function createStore(storage = memoryStorage()) {
+  let foundDamage = false;
   let state = load();
   const listeners = new Set();
 
   function load() {
+    let raw = null;
+    try { raw = storage.getItem(STORAGE_KEY); } catch { /* storage unavailable */ }
+    if (!raw) return blankState();
+    let data = null;
+    try { data = JSON.parse(raw); } catch { /* cut off or corrupt */ }
+    const isDocument = !!data && typeof data === 'object' && !Array.isArray(data);
+    const complete = isDocument && COLLECTIONS.every(name => data[name] === undefined || Array.isArray(data[name]));
+    // The next save replaces what is stored, so put the original aside first.
+    if (!complete) keepDamaged(raw);
+    return isDocument ? normalize(data) : blankState();
+  }
+
+  function keepDamaged(raw) {
+    foundDamage = true;
     try {
-      const raw = storage.getItem(STORAGE_KEY);
-      return raw ? normalize(JSON.parse(raw)) : blankState();
+      storage.setItem(DAMAGED_KEY, raw);
     } catch {
-      return blankState();
+      // No room for a second copy: move it instead.
+      try {
+        storage.removeItem(STORAGE_KEY);
+        storage.setItem(DAMAGED_KEY, raw);
+      } catch {
+        try { storage.setItem(STORAGE_KEY, raw); } catch { /* nothing more can be done */ }
+      }
     }
   }
 
@@ -85,6 +108,10 @@ export function createStore(storage = memoryStorage()) {
 
   return {
     get state() { return state; },
+    /** True if the saved data could not be fully read when Nexus started. */
+    get foundDamage() { return foundDamage; },
+    damagedCopy() { try { return storage.getItem(DAMAGED_KEY); } catch { return null; } },
+    discardDamagedCopy() { try { storage.removeItem(DAMAGED_KEY); } catch { /* storage unavailable */ } commit(); },
     list(name) { assertCollection(name); return state[name]; },
     find(name, id) { assertCollection(name); return state[name].find(item => item.id === id); },
 
@@ -127,6 +154,13 @@ export function createStore(storage = memoryStorage()) {
     },
 
     setSettings(patch) { state = { ...state, settings: { ...state.settings, ...patch } }; commit(); },
+    /** Switches between kg and lb, converting every logged weight so it stays the same real weight. */
+    setWeightUnit(unit) {
+      const from = state.settings.weightUnit;
+      if (unit === from) return;
+      state = { ...state, ...convertWeights(state, from, unit), settings: { ...state.settings, weightUnit: unit } };
+      commit();
+    },
     setProfile(patch) { state = { ...state, profile: { ...state.profile, ...patch } }; commit(); },
     setTimer(timer) { state = { ...state, timer }; commit(); },
 

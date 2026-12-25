@@ -48,7 +48,9 @@ export async function restoreFromDevice(key) {
   if (!saved) return;
   try {
     const localStamp = Number(localStorage.getItem(STAMP_KEY)) || 0;
-    if (!localStorage.getItem(key) || saved.savedAt > localStamp) {
+    let readable = false;
+    try { readable = !!JSON.parse(localStorage.getItem(key)); } catch { /* damaged: use the file */ }
+    if (!readable || saved.savedAt > localStamp) {
       localStorage.setItem(key, saved.data);
       localStorage.setItem(STAMP_KEY, String(saved.savedAt));
     }

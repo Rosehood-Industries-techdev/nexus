@@ -296,6 +296,7 @@ function boot() {
   tick();
 
   handleBackButton({ closeDrawer });
+  if (store.foundDamage) toast('Some saved data could not be read. Nexus kept a copy: see Settings, Your data.', { timeout: 12000 });
   onDeviceSaveError(() => toast('Could not save to the device storage. Your data is still in the app; export a backup to be safe.', { timeout: 9000 }));
 
   // The phone app ships its files inside the app, so it needs no service worker.

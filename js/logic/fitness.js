@@ -21,6 +21,23 @@ export const EXERCISES = {
 
 const n = v => Number(v) || 0;
 
+const LB_PER_KG = 2.2046226218;
+
+/** Converts a weight, keeping two decimals. Snaps to one decimal when that close, so kg → lb → kg gives back the same number. */
+export function convertWeight(value, from, to) {
+  if (from === to || value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) return value;
+  const exact = Number(value) * (to === 'lb' ? LB_PER_KG : 1 / LB_PER_KG);
+  const tenth = Math.round(exact * 10) / 10;
+  // The two tolerances are the same real weight, so rounding one way is always undone on the way back.
+  return Math.abs(exact - tenth) <= (to === 'lb' ? 0.01345 : 0.0061) ? tenth : Math.round(exact * 100) / 100;
+}
+
+/** The workouts and weigh-ins of `state`, converted from one unit to the other. */
+export const convertWeights = (state, from, to) => ({
+  workouts: state.workouts.map(w => ({ ...w, exercises: (w.exercises || []).map(ex => ({ ...ex, weight: convertWeight(ex.weight, from, to) })) })),
+  weights: state.weights.map(w => ({ ...w, weight: convertWeight(w.weight, from, to) })),
+});
+
 export const exerciseVolume = ex => n(ex.sets) * n(ex.reps) * n(ex.weight);
 export const workoutVolume = workout => (workout.exercises || []).reduce((total, ex) => total + exerciseVolume(ex), 0);
 export const workoutSets = workout => (workout.exercises || []).reduce((total, ex) => total + n(ex.sets), 0);

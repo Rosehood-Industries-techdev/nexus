@@ -53,13 +53,17 @@ export function toggleTask(id) {
   const task = store.find('tasks', id);
   if (!task) return;
   if (task.status === 'done') {
+    // Un-ticking takes back the next repeat that ticking created, unless it was edited or done since.
+    const created = task.nextId && store.find('tasks', task.nextId);
+    if (created && created.status !== 'done' && !created.updatedAt) store.remove('tasks', created.id, { silent: true });
     store.update('tasks', id, { status: 'todo', completedAt: null });
     return;
   }
   store.update('tasks', id, { status: 'done', completedAt: new Date().toISOString() });
-  const next = nextOccurrence(task);
+  const next = store.find('tasks', task.nextId) ? null : nextOccurrence(task);
   if (next) {
-    store.add('tasks', next);
+    const added = store.add('tasks', next);
+    store.update('tasks', id, { nextId: added.id });
     // "today", "tomorrow", "in 3 days" read well in lowercase; a date keeps its capital: "on Dec 29".
     const soon = Math.abs(daysBetween(todayKey(), next.due)) < 7;
     toast(`Done. Next one is due ${soon ? relDay(next.due).toLowerCase() : `on ${fmtDate(next.due)}`}.`);

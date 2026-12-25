@@ -1,7 +1,8 @@
-import { store, validateBackup } from '../store.js';
+import { store, validateBackup, COLLECTIONS } from '../store.js';
 import { html, icon, confirmDialog, toast } from '../ui.js';
 import { todayKey } from '../util.js';
 import { sampleData } from '../sample.js';
+import { convertWeights } from '../logic/fitness.js';
 import { pageHeader, panel, segmented } from './common.js';
 import { isNative, saveBackupToDevice, shareBackup } from '../native.js';
 
@@ -24,7 +25,21 @@ function download(filename, text) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const isEmpty = state => ['books', 'notes', 'tasks', 'habits', 'workouts', 'transactions'].every(k => !state[k].length);
+const isEmpty = state => COLLECTIONS.every(k => !state[k].length);
+
+/** Saves a file to Documents in the phone app, or downloads it in a browser. Says where it went. */
+async function saveFile(filename, text) {
+  if (!isNative) {
+    download(filename, text);
+    toast('File downloaded.');
+    return;
+  }
+  try {
+    toast(`Saved to ${await saveBackupToDevice(filename, text)}.`, { timeout: 6000 });
+  } catch (error) {
+    toast(error.message || 'Could not save the file.', { timeout: 7000 });
+  }
+}
 
 export default {
   title: 'Settings',
@@ -85,6 +100,10 @@ export default {
             <div><strong>Back up</strong><span class="muted small">Download all your data as a file.</span></div>
             <button class="btn" data-action="export">${icon('down')} Export backup</button>
           </div>`}
+          ${store.damagedCopy() ? html`<div class="setting">
+            <div><strong>Unreadable data</strong><span class="muted small">Nexus could not read some saved data, so it kept the original. Save it as a file before removing it.</span></div>
+            <div class="panel-actions"><button class="btn" data-action="damaged-save">${icon('down')} Save copy</button><button class="btn" data-action="damaged-remove">Remove</button></div>
+          </div>` : ''}
           <div class="setting">
             <div><strong>Restore</strong><span class="muted small">Replace everything here with a Nexus backup file.</span></div>
             <label class="btn file-btn">${icon('up')} Import backup<input type="file" accept="application/json,.json" data-change="import" hidden></label>
@@ -112,7 +131,17 @@ export default {
     name: el => store.setProfile({ name: el.value.trim() }),
     theme: el => store.setSettings({ theme: el.dataset.value }),
     accent: el => store.setSettings({ accent: el.dataset.value }),
-    unit: el => store.setSettings({ weightUnit: el.dataset.value }),
+    unit: el => {
+      const unit = el.dataset.value;
+      const { workouts, weights, settings } = store.state;
+      if (unit === settings.weightUnit) return;
+      store.setWeightUnit(unit);
+      if (weights.length || workouts.some(w => (w.exercises || []).some(ex => ex.weight))) toast(`Your logged weights were converted to ${unit}.`);
+    },
+    'damaged-save': () => saveFile(`nexus-unreadable-${todayKey()}.txt`, store.damagedCopy()),
+    'damaged-remove': async () => {
+      if (await confirmDialog('The unreadable copy will be deleted. This cannot be undone.', { title: 'Remove the copy?', confirmLabel: 'Remove' })) store.discardDamagedCopy();
+    },
     currency: el => store.setSettings({ currency: el.value }),
     calorieTarget: el => store.setSettings({ calorieTarget: Math.max(0, Number(el.value) || 0) }),
     proteinTarget: el => store.setSettings({ proteinTarget: Math.max(0, Number(el.value) || 0) }),
@@ -153,12 +182,15 @@ export default {
     },
     sample: async () => {
       if (!isEmpty(store.state) && !(await confirmDialog('This replaces your current data with example data. Export a backup first if you want to keep it.', { title: 'Load example data?', confirmLabel: 'Replace with examples' }))) return;
-      store.replace({ ...sampleData(), settings: store.state.settings, profile: store.state.profile });
+      const examples = sampleData(); // its weights are in kg
+      const { settings, profile } = store.state;
+      store.replace({ ...examples, ...convertWeights(examples, 'kg', settings.weightUnit), settings, profile });
       toast('Example data loaded. Have a look around.');
     },
     reset: async () => {
       if (!(await confirmDialog('All books, notes, tasks, habits, workouts, meals and money records on this device will be deleted. This cannot be undone.', { title: 'Delete all data?', confirmLabel: 'Delete everything' }))) return;
       store.reset();
+      store.discardDamagedCopy();
       toast('All data deleted.');
     },
   },

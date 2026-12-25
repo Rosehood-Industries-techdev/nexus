@@ -1,7 +1,7 @@
 import { store } from '../store.js';
 import { html, icon, bar } from '../ui.js';
 import { todayKey, weekStart, pct, sum, fmtMoney, fmtMinutes, plural, monthKey } from '../util.js';
-import { taskView, sortTasks } from '../logic/tasks.js';
+import { taskView, sortTasks, doneOn } from '../logic/tasks.js';
 import { isDone, isDueToday, currentStreak } from '../logic/habits.js';
 import { computeXP, levelInfo, levelTitle } from '../logic/leveling.js';
 import { monthTotals } from '../logic/money.js';
@@ -68,7 +68,7 @@ export default {
     const xp = computeXP(state);
     const lvl = levelInfo(xp.total);
     const dueTasks = sortTasks(taskView(state.tasks, 'today', today));
-    const doneToday = state.tasks.filter(t => t.status === 'done' && String(t.completedAt || '').startsWith(today)).length;
+    const doneToday = state.tasks.filter(t => doneOn(t, today)).length;
     const habitsToday = state.habits.filter(h => isDueToday(h, today) || isDone(h, today));
     const habitsDone = habitsToday.filter(h => isDone(h, today)).length;
     const weekFocus = sum(state.sessions.filter(s => s.date >= weekStart(today)), s => s.minutes);

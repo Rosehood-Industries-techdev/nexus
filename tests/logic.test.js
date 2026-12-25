@@ -2,11 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { dateKey, addDays, weekStart, addMonths, daysBetween, relDay, pct } from '../js/util.js';
-import { createStore, validateBackup, COLLECTIONS, blankState } from '../js/store.js';
+import { createStore, validateBackup, COLLECTIONS, blankState, STORAGE_KEY } from '../js/store.js';
 import { toggleDay, currentStreak, bestStreak, completionRate, isDueToday, weekCount } from '../js/logic/habits.js';
-import { taskView, sortTasks, nextDue, nextOccurrence, isOverdue } from '../js/logic/tasks.js';
+import { taskView, sortTasks, nextDue, nextOccurrence, isOverdue, doneOn } from '../js/logic/tasks.js';
 import { monthTotals, cashflow, budgetProgress, rule503020, balance } from '../js/logic/money.js';
-import { estimate1RM, muscleLoad, bestLifts, workoutVolume, mealTotals } from '../js/logic/fitness.js';
+import { estimate1RM, muscleLoad, bestLifts, workoutVolume, mealTotals, convertWeight } from '../js/logic/fitness.js';
 import { computeXP, levelInfo, xpForNext, achievementStatus } from '../js/logic/leveling.js';
 import { sampleData } from '../js/sample.js';
 
@@ -122,11 +122,67 @@ test('task views, ordering and repeats', () => {
   assert.equal(nextDue('2026-01-31', 'monthly'), '2026-02-28');
   assert.equal(nextDue(T, 'weekly'), '2026-12-23');
   assert.equal(nextDue(T, 'none'), null);
-  const next = nextOccurrence({ id: 'x', title: 'Pay rent', due: T, repeat: 'monthly', status: 'done', completedAt: 'now', subtasks: [{ id: 's', title: 'a', done: true }] });
+  const next = nextOccurrence({ id: 'x', title: 'Pay rent', due: T, repeat: 'monthly', status: 'done', completedAt: 'now', subtasks: [{ id: 's', title: 'a', done: true }] }, T);
   assert.equal(next.due, '2027-01-16');
   assert.equal(next.status, 'todo');
   assert.equal(next.id, undefined);
   assert.equal(next.subtasks[0].done, false);
+});
+
+test('data that cannot be read is kept aside instead of overwritten', () => {
+  const open = raw => {
+    const mem = new Map([[STORAGE_KEY, raw]]);
+    return createStore({ getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: k => mem.delete(k) });
+  };
+  const cut = open('{"tasks":[{"title":"precious"');
+  cut.add('tasks', { title: 'new' });
+  assert.equal(cut.foundDamage, true);
+  assert.match(cut.damagedCopy(), /precious/);
+  cut.discardDamagedCopy();
+  assert.equal(cut.damagedCopy(), null);
+
+  const partly = open('{"tasks":{"broken":1},"notes":[{"id":"n","title":"fine"}]}');
+  assert.equal(partly.list('notes')[0].title, 'fine', 'readable sections still load');
+  assert.match(partly.damagedCopy(), /broken/);
+
+  const good = open(JSON.stringify(blankState()));
+  assert.equal(good.foundDamage, false);
+  assert.equal(good.damagedCopy(), null);
+});
+
+test('switching weight unit converts logged weights and back again', () => {
+  const store = createStore();
+  store.add('workouts', { name: 'Legs', exercises: [{ name: 'Squat', weight: 100 }, { name: 'Pull-up', weight: 0 }] });
+  store.add('weights', { weight: 78.6 });
+  store.setWeightUnit('lb');
+  assert.equal(store.state.settings.weightUnit, 'lb');
+  assert.equal(store.list('workouts')[0].exercises[0].weight, 220.46);
+  store.setWeightUnit('kg');
+  assert.deepEqual(store.list('workouts')[0].exercises.map(e => e.weight), [100, 0]);
+  assert.equal(store.list('weights')[0].weight, 78.6);
+  for (let tenths = 0; tenths <= 5000; tenths += 1) {
+    const w = tenths / 10;
+    assert.equal(convertWeight(convertWeight(w, 'kg', 'lb'), 'lb', 'kg'), w, `${w} kg`);
+    assert.equal(convertWeight(convertWeight(w, 'lb', 'kg'), 'kg', 'lb'), w, `${w} lb`);
+  }
+  assert.equal(convertWeight(null, 'kg', 'lb'), null);
+});
+
+test('a repeating task finished late skips the missed dates', () => {
+  const next = (due, repeat) => nextOccurrence({ title: 'x', due, repeat, nextId: 'old' }, T);
+  assert.equal(next('2026-12-11', 'daily').due, '2026-12-17');
+  assert.equal(next('2026-12-07', 'weekly').due, '2026-12-21', 'keeps its weekday');
+  assert.equal(next('2026-10-31', 'monthly').due, '2026-12-31', 'keeps its day of the month');
+  assert.equal(next(T, 'daily').due, '2026-12-17');
+  assert.equal(next('2026-12-18', 'daily').due, '2026-12-19', 'finished early');
+  assert.equal(next(T, 'daily').nextId, undefined);
+});
+
+test('"done today" follows the local clock, also just after midnight', () => {
+  const early = new Date(2026, 11, 16, 0, 30).toISOString();
+  assert.equal(doneOn({ status: 'done', completedAt: early }, T), true);
+  assert.equal(doneOn({ status: 'done', completedAt: early }, '2026-12-15'), false);
+  assert.equal(doneOn({ status: 'todo', completedAt: null }, T), false);
 });
 
 test('money totals, budgets and the 50/30/20 check', () => {
