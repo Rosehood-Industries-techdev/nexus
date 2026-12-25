@@ -23,6 +23,7 @@ export const DEFAULT_SETTINGS = {
   calorieTarget: 2200,
   proteinTarget: 140,
   billReminder: 2,        // days before a regular payment; 0 = off
+  autoBackup: true,       // phone app: save a backup file by itself
   statementReminder: true,
   moneyRemindAt: '09:00', // for both of these
 };
@@ -174,15 +175,16 @@ export function createStore(storage = memoryStorage()) {
 
     /** The PIN lock (see logic/lock.js) and when the last backup was made belong to this device, not to the data. */
     setLock(lock, options) { state = { ...state, lock }; commit(options); },
-    setBackup(patch) { state = { ...state, backup: { ...state.backup, ...patch } }; commit(); },
+    setBackup(patch, options) { state = { ...state, backup: { ...state.backup, ...patch } }; commit(options); },
 
     exportData() {
       const { lock, backup, ...data } = state;
       return { app: 'nexus', exportedAt: new Date().toISOString(), ...data };
     },
-    importData(data) { state = { ...validateBackup(data), lock: state.lock, backup: { lastAt: new Date().toISOString() } }; commit(); },
+    importData(data) { state = { ...validateBackup(data), lock: state.lock, backup: { ...state.backup, examples: false, lastAt: new Date().toISOString() } }; commit(); },
     replace(next) { state = { ...normalize(next), lock: state.lock, backup: state.backup }; commit(); },
-    reset() { state = { ...blankState(), settings: state.settings, lock: state.lock }; commit(); },
+    /** Backup files stay, so the way back to them does too. The copy in the user's own place is let go, so nothing replaces it. */
+    reset() { state = { ...blankState(), settings: state.settings, lock: state.lock, backup: state.backup?.files ? { files: state.backup.files } : null }; commit(); },
 
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   };

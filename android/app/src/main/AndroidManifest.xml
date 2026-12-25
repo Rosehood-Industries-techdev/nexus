@@ -35,6 +35,13 @@
         </provider>
     </application>
 
+    <!-- Only to show the name of the app that holds the user's backup copy, such as Drive. -->
+    <queries>
+        <intent>
+            <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+        </intent>
+    </queries>
+
     <!-- No internet permission: Nexus never goes online. Data stays in the app's private storage on this phone. -->
     <!-- Only Android 8 to 10 need this, to save a backup file into Documents. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />

@@ -47,8 +47,8 @@ The same code runs as an installable Android app, built with [Capacitor](https:/
 - **App lock.** An optional PIN (`js/lock.js`). Only a salted hash is stored, never in backups. It keeps other people using the device out; it does not encrypt the data. On the phone, Android's own fingerprint or face check can stand in for the PIN (`BiometricPlugin.java`).
 - **No internet permission.** The app asks for none, so Android itself stops it from going online.
 - **Two copies of your data on the phone.** Every change is saved to the WebView's `localStorage` and to a file in the app's private storage (`nexus-data.json`, plus the copy before the last save). Android can clear WebView storage when space runs low; it does not touch the file. At start-up the newer copy wins.
-- **No cloud backup.** Android's automatic Google Drive backup is turned off (`allowBackup="false"`).
-- **Backups you control.** Settings → **Save backup** writes a file to `Documents/Nexus` on the phone; **Share backup** sends it wherever you choose. **Import backup** restores one. Uninstalling the app deletes its data, so keep a backup.
+- **No cloud backup by itself.** Android's automatic Google Drive backup is turned off (`allowBackup="false"`).
+- **Backups you control.** When something changed, the app saves a file to `Documents/Nexus` as it is left or opened, and keeps the last 7 days (`js/backup.js`). If you choose a place, such as Google Drive, it also keeps one file there up to date through Android's file picker (`BackupFilePlugin.java`); that app does the uploading. Backup files are not encrypted. Settings → **Save backup** writes an extra file on the phone; **Share backup** sends it wherever you choose. **Import backup** restores one. Uninstalling the app deletes its data, so keep a backup.
 
 To install the ready-made test build, copy `Nexus-debug.apk` to the phone and open it (allow "Install unknown apps" when Android asks).
 

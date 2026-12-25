@@ -10,6 +10,7 @@ import { go, refresh, startTimer, stopTimer, timerElapsed, clock, ACTIVITIES } f
 import { toggleTask, taskRow } from './tasks.js';
 import { toggleHabit, habitCheck } from './habits.js';
 import { backUp } from '../backup.js';
+import { isNative } from '../native.js';
 import { backupNudge, snoozeUntil } from '../logic/backup.js';
 import { statementNudge } from '../logic/bills.js';
 import { stat, panel, segmented } from './common.js';
@@ -48,6 +49,12 @@ function gettingStarted(state) {
 function backupPanel(state) {
   const nudge = backupNudge(state);
   if (!nudge) return '';
+  if (nudge.problem || isNative) return html`<section class="panel nudge">
+    ${icon('lock')}
+    <div><strong>${nudge.problem ? 'Your backup copy needs a look' : 'Keep a backup outside this phone'}</strong>
+    <p class="muted small">${nudge.problem || 'Nexus saves backups on this phone by itself, but they are lost with the phone. Choose a place such as Google Drive and Nexus keeps a copy there too.'}</p></div>
+    <div class="panel-actions"><button class="btn primary sm" data-action="go" data-page="settings">Open Settings</button><button class="btn sm" data-action="backup-later">Later</button></div>
+  </section>`;
   return html`<section class="panel nudge">
     ${icon('lock')}
     <div><strong>${nudge.days === null ? 'You have not made a backup yet' : `Your last backup was ${nudge.days} days ago`}</strong>

@@ -1,7 +1,7 @@
-import { store, validateBackup, COLLECTIONS } from '../store.js';
+import { store, COLLECTIONS } from '../store.js';
 import { html, icon, confirmDialog, toast } from '../ui.js';
-import { todayKey, dateKey, relDay } from '../util.js';
-import { backUp, shareBackupFile, saveFile } from '../backup.js';
+import { todayKey, dateKey, relDay, plural } from '../util.js';
+import { backUp, shareBackupFile, saveFile, choosePlace, updatePlace, forgetPlace, placeName, restoreBackup, openBackup } from '../backup.js';
 import { canLock, canScan, toggleScan, choosePin, removePin, lockNow } from '../lock.js';
 import { LOCK_AFTER } from '../logic/lock.js';
 import { snoozeUntil } from '../logic/backup.js';
@@ -21,6 +21,28 @@ const SUPPORT_LINKS = [
 
 const ACCENTS = { violet: 'Violet', blue: 'Blue', emerald: 'Emerald', rose: 'Rose', amber: 'Amber' };
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'NZD', 'JPY', 'CHF', 'INR', 'ZAR', 'BRL', 'MXN', 'SGD', 'PHP', 'NGN', 'KES'];
+
+const when = at => { const d = new Date(at); return `${relDay(dateKey(d))}, ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`; };
+/** Phone app: what is backed up by itself, where, and the way back. */
+function autoPanel({ settings, backup }) {
+  const { auto, copy, files = [], examples } = backup || {};
+  const on = settings.autoBackup && !examples;
+  const status = examples ? 'Off while the example data is loaded.' : !on ? 'Off.' : auto?.error ? 'The last one could not be saved. Tap "Save backup" below once, so Android can ask for permission.'
+    : auto?.at ? `Last saved: ${when(auto.at)}.` : 'The first one is saved soon after you add something.';
+  return html`
+    <div class="setting">
+      <div><strong>Automatic backup</strong><span class="muted small">When something changed, Nexus saves a file in Documents/Nexus on this phone. It keeps the last 7 days.</span><span class="small ${on && auto?.error ? 'bad-text' : ''}">${status}</span></div>
+      ${segmented('auto-backup', { off: 'Off', on: 'On' }, on ? 'on' : 'off', 'Automatic backup')}
+    </div>
+    <div class="setting">
+      <div><strong>Copy outside this phone</strong><span class="muted small">${copy ? html`${copy.name}${copy.place ? ` in ${copy.place}` : ''}. ${on ? 'Kept up to date with the automatic backup.' : 'Not updated while automatic backup is off.'}` : 'Choose a place such as Google Drive. That app uploads the file; Nexus itself stays offline. The file is not locked, so pick a place only you can open.'}</span>
+        ${copy ? html`<span class="small ${copy.error ? 'bad-text' : ''}">${copy.error || (copy.at ? `Last saved: ${when(copy.at)}.` : '')}</span>` : ''}
+        ${copy?.onPhone ? html`<span class="small">This place is on the phone itself, so the copy is lost if the phone is.</span>` : ''}</div>
+      <div class="panel-actions">${copy ? html`<button class="btn sm" data-action="place-update">${copy.paused ? 'Replace it anyway' : 'Update now'}</button><button class="btn sm" data-action="place-choose">Change place</button><button class="btn sm" data-action="place-forget">Stop</button>` : html`<button class="btn" data-action="place-choose">${icon('up')} Choose a place</button>`}</div>
+    </div>
+    ${files.length ? html`<details class="more"><summary>${icon('right')} Go back to an earlier backup</summary>
+      <ul class="backup-list">${files.map((f, i) => html`<li><span><strong>${when(f.at)}</strong><span class="muted small">${plural(f.count, 'item')}${f.before ? ' · before a restore' : ''}</span></span><button class="btn sm" data-action="backup-restore" data-index="${i}">Restore</button></li>`)}</ul></details>` : ''}`;
+}
 
 const isEmpty = state => COLLECTIONS.every(k => !state[k].length);
 
@@ -112,11 +134,12 @@ export default {
           <p class="muted small">The lock keeps other people using this device out of Nexus. Backup files are not locked, so keep them somewhere private.</p>`) : ''}
 
         ${panel('Your data', html`
-          <p class="small"><strong>Last backup:</strong> ${state.backup?.lastAt ? relDay(dateKey(new Date(state.backup.lastAt))) : 'never'}</p>
+          ${isNative ? '' : html`<p class="small"><strong>Last backup:</strong> ${state.backup?.lastAt ? relDay(dateKey(new Date(state.backup.lastAt))) : 'never'}</p>`}
           ${isNative ? html`
-          <p class="muted small">Nexus keeps everything on this phone, in the app's private storage. It works with no internet connection and nothing is sent anywhere. Uninstalling the app deletes the data, so keep a backup.</p>
+          <p class="muted small">Nexus keeps everything on this phone, in the app's private storage. It works with no internet connection and nothing is sent anywhere. Uninstalling the app deletes the data, so keep a copy outside this phone.</p>
+          ${autoPanel(state)}
           <div class="setting">
-            <div><strong>Back up</strong><span class="muted small">Save all your data as a file in Documents/Nexus on this phone.</span></div>
+            <div><strong>Back up</strong><span class="muted small">Save an extra file in Documents/Nexus on this phone now.</span></div>
             <button class="btn" data-action="export">${icon('down')} Save backup</button>
           </div>
           <div class="setting">
@@ -180,6 +203,15 @@ export default {
     currency: el => store.setSettings({ currency: el.value }),
     calorieTarget: el => store.setSettings({ calorieTarget: Math.max(0, Number(el.value) || 0) }),
     proteinTarget: el => store.setSettings({ proteinTarget: Math.max(0, Number(el.value) || 0) }),
+    'auto-backup': el => { store.setSettings({ autoBackup: el.dataset.value === 'on' }); if (el.dataset.value === 'on' && store.state.backup?.examples) store.setBackup({ examples: false }); },
+    'place-choose': () => choosePlace(),
+    'place-update': () => updatePlace(),
+    'place-forget': () => forgetPlace(),
+    'backup-restore': async el => {
+      const file = store.state.backup.files[Number(el.dataset.index)];
+      if (!(await confirmDialog(`Everything in Nexus goes back to how it was: ${when(file.at)}. What is here now is saved as a backup first.`, { title: 'Go back to this backup?', confirmLabel: 'Restore', danger: false }))) return;
+      try { await restoreBackup(await openBackup(file)); } catch (error) { toast(error instanceof SyntaxError ? 'That backup is damaged. Choose another one.' : error.message, { timeout: 7000 }); }
+    },
     export: () => backUp(),
     share: () => shareBackupFile(),
     'pin-set': () => choosePin(),
@@ -193,10 +225,9 @@ export default {
       if (!file) return;
       try {
         const data = JSON.parse(await file.text());
-        validateBackup(data); // say "not a Nexus backup" before offering to replace anything
+        if (data?.app !== 'nexus') throw new Error('This file is not a Nexus backup.');
         if (!(await confirmDialog('This replaces all the data currently in Nexus with the backup. Continue?', { title: 'Restore backup?', confirmLabel: 'Restore', danger: false }))) return;
-        store.importData(data);
-        toast('Backup restored.');
+        await restoreBackup(data);
       } catch (error) {
         toast(error instanceof SyntaxError ? 'That file is not valid JSON.' : error.message, { timeout: 7000 });
       }
@@ -206,11 +237,11 @@ export default {
       const examples = sampleData(); // its weights are in kg
       const { settings, profile } = store.state;
       store.replace({ ...examples, ...convertWeights(examples, 'kg', settings.weightUnit), settings, profile });
-      store.setBackup({ lastAt: null, snoozedUntil: snoozeUntil() }); // examples are not worth a backup reminder yet
+      store.setBackup({ lastAt: null, snoozedUntil: snoozeUntil(), examples: true }); // not worth a backup, and they must not replace a real one
       toast('Example data loaded. Have a look around.');
     },
     reset: async () => {
-      if (!(await confirmDialog('All books, notes, tasks, habits, workouts, meals and money records on this device will be deleted. This cannot be undone.', { title: 'Delete all data?', confirmLabel: 'Delete everything' }))) return;
+      if (!(await confirmDialog(`All books, notes, tasks, habits, workouts, meals and money records in Nexus will be deleted. This cannot be undone.${isNative ? ' Backup files in Documents/Nexus and in a place you chose are not deleted.' : ''}`, { title: 'Delete all data?', confirmLabel: 'Delete everything' }))) return;
       store.reset();
       store.discardDamagedCopy();
       toast('All data deleted.');

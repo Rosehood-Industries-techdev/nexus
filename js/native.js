@@ -126,6 +126,25 @@ export async function saveBackupToDevice(filename, text) {
   return `Documents/${path}`;
 }
 
+/* ---------- Automatic backups ---------- */
+const BackupFile = isNative ? cap.registerPlugin('BackupFile') : null;
+
+/** Writes a backup without asking for anything. Null if Android (10 or older) has not given storage permission yet. */
+export async function writeBackup(path, text) {
+  const { publicStorage } = await Filesystem.checkPermissions();
+  if (publicStorage !== 'granted') return null;
+  const write = p => Filesystem.writeFile({ path: p, data: text, directory: DOCUMENTS, encoding: 'utf8', recursive: true }).then(() => p);
+  // After reinstalling, a file of the earlier copy of Nexus can be in the way, and Android keeps the two apart.
+  return write(path).catch(() => write(path.replace(/\.json$/, `-${Date.now().toString(36)}.json`)));
+}
+export const readBackup = async path => (await Filesystem.readFile({ path, directory: DOCUMENTS, encoding: 'utf8' })).data;
+export const deleteBackup = path => Filesystem.deleteFile({ path, directory: DOCUMENTS });
+/** Lets the user choose a place, such as Google Drive. Resolves { uri, name, place, onPhone }, or null if they changed their mind. */
+export const pickBackupPlace = async name => { const file = await BackupFile.pick({ name }); return file.uri ? file : null; };
+export const writeBackupPlace = (uri, text) => BackupFile.write({ uri, text });
+export const releaseBackupPlace = uri => BackupFile.release({ uri });
+export const onLeaveApp = fn => App?.addListener('appStateChange', ({ isActive }) => { if (!isActive) fn(); });
+
 /** Opens the phone's share sheet with a backup file (save to Drive or Files, email it, etc.). Returns false if cancelled. */
 export async function shareBackup(filename, text) {
   const { uri } = await Filesystem.writeFile({ path: filename, data: text, directory: CACHE, encoding: 'utf8' });

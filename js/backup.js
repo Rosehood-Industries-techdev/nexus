@@ -1,8 +1,9 @@
-// Saving and sharing backup files, used by Settings and the dashboard's reminder.
-import { store } from './store.js';
+// Saving, sharing and restoring backup files, by hand or automatically. Used by Settings and the dashboard's reminder.
+import { store, validateBackup } from './store.js';
 import { toast } from './ui.js';
 import { todayKey } from './util.js';
-import { isNative, saveBackupToDevice, shareBackup } from './native.js';
+import { isNative, saveBackupToDevice, shareBackup, writeBackup, readBackup, deleteBackup, pickBackupPlace, writeBackupPlace, releaseBackupPlace, onLeaveApp } from './native.js';
+import { isDue, itemCount, lostMuch, markOf, sortFiles } from './logic/backup.js';
 
 const backupName = () => `nexus-backup-${todayKey()}.json`;
 const backupText = () => JSON.stringify(store.exportData(), null, 2);
@@ -34,7 +35,8 @@ export async function saveFile(filename, text, label = 'File') {
 }
 
 export async function backUp() {
-  if (await saveFile(backupName(), backupText(), 'Backup')) markDone();
+  // A file in the phone's own Documents is lost with the phone, so the app keeps suggesting a copy elsewhere.
+  if (await saveFile(backupName(), backupText(), 'Backup') && !isNative) markDone();
 }
 
 export async function shareBackupFile() {
@@ -44,3 +46,100 @@ export async function shareBackupFile() {
     toast(error.message || 'Could not share the backup.', { timeout: 7000 });
   }
 }
+
+/* ---------- Automatic backups (phone app) ---------- */
+let running = null;
+let onChange = () => {};
+// Silent: the page is not redrawn, because someone may be typing in it.
+const note = patch => { store.setBackup(patch, { silent: true }); onChange(); };
+
+async function saveOnPhone(data, mark, { before = false } = {}) {
+  const day = todayKey();
+  const files = store.state.backup?.files || [];
+  const today = !before && files.find(f => f.day === day && !f.before);
+  const wanted = today?.path || (before ? `Nexus/nexus-before-restore-${day}-${Date.now().toString(36)}.json` : `Nexus/nexus-auto-${day}.json`);
+  const at = new Date().toISOString();
+  const path = await writeBackup(wanted, JSON.stringify(data, null, 2)).catch(() => null);
+  if (!path) { note({ auto: { ...store.state.backup?.auto, at, error: true } }); return false; }
+  const { keep, remove } = sortFiles([{ path, day, at, count: itemCount(data), ...(before ? { before } : {}) }, ...files.filter(f => f !== today)]);
+  note({ files: keep, ...(before ? {} : { auto: { at, mark } }) });
+  for (const f of remove) await deleteBackup(f.path).catch(() => {}); // already gone
+  return true;
+}
+
+async function saveInPlace(data, mark) {
+  const { copy } = store.state.backup;
+  const at = new Date().toISOString();
+  let done = { at, mark, count: itemCount(data), error: null, paused: false };
+  try { await writeBackupPlace(copy.uri, JSON.stringify(data, null, 2)); } catch (error) { done = { error: error.message || 'The file could not be saved.' }; }
+  if (store.state.backup?.copy?.uri === copy.uri) note({ copy: { ...copy, ...done } });
+  return !done.error;
+}
+
+/** Saves what changed since the last time. Does nothing if that is not needed. */
+function autoBackup() {
+  if (running) return running;
+  running = (async () => {
+    const data = store.exportData();
+    const mark = markOf(data);
+    if (isDue(store.state, store.state.backup?.auto, mark)) await saveOnPhone(data, mark);
+    const { copy } = store.state.backup || {};
+    if (!copy || !isDue(store.state, copy, mark)) return;
+    if (lostMuch(store.state, copy)) { if (!copy.paused) note({ copy: { ...copy, paused: true, error: `Nexus now holds much less than the copy in ${placeName(copy)}, so it was not replaced.` } }); return; }
+    await saveInPlace(data, mark);
+  })().catch(error => console.warn('Automatic backup failed:', error?.message || error)).finally(() => { running = null; });
+  return running;
+}
+
+/** Backs up shortly after Nexus opens and each time the user leaves it. */
+export function startAutoBackup(changed) {
+  if (!isNative) return;
+  onChange = changed;
+  setTimeout(autoBackup, 4000);
+  onLeaveApp(autoBackup);
+}
+
+export const placeName = copy => copy.place || copy.name;
+
+/** The user picks a place for a copy that Nexus then keeps up to date. */
+export async function choosePlace() {
+  try {
+    const file = await pickBackupPlace('nexus-backup.json');
+    if (!file) return;
+    const old = store.state.backup?.copy;
+    store.setBackup({ copy: { uri: file.uri, name: file.name, place: file.onPhone ? '' : file.place, onPhone: file.onPhone }, snoozedUntil: null });
+    if (old && old.uri !== file.uri) await releaseBackupPlace(old.uri);
+    await updatePlace();
+  } catch (error) {
+    toast(error.message || 'That place could not be used.', { timeout: 7000 });
+  }
+}
+/** Writes the copy now, also when it was paused. */
+export async function updatePlace() {
+  await running;
+  const data = store.exportData();
+  const { copy } = store.state.backup;
+  store.setBackup({ copy: { ...copy, paused: false } });
+  const ok = await saveInPlace(data, markOf(data));
+  toast(ok ? `Copy saved in ${placeName(copy)}.` : store.state.backup.copy.error, { timeout: 6000 });
+}
+export async function forgetPlace() {
+  const { copy } = store.state.backup;
+  store.setBackup({ copy: null });
+  await releaseBackupPlace(copy.uri);
+  toast(`Nexus no longer updates the copy in ${placeName(copy)}. The file is still there.`, { timeout: 7000 });
+}
+
+/** Replaces everything with a backup, after setting aside what was there. Throws a readable error if it is not a backup. */
+export async function restoreBackup(data) {
+  validateBackup(data);
+  const now = store.exportData();
+  if (isNative && itemCount(store.state) && !store.state.backup?.examples) await saveOnPhone(now, null, { before: true });
+  store.importData(data);
+  toast('Backup restored.', { timeout: 15000, actionLabel: 'Undo', onAction: () => store.importData(now) });
+}
+export const openBackup = async file => {
+  let text;
+  try { text = await readBackup(file.path); } catch { throw new Error('That file is no longer on the phone.'); }
+  return JSON.parse(text);
+};

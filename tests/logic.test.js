@@ -10,7 +10,7 @@ import { estimate1RM, muscleLoad, bestLifts, workoutVolume, mealTotals, convertW
 import { computeXP, levelInfo, xpForNext, achievementStatus } from '../js/logic/leveling.js';
 import { upcomingReminders, currentReminderIds, reminderId, REMINDER_LIMIT } from '../js/logic/reminders.js';
 import { createLock, pinMatches, waitAfter, secondsLeft, shouldLock } from '../js/logic/lock.js';
-import { backupNudge } from '../js/logic/backup.js';
+import { backupNudge, isDue, lostMuch, markOf, sortFiles } from '../js/logic/backup.js';
 import { sampleData } from '../js/sample.js';
 
 const T = '2026-12-16'; // a Wednesday
@@ -359,4 +359,40 @@ test('own categories: names, renaming and removing', () => {
   assert.deepEqual([removed.money.categories.expense, removed.transactions.map(t => t.category), removed.budgets, removed.bankRules], [[], ['Other', 'Pets'], [], []]);
   const spent = ['2026-11-01', '2026-11-30'].map(date => ({ type: 'expense', category: 'Pets', amount: 50, date }));
   assert.deepEqual(budgetIdeas([], spent, '2026-12').map(s => [s.category, s.limit]), [['Pets', 100]]);
+});
+
+test('automatic backups: when, what to keep, and not replacing a good copy with little', () => {
+  const now = Date.parse('2026-12-16T12:00:00Z');
+  const ago = hours => new Date(now - hours * 3600000).toISOString();
+  const state = (count, backup = null) => ({ ...blankState(), backup, tasks: Array.from({ length: count }, () => ({ createdAt: ago(1) })) });
+  assert.equal(isDue(state(1), undefined, 'a', now), true, 'the first one');
+  assert.equal(isDue(state(0), undefined, 'a', now), false, 'an empty app never replaces a backup');
+  assert.equal(isDue(state(5, { examples: true }), undefined, 'a', now), false);
+  assert.equal(isDue({ ...state(5), settings: { autoBackup: false } }, undefined, 'a', now), false);
+  assert.equal(isDue(state(5), { at: ago(5), mark: 'a' }, 'a', now), false, 'nothing changed');
+  assert.equal(isDue(state(5), { at: ago(0.5), mark: 'b' }, 'a', now), false, 'less than an hour ago');
+  assert.equal(isDue(state(5), { at: ago(2), mark: 'b' }, 'a', now), true);
+  assert.equal(isDue(state(5), { at: ago(0.5), mark: 'b', error: 'x' }, 'a', now), true, 'try again after a failure');
+  assert.equal(isDue(state(5), { at: ago(-48), mark: 'b' }, 'a', now), true, 'the clock was wrong');
+  assert.equal(lostMuch(state(5), { count: 100 }), true);
+  assert.equal(lostMuch(state(60), { count: 100 }), false);
+  assert.equal(lostMuch(state(1), {}), false);
+  const s = createStore(); s.add('tasks', { title: 'x' });
+  const a = markOf(s.exportData()); s.setBackup({ lastAt: ago(1) });
+  assert.equal(markOf(s.exportData()), a, 'the backup notes themselves are no change');
+  s.setProfile({ name: 'y' }); assert.notEqual(markOf(s.exportData()), a);
+  const files = Array.from({ length: 10 }, (_, i) => ({ path: String(i), at: ago(i * 24), before: i % 3 === 2 }));
+  assert.deepEqual([sortFiles(files).keep.map(f => f.path).join(''), sortFiles(files).remove.map(f => f.path).join('')], ['012345679', '8']);
+  assert.deepEqual(backupNudge(state(20, { copy: { at: ago(1), error: 'gone' } }), now), { problem: 'gone' });
+  assert.equal(backupNudge({ ...state(20, { copy: { at: ago(1) } }) }, now), null, 'a working copy needs no reminder');
+});
+
+test('backup files stay reachable after deleting everything, and a restore keeps the chosen place', () => {
+  const s = createStore();
+  s.setBackup({ files: [{ path: 'a' }], copy: { uri: 'u' }, examples: true });
+  const data = JSON.parse(JSON.stringify(s.exportData()));
+  s.importData(data);
+  assert.deepEqual([s.state.backup.copy, s.state.backup.examples], [{ uri: 'u' }, false]);
+  s.reset();
+  assert.deepEqual(s.state.backup, { files: [{ path: 'a' }] });
 });
