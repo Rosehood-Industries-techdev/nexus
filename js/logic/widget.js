@@ -1,7 +1,7 @@
 // What the phone's home screen widgets need to know, and putting its ticks into the data.
 // They work while Nexus is closed: ticks are kept in a list of their own (WidgetData.java) until Nexus picks them up here.
 import { addDays, dateKey, todayKey, weekStart } from '../util.js';
-import { isDone, toggleDay } from './habits.js';
+import { isDone, isQuit, setDone } from './habits.js';
 import { finishTimer } from './timer.js';
 import { completeTask, doneOn, nextDue, reopenTask, sortTasks } from './tasks.js';
 
@@ -28,7 +28,7 @@ export function widgetData(state, today = todayKey()) {
   // Done or not does not change the order: a row that moves while someone is ticking gets the wrong tap.
   return {
     ...look,
-    habits: state.habits.slice(0, MOST).map(h => ({
+    habits: state.habits.filter(h => !isQuit(h)).slice(0, MOST).map(h => ({
       id: h.id, name: h.name, color: COLORS[h.color] || COLORS.violet,
       weekly: h.frequency === 'weekly' ? Math.min(7, Math.max(1, Number(h.target) || 1)) : 0,
       done: (h.completions || []).filter(d => d >= monday),
@@ -53,7 +53,7 @@ export function applyTicks(store, ticks) {
     }
     if (kind === 'habit') {
       const habit = store.find('habits', id);
-      if (habit && isDone(habit, day) !== on) store.update('habits', id, { completions: toggleDay(habit, day) });
+      if (habit && isDone(habit, day) !== on) store.update('habits', id, setDone(habit, day, on));
       continue;
     }
     let task = store.find('tasks', id);

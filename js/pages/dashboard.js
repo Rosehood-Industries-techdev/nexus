@@ -2,7 +2,7 @@ import { store } from '../store.js';
 import { html, icon, bar } from '../ui.js';
 import { todayKey, weekStart, fmtDate, pct, sum, fmtMoney, fmtMinutes, plural, monthKey } from '../util.js';
 import { taskView, sortTasks, doneOn } from '../logic/tasks.js';
-import { isDone, isDueToday, currentStreak } from '../logic/habits.js';
+import { isDone, isDueToday, currentStreak, goalOf, countOn } from '../logic/habits.js';
 import { computeXP, levelInfo, levelTitle } from '../logic/leveling.js';
 import { monthTotals } from '../logic/money.js';
 import { mealTotals, workoutSets } from '../logic/fitness.js';
@@ -157,7 +157,7 @@ export default {
 
         ${panel('Habits', habitsToday.length ? html`<ul class="dash-habits">${habitsToday.map(h => html`<li>
             ${habitCheck(h, today)}
-            <span class="${isDone(h, today) ? 'struck' : ''}">${h.name}</span>
+            <span class="${isDone(h, today) ? 'struck' : ''}">${h.name}${goalOf(h) > 1 && !isDone(h, today) ? html` <small class="muted">${countOn(h, today)} of ${goalOf(h)} ${h.unit || ''}</small>` : ''}</span>
             <span class="streak small ${currentStreak(h, today) ? 'hot' : ''}">${icon('flame')} ${currentStreak(h, today)}</span>
           </li>`)}</ul>` : html`<p class="muted small">${state.habits.length ? 'No habits due today.' : 'Create a habit to track it here.'}</p>`,
           { action: html`<button class="btn sm" data-action="go" data-page="habits">${state.habits.length ? 'All habits' : 'Create'}</button>` })}
