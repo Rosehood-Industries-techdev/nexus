@@ -5,9 +5,12 @@ import { sampleData } from '../sample.js';
 import { pageHeader, panel, segmented } from './common.js';
 import { isNative, saveBackupToDevice, shareBackup } from '../native.js';
 
-// Your donation page, for example 'https://ko-fi.com/yourname'. While this is empty, the Support button is hidden.
-// It opens in the normal browser, so the phone app still needs no internet permission.
-const SUPPORT_URL = '';
+// Your donation pages. A link left empty is hidden; with both empty, the whole Support section is hidden.
+// They open in the normal browser, so the phone app still needs no internet permission.
+const SUPPORT_LINKS = [
+  { label: 'Tip in rand', note: 'South African cards and bank payments, through Paystack.', url: '' },
+  { label: 'Tip from overseas', note: 'PayPal, through Ko-fi.', url: '' },
+].filter(link => link.url);
 
 const ACCENTS = { violet: 'Violet', blue: 'Blue', emerald: 'Emerald', rose: 'Rose', amber: 'Amber' };
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'NZD', 'JPY', 'CHF', 'INR', 'ZAR', 'BRL', 'MXN', 'SGD', 'PHP', 'NGN', 'KES'];
@@ -95,11 +98,13 @@ export default {
             <button class="btn danger" data-action="reset">${icon('trash')} Delete all data</button>
           </div>`)}
 
-        ${SUPPORT_URL ? panel('Support Nexus', html`
+        ${SUPPORT_LINKS.length ? panel('Support Nexus', html`
+          <p class="muted small">Nexus is free. If it helps you, you can support its development. These open a donation page in your browser; none of your Nexus data is shared.</p>
+          ${SUPPORT_LINKS.map(link => html`
           <div class="setting">
-            <div><strong>Leave a tip</strong><span class="muted small">Nexus is free. If it helps you, you can support its development. Opens a donation page in your browser; none of your Nexus data is shared.</span></div>
-            <a class="btn" href="${SUPPORT_URL}" target="_blank" rel="noopener noreferrer">${icon('heart')} Support Nexus</a>
-          </div>`) : ''}
+            <div><strong>${link.label}</strong><span class="muted small">${link.note}</span></div>
+            <a class="btn" href="${link.url}" target="_blank" rel="noopener noreferrer" aria-label="${link.label}">${icon('heart')} Leave a tip</a>
+          </div>`)}`) : ''}
         <p class="muted small center">Nexus · works offline · version 1.1${isNative ? ' · app' : ''}</p>
       </div>`;
   },
