@@ -4,4 +4,16 @@
     <string name="title_activity_main">Nexus</string>
     <string name="package_name">app.nexus.offline</string>
     <string name="custom_url_scheme">app.nexus.offline</string>
+    <string name="widget_title">Today</string>
+    <string name="widget_description">Today\'s habits and tasks, to tick off without opening Nexus</string>
+    <string name="widget_first">Open Nexus once to show your habits and tasks here.</string>
+    <string name="widget_locked">Nexus is locked. Tap to open it.</string>
+    <string name="widget_clear">Nothing left for today.</string>
+    <string name="widget_done">Done</string>
+    <string name="widget_todo">Not done</string>
+    <string name="widget_example_count">1 of 2 done</string>
+    <string name="widget_example_1">Read 20 pages</string>
+    <string name="widget_example_note_1">Every day</string>
+    <string name="widget_example_2">Call the bank</string>
+    <string name="widget_example_note_2">Task</string>
 </resources>

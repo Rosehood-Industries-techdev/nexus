@@ -1,0 +1,57 @@
+// What the phone's home screen widget needs to know, and putting its ticks into the data.
+// The widget works while Nexus is closed: it keeps ticks in a list of its own (WidgetData.java) until Nexus picks them up here.
+import { addDays, dateKey, todayKey, weekStart } from '../util.js';
+import { isDone, toggleDay } from './habits.js';
+import { completeTask, doneOn, nextDue, reopenTask, sortTasks } from './tasks.js';
+
+const COLORS = { violet: '#8b5cf6', blue: '#3b82f6', emerald: '#10b981', amber: '#f59e0b', rose: '#f43f5e', cyan: '#06b6d4' };
+const DAYS_AHEAD = 60; // the widget keeps working this long without Nexus being opened
+const MOST = 50; // of each kind
+
+/** Dates on which a repeating task comes back, so the widget can show the next one by itself. */
+function comingDates(task, today) {
+  const last = addDays(today, DAYS_AHEAD);
+  const dates = [];
+  for (let i = 1, due = nextDue(task.due, task.repeat); due && due <= last; i += 1, due = nextDue(task.due, task.repeat, i)) if (due > today) dates.push(due);
+  return dates;
+}
+
+/** With the app lock on, names stay off the home screen unless the user chose otherwise. */
+export function widgetData(state, today = todayKey()) {
+  const { theme, accent, widgetWhenLocked } = state.settings;
+  const look = { theme, accent: COLORS[accent] || COLORS.violet };
+  if (state.lock && !widgetWhenLocked) return { ...look, locked: true };
+  const monday = weekStart(today);
+  const last = addDays(today, DAYS_AHEAD);
+  // Done or not does not change the order: a row that moves while someone is ticking gets the wrong tap.
+  return {
+    ...look,
+    habits: state.habits.slice(0, MOST).map(h => ({
+      id: h.id, name: h.name, color: COLORS[h.color] || COLORS.violet,
+      weekly: h.frequency === 'weekly' ? Math.min(7, Math.max(1, Number(h.target) || 1)) : 0,
+      done: (h.completions || []).filter(d => d >= monday),
+    })),
+    tasks: sortTasks(state.tasks.filter(t => (t.status === 'done' ? doneOn(t, today) : t.due && t.due <= last))).slice(0, MOST)
+      .map(t => ({ id: t.id, name: t.title, due: t.due || today, ...(t.status === 'done' ? { done: today, later: [] } : { later: comingDates(t, today) }) })),
+  };
+}
+
+/**
+ * Puts ticks from the widget into the store: { seq, kind, id, day, on, at }, `day` being the day they were made.
+ * Each one sets a state instead of flipping it, so doing it twice changes nothing.
+ */
+export function applyTicks(store, ticks) {
+  for (const { kind, id, day, on, at } of [...ticks].sort((a, b) => a.seq - b.seq)) {
+    if (kind === 'habit') {
+      const habit = store.find('habits', id);
+      if (habit && isDone(habit, day) !== on) store.update('habits', id, { completions: toggleDay(habit, day) });
+      continue;
+    }
+    let task = store.find('tasks', id);
+    // A repeating task ticked on several days: each tick is for the copy that was open that day.
+    while (task?.status === 'done' && task.nextId && task.completedAt && dateKey(new Date(task.completedAt)) < day) task = store.find('tasks', task.nextId);
+    if (!task) continue;
+    if (on && task.status !== 'done') completeTask(store, task.id, { at: new Date(at), day });
+    else if (!on && doneOn(task, day)) reopenTask(store, task.id);
+  }
+}

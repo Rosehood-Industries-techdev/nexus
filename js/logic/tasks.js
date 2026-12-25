@@ -62,6 +62,25 @@ export function nextOccurrence(task, today = todayKey()) {
   return { ...rest, due, status: 'todo', subtasks: (task.subtasks || []).map(s => ({ ...s, done: false })) };
 }
 
+/** Finishes a task, on `day` by the user's own clock, and adds the next one if it repeats. Returns that one, or null. */
+export function completeTask(store, id, { at = new Date(), day = todayKey() } = {}) {
+  const task = store.find('tasks', id);
+  store.update('tasks', id, { status: 'done', completedAt: at.toISOString() });
+  const next = store.find('tasks', task.nextId) ? null : nextOccurrence(task, day);
+  if (!next) return null;
+  const added = store.add('tasks', next);
+  store.update('tasks', id, { nextId: added.id });
+  return added;
+}
+
+/** Opens a finished task again and takes back the next repeat that finishing it created, unless that was edited or done since. */
+export function reopenTask(store, id) {
+  const { nextId } = store.find('tasks', id);
+  const created = nextId && store.find('tasks', nextId);
+  if (created && created.status !== 'done' && !created.updatedAt) store.remove('tasks', created.id, { silent: true });
+  store.update('tasks', id, { status: 'todo', completedAt: null });
+}
+
 /** Whether a finished task was completed on the given day, by the user's own clock. */
 export const doneOn = (task, day = todayKey()) => task.status === 'done' && !!task.completedAt && dateKey(new Date(task.completedAt)) === day;
 

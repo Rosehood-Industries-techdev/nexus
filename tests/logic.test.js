@@ -10,6 +10,7 @@ import { estimate1RM, muscleLoad, bestLifts, workoutVolume, mealTotals, convertW
 import { computeXP, levelInfo, xpForNext, achievementStatus } from '../js/logic/leveling.js';
 import { upcomingReminders, currentReminderIds, reminderId, REMINDER_LIMIT } from '../js/logic/reminders.js';
 import { createLock, pinMatches, waitAfter, secondsLeft, shouldLock } from '../js/logic/lock.js';
+import { widgetData, applyTicks } from '../js/logic/widget.js';
 import { isNewer, checkDue, updateToShow } from '../js/logic/updates.js';
 import { backupNudge, isDue, lostMuch, markOf, sortFiles } from '../js/logic/backup.js';
 import { sampleData } from '../js/sample.js';
@@ -410,4 +411,43 @@ test('updates: comparing versions, once a day, and putting one off', () => {
   assert.equal(updateToShow({ latest }, '', now), null);
   assert.equal(updateToShow({ latest, later: { version: '1.1.10', until: now + 1 } }, '1.1.9', now), null);
   assert.equal(updateToShow({ latest, later: { version: '1.1.9', until: now + 1 } }, '1.1.8', now), latest, 'a newer one is mentioned again');
+});
+
+test('widget: what it is given', () => {
+  const today = '2026-12-25'; // a Friday
+  const state = { ...blankState(),
+    habits: [{ id: 'a', name: 'Read', frequency: 'daily', color: 'blue', completions: ['2026-12-20', '2026-12-24', today] }, { id: 'b', name: 'Run', frequency: 'weekly', target: 9, completions: [] }],
+    tasks: [{ id: 't1', title: 'Soon', due: '2026-12-28', status: 'todo', notes: 'private' }, { id: 't2', title: 'Late', due: '2026-12-20', repeat: 'weekly', status: 'todo' }, { id: 't3', title: 'No date', due: '', status: 'todo' }, { id: 't4', title: 'Far', due: '2027-06-01', status: 'todo' },
+      { id: 't5', title: 'Done', due: today, status: 'done', completedAt: new Date(2026, 11, 25, 9).toISOString() }, { id: 't6', title: 'Old', due: '2026-12-01', status: 'done', completedAt: new Date(2026, 11, 1, 9).toISOString() }] };
+  const data = widgetData(state, today);
+  assert.deepEqual(data.habits.map(h => [h.id, h.weekly, h.done]), [['a', 0, ['2026-12-24', today]], ['b', 7, []]], 'this week only');
+  assert.deepEqual(data.tasks.map(t => [t.id, t.done]), [['t2', undefined], ['t5', today], ['t1', undefined]]);
+  assert.deepEqual(data.tasks[0].later.slice(0, 2), ['2026-12-27', '2027-01-03']);
+  assert.ok(!JSON.stringify(data).includes('private'));
+
+  const locked = widgetData({ ...state, lock: { hash: 'x' } }, today);
+  assert.deepEqual(Object.keys(locked).sort(), ['accent', 'locked', 'theme'], 'no names with the app lock on');
+  assert.equal(widgetData({ ...state, lock: { hash: 'x' }, settings: { ...state.settings, widgetWhenLocked: true } }, today).habits.length, 2);
+});
+
+test('widget: ticks go into the data once, on the day they were made', () => {
+  const s = createStore();
+  const h = s.add('habits', { name: 'Read', frequency: 'daily', completions: [] });
+  const once = s.add('tasks', { title: 'Once', due: '2026-12-20', status: 'todo', repeat: 'none' });
+  const daily = s.add('tasks', { title: 'Daily', due: '2026-12-20', status: 'todo', repeat: 'daily' });
+  const at = d => new Date(2026, 11, d, 21).toISOString();
+  const tick = (seq, kind, id, d, on = true) => ({ seq, kind, id, day: `2026-12-${d}`, on, at: at(d) });
+  const ticks = [tick(3, 'task', daily.id, 21), tick(1, 'habit', h.id, 20), tick(2, 'task', daily.id, 20), tick(4, 'task', once.id, 21), tick(5, 'habit', 'gone', 21), tick(6, 'task', 'gone', 21)];
+  const check = () => {
+    assert.deepEqual(s.find('habits', h.id).completions, ['2026-12-20']);
+    assert.equal(s.find('tasks', once.id).completedAt, at(21));
+    assert.deepEqual(s.state.tasks.filter(t => t.title === 'Daily').map(t => [t.due, t.status]).sort(), [['2026-12-20', 'done'], ['2026-12-21', 'done'], ['2026-12-22', 'todo']]);
+  };
+  applyTicks(s, ticks);
+  check();
+  applyTicks(s, ticks);
+  check();
+  applyTicks(s, [tick(7, 'task', daily.id, 21, false), tick(8, 'habit', h.id, 20, false), tick(9, 'task', once.id, 21, false)]);
+  assert.deepEqual(s.state.tasks.filter(t => t.title === 'Daily').map(t => [t.due, t.status]).sort(), [['2026-12-20', 'done'], ['2026-12-21', 'todo']]);
+  assert.deepEqual([s.find('habits', h.id).completions, s.find('tasks', once.id).status], [[], 'todo']);
 });

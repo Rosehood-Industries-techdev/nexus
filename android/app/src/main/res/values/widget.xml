@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_surface">@color/widget_surface_light</color>
+    <color name="widget_text">@color/widget_text_light</color>
+    <color name="widget_muted">@color/widget_muted_light</color>
+    <color name="widget_surface_light">#FFFFFF</color>
+    <color name="widget_text_light">#17171F</color>
+    <color name="widget_muted_light">#5F5F6E</color>
+    <color name="widget_surface_dark">#13131A</color>
+    <color name="widget_text_dark">#ECECF1</color>
+    <color name="widget_muted_dark">#9B9BAB</color>
+</resources>

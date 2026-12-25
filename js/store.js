@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS = {
   billReminder: 2,        // days before a regular payment; 0 = off
   autoBackup: true,       // phone app: save a backup file by itself
   updateCheck: true,      // phone app: look for a new version once a day
+  widgetWhenLocked: false, // phone app: show names on the home screen widget while the app lock is on
   statementReminder: true,
   moneyRemindAt: '09:00', // for both of these
 };

@@ -7,6 +7,7 @@ import { setupQuickAdd } from './quick-add.js';
 import { startReminders } from './reminders.js';
 import { startAutoBackup } from './backup.js';
 import { startUpdates } from './updates.js';
+import { startWidget } from './widget.js';
 import { matches, fmtMinutes } from './util.js';
 import { computeXP, levelInfo } from './logic/leveling.js';
 
@@ -315,6 +316,7 @@ function boot() {
 
   handleBackButton({ closeDrawer });
   startReminders({ go, statusChanged: () => { if (['settings', 'wealth'].includes(route.page) && !document.querySelector('dialog[open]')) render(); } });
+  startWidget();
   startAutoBackup(() => { if (route.page === 'settings' && !document.querySelector('dialog[open]')) render(); });
   startUpdates(() => { if (['settings', 'dashboard'].includes(route.page) && !document.querySelector('dialog[open]')) render(); });
   if (store.foundDamage) toast('Some saved data could not be read. Nexus kept a copy: see Settings, Your data.', { timeout: 12000 });
