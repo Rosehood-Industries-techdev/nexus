@@ -1,7 +1,8 @@
-// What the phone's home screen widget needs to know, and putting its ticks into the data.
-// The widget works while Nexus is closed: it keeps ticks in a list of its own (WidgetData.java) until Nexus picks them up here.
+// What the phone's home screen widgets need to know, and putting its ticks into the data.
+// They work while Nexus is closed: ticks are kept in a list of their own (WidgetData.java) until Nexus picks them up here.
 import { addDays, dateKey, todayKey, weekStart } from '../util.js';
 import { isDone, toggleDay } from './habits.js';
+import { finishTimer } from './timer.js';
 import { completeTask, doneOn, nextDue, reopenTask, sortTasks } from './tasks.js';
 
 const COLORS = { violet: '#8b5cf6', blue: '#3b82f6', emerald: '#10b981', amber: '#f59e0b', rose: '#f43f5e', cyan: '#06b6d4' };
@@ -16,10 +17,11 @@ function comingDates(task, today) {
   return dates;
 }
 
-/** With the app lock on, names stay off the home screen unless the user chose otherwise. */
+/** With the app lock on, names stay off the home screen unless the user chose otherwise. The timer has none. */
 export function widgetData(state, today = todayKey()) {
   const { theme, accent, widgetWhenLocked } = state.settings;
-  const look = { theme, accent: COLORS[accent] || COLORS.violet };
+  const { timer } = state;
+  const look = { theme, accent: COLORS[accent] || COLORS.violet, timer: timer && { activity: timer.activity, startedAt: timer.startedAt } };
   if (state.lock && !widgetWhenLocked) return { ...look, locked: true };
   const monday = weekStart(today);
   const last = addDays(today, DAYS_AHEAD);
@@ -38,10 +40,17 @@ export function widgetData(state, today = todayKey()) {
 
 /**
  * Puts ticks from the widget into the store: { seq, kind, id, day, on, at }, `day` being the day they were made.
+ * For the timer, `id` is the activity and `startedAt` says which session it is about.
  * Each one sets a state instead of flipping it, so doing it twice changes nothing.
  */
 export function applyTicks(store, ticks) {
-  for (const { kind, id, day, on, at } of [...ticks].sort((a, b) => a.seq - b.seq)) {
+  for (const { kind, id, day, on, at, startedAt } of [...ticks].sort((a, b) => a.seq - b.seq)) {
+    if (kind === 'timer') {
+      const { timer } = store.state;
+      if (on && !timer && !store.state.sessions.some(s => s.startedAt === startedAt)) store.setTimer({ activity: id, startedAt });
+      else if (!on && timer?.startedAt === startedAt) finishTimer(store, Date.parse(at));
+      continue;
+    }
     if (kind === 'habit') {
       const habit = store.find('habits', id);
       if (habit && isDone(habit, day) !== on) store.update('habits', id, { completions: toggleDay(habit, day) });

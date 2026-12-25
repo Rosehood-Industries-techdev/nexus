@@ -11,6 +11,7 @@ import { computeXP, levelInfo, xpForNext, achievementStatus } from '../js/logic/
 import { upcomingReminders, currentReminderIds, reminderId, REMINDER_LIMIT } from '../js/logic/reminders.js';
 import { createLock, pinMatches, waitAfter, secondsLeft, shouldLock } from '../js/logic/lock.js';
 import { widgetData, applyTicks } from '../js/logic/widget.js';
+import { finishTimer } from '../js/logic/timer.js';
 import { isNewer, checkDue, updateToShow } from '../js/logic/updates.js';
 import { backupNudge, isDue, lostMuch, markOf, sortFiles } from '../js/logic/backup.js';
 import { sampleData } from '../js/sample.js';
@@ -426,7 +427,7 @@ test('widget: what it is given', () => {
   assert.ok(!JSON.stringify(data).includes('private'));
 
   const locked = widgetData({ ...state, lock: { hash: 'x' } }, today);
-  assert.deepEqual(Object.keys(locked).sort(), ['accent', 'locked', 'theme'], 'no names with the app lock on');
+  assert.deepEqual(Object.keys(locked).sort(), ['accent', 'locked', 'theme', 'timer'], 'no names with the app lock on');
   assert.equal(widgetData({ ...state, lock: { hash: 'x' }, settings: { ...state.settings, widgetWhenLocked: true } }, today).habits.length, 2);
 });
 
@@ -450,4 +451,28 @@ test('widget: ticks go into the data once, on the day they were made', () => {
   applyTicks(s, [tick(7, 'task', daily.id, 21, false), tick(8, 'habit', h.id, 20, false), tick(9, 'task', once.id, 21, false)]);
   assert.deepEqual(s.state.tasks.filter(t => t.title === 'Daily').map(t => [t.due, t.status]).sort(), [['2026-12-20', 'done'], ['2026-12-21', 'todo']]);
   assert.deepEqual([s.find('habits', h.id).completions, s.find('tasks', once.id).status], [[], 'todo']);
+});
+
+test('focus timer: started and stopped in Nexus or on the widget', () => {
+  const s = createStore();
+  const start = new Date(2026, 11, 25, 23, 50).getTime();
+  const at = min => new Date(start + min * 60000).toISOString();
+  const event = (seq, on, min, startedAt = start) => ({ seq, kind: 'timer', id: 'study', day: '2026-12-25', on, at: at(min), startedAt });
+  assert.equal(finishTimer(s), null);
+
+  applyTicks(s, [event(1, true, 0)]);
+  assert.deepEqual(s.state.timer, { activity: 'study', startedAt: start });
+  assert.deepEqual(widgetData(s.state).timer, s.state.timer);
+  applyTicks(s, [event(2, false, 25, start + 5)]);
+  assert.ok(s.state.timer, 'a stop for another session changes nothing');
+
+  const both = [event(1, true, 0), event(3, false, 25)];
+  applyTicks(s, both);
+  applyTicks(s, both);
+  assert.equal(s.state.timer, null);
+  assert.deepEqual(s.state.sessions.map(x => [x.activity, x.minutes, x.date]), [['study', 25, '2026-12-25']], 'saved once, on the day it started');
+
+  s.setTimer({ activity: 'work', startedAt: start });
+  assert.deepEqual(finishTimer(s, start + 20000), { activity: 'work', minutes: 0 });
+  assert.equal(s.state.sessions.length, 1, 'too short to save');
 });

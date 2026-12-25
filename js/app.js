@@ -9,6 +9,7 @@ import { startAutoBackup } from './backup.js';
 import { startUpdates } from './updates.js';
 import { startWidget } from './widget.js';
 import { matches, fmtMinutes } from './util.js';
+import { finishTimer } from './logic/timer.js';
 import { computeXP, levelInfo } from './logic/leveling.js';
 
 import dashboard from './pages/dashboard.js';
@@ -255,17 +256,9 @@ export function startTimer(activity) {
   store.setTimer({ activity, startedAt: Date.now() });
 }
 export function stopTimer() {
-  const timer = store.state.timer;
-  if (!timer) return;
-  const minutes = Math.round(timerElapsed(timer) / 60);
-  store.setTimer(null);
-  if (minutes < 1) {
-    toast('Session was under a minute, so it was not saved.');
-    return;
-  }
-  const start = new Date(timer.startedAt);
-  store.add('sessions', { activity: timer.activity, minutes, date: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`, startedAt: timer.startedAt });
-  toast(`Saved ${fmtMinutes(minutes)} of ${ACTIVITIES[timer.activity].toLowerCase()}.`);
+  const done = finishTimer(store);
+  if (!done) return;
+  toast(done.minutes ? `Saved ${fmtMinutes(done.minutes)} of ${ACTIVITIES[done.activity].toLowerCase()}.` : 'Session was under a minute, so it was not saved.');
 }
 function tick() {
   const timer = store.state.timer;

@@ -1,4 +1,4 @@
-// Keeps the phone's home screen widget in step with the data. In a browser everything here does nothing.
+// Keeps the phone's home screen widgets in step with the data. In a browser everything here does nothing.
 import { store } from './store.js';
 import { isNative, capacitor } from './native.js';
 import { toast } from './ui.js';
@@ -45,8 +45,8 @@ export function startWidget() {
   syncNow();
 }
 
-/** Asks Android to put the widget on the home screen. */
-export async function addWidget() {
-  const { asked } = await Widget.add().catch(() => ({ asked: false }));
+/** Asks Android to put a widget on the home screen: the list for today, or the focus timer. */
+export async function addWidget({ timer = false } = {}) {
+  const { asked } = await Widget.add({ timer }).catch(() => ({ asked: false }));
   if (!asked) toast('Hold an empty spot on your home screen, tap Widgets and look for Nexus.', { timeout: 9000 });
 }

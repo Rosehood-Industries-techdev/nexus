@@ -3,6 +3,9 @@
     <color name="widget_surface">@color/widget_surface_light</color>
     <color name="widget_text">@color/widget_text_light</color>
     <color name="widget_muted">@color/widget_muted_light</color>
+    <color name="widget_button">@color/widget_button_light</color>
+    <color name="widget_button_light">#EEEEF3</color>
+    <color name="widget_button_dark">#23232E</color>
     <color name="widget_surface_light">#FFFFFF</color>
     <color name="widget_text_light">#17171F</color>
     <color name="widget_muted_light">#5F5F6E</color>

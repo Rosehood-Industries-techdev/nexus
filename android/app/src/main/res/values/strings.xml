@@ -7,7 +7,7 @@
     <string name="widget_title">Today</string>
     <string name="widget_description">Today\'s habits and tasks, to tick off without opening Nexus</string>
     <string name="widget_first">Open Nexus once to show your habits and tasks here.</string>
-    <string name="widget_locked">Nexus is locked. Tap to open it.</string>
+    <string name="widget_locked">Hidden because the app lock is on. To show your list here, open Nexus and go to Settings, Home screen widgets.</string>
     <string name="widget_clear">Nothing left for today.</string>
     <string name="widget_done">Done</string>
     <string name="widget_todo">Not done</string>
@@ -16,4 +16,14 @@
     <string name="widget_example_note_1">Every day</string>
     <string name="widget_example_2">Call the bank</string>
     <string name="widget_example_note_2">Task</string>
+    <string name="timer_title">Focus timer</string>
+    <string name="timer_description">Start and stop a focus session without opening Nexus</string>
+    <string name="timer_hint">Start a focus session</string>
+    <string name="timer_saved">Saved %1$d min · %2$s</string>
+    <string name="timer_short">Under a minute, so not saved</string>
+    <string name="timer_study">Study</string>
+    <string name="timer_reading">Reading</string>
+    <string name="timer_workout">Workout</string>
+    <string name="timer_work">Deep work</string>
+    <string name="timer_stop">Stop</string>
 </resources>

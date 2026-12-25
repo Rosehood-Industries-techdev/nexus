@@ -8,7 +8,7 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
-/** The link between Nexus and its home screen widget (js/widget.js). */
+/** The link between Nexus and its home screen widgets (js/widget.js). */
 @CapacitorPlugin(name = "Widget")
 public class WidgetPlugin extends Plugin {
 
@@ -41,15 +41,16 @@ public class WidgetPlugin extends Plugin {
     public void update(PluginCall call) {
         WidgetData.save(getContext(), call.getString("data", "{}"), call.getInt("applied", 0));
         TodayWidget.refresh(getContext());
+        TimerWidget.refresh(getContext());
         call.resolve();
     }
 
-    /** Resolves { asked }: whether this home screen can show Android's "add widget" question. */
+    /** Takes { timer }: the focus timer instead of the list for today. Resolves { asked }: whether this home screen can show Android's "add widget" question. */
     @PluginMethod
     public void add(PluginCall call) {
         AppWidgetManager manager = AppWidgetManager.getInstance(getContext());
         boolean asked = manager.isRequestPinAppWidgetSupported()
-            && manager.requestPinAppWidget(new ComponentName(getContext(), TodayWidget.class), null, null);
+            && manager.requestPinAppWidget(new ComponentName(getContext(), Boolean.TRUE.equals(call.getBoolean("timer", false)) ? TimerWidget.class : TodayWidget.class), null, null);
         call.resolve(new JSObject().put("asked", asked));
     }
 }

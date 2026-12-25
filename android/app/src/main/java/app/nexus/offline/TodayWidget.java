@@ -54,6 +54,12 @@ public class TodayWidget extends AppWidgetProvider {
         return new Intent().putExtra("kind", row.kind).putExtra("id", row.id).putExtra("day", day).putExtra("on", !row.done).putExtra("reminderDay", row.reminderDay);
     }
 
+    static PendingIntent openNexus(Context context) {
+        return PendingIntent.getActivity(context, 0,
+            new Intent(context, MainActivity.class).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
     /** Draws every copy of the widget again. */
     static void refresh(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
@@ -90,9 +96,7 @@ public class TodayWidget extends AppWidgetProvider {
         int changeable = together ? PendingIntent.FLAG_MUTABLE : 0;
         views.setPendingIntentTemplate(R.id.widget_list, PendingIntent.getBroadcast(context, 0,
             new Intent(context, TodayWidget.class).setAction(TICK), PendingIntent.FLAG_UPDATE_CURRENT | changeable));
-        PendingIntent open = PendingIntent.getActivity(context, 0,
-            new Intent(context, MainActivity.class).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent open = openNexus(context);
         views.setOnClickPendingIntent(R.id.widget_header, open);
         views.setOnClickPendingIntent(R.id.widget_empty, open);
         views.setViewVisibility(R.id.widget_count, data.rows.isEmpty() ? View.GONE : View.VISIBLE);

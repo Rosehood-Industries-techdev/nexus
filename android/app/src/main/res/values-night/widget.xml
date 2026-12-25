@@ -3,4 +3,5 @@
     <color name="widget_surface">@color/widget_surface_dark</color>
     <color name="widget_text">@color/widget_text_dark</color>
     <color name="widget_muted">@color/widget_muted_dark</color>
+    <color name="widget_button">@color/widget_button_dark</color>
 </resources>

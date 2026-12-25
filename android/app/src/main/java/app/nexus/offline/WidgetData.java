@@ -44,6 +44,16 @@ final class WidgetData {
         boolean locked;
     }
 
+    static final class Timer {
+        String theme = "system";
+        String activity;
+        /** 0 if none is running. */
+        long startedAt;
+        /** The session stopped on the widget last, until another starts. */
+        String lastActivity;
+        int lastMinutes;
+    }
+
     private WidgetData() {}
 
     private static SharedPreferences store(Context context) {
@@ -87,6 +97,69 @@ final class WidgetData {
         } catch (JSONException e) {
             // Cannot happen with the values above.
         }
+    }
+
+    /** Starting and stopping go into the same list as the ticks: "on" starts a session and "off" ends it. */
+    private static void note(Context context, String activity, long startedAt, boolean on) {
+        try {
+            int seq = store(context).getInt("seq", 0) + 1;
+            JSONArray ticks = ticks(context);
+            ticks.put(new JSONObject().put("seq", seq).put("kind", "timer").put("id", activity).put("day", today()).put("on", on)
+                .put("at", Instant.now().toString()).put("startedAt", startedAt));
+            store(context).edit().putInt("seq", seq).putString("ticks", ticks.toString()).commit();
+        } catch (JSONException e) {
+            // Cannot happen with the values above.
+        }
+    }
+
+    static synchronized void startTimer(Context context, String activity) {
+        if (activity == null || timer(context).startedAt > 0) return;
+        note(context, activity, System.currentTimeMillis(), true);
+        store(context).edit().remove("last").commit();
+    }
+
+    /** `startedAt`: the session on screen when Stop was tapped, so a second tap cannot end another one. */
+    static synchronized void stopTimer(Context context, long startedAt) {
+        Timer timer = timer(context);
+        if (timer.startedAt == 0 || timer.startedAt != startedAt) return;
+        note(context, timer.activity, startedAt, false);
+        // The same rounding as js/logic/timer.js.
+        long minutes = Math.round(Math.max(0, (System.currentTimeMillis() - startedAt) / 1000) / 60.0);
+        store(context).edit().putString("last", timer.activity + " " + minutes).commit();
+    }
+
+    /** Works with the app lock on as well: it says nothing about the person's data. */
+    static synchronized Timer timer(Context context) {
+        Timer timer = new Timer();
+        try {
+            JSONObject data = new JSONObject(store(context).getString("data", "{}"));
+            timer.theme = data.optString("theme", "system");
+            JSONObject running = data.optJSONObject("timer");
+            if (running != null) {
+                timer.activity = running.getString("activity");
+                timer.startedAt = running.getLong("startedAt");
+            }
+            JSONArray ticks = ticks(context);
+            for (int i = 0; i < ticks.length(); i++) {
+                JSONObject tick = ticks.getJSONObject(i);
+                if (!"timer".equals(tick.getString("kind"))) continue;
+                long startedAt = tick.getLong("startedAt");
+                if (tick.getBoolean("on") && timer.startedAt == 0) {
+                    timer.activity = tick.getString("id");
+                    timer.startedAt = startedAt;
+                } else if (!tick.getBoolean("on") && timer.startedAt == startedAt) {
+                    timer.startedAt = 0;
+                }
+            }
+            String[] last = store(context).getString("last", "").split(" ");
+            if (last.length == 2) {
+                timer.lastActivity = last[0];
+                timer.lastMinutes = Integer.parseInt(last[1]);
+            }
+        } catch (JSONException | NumberFormatException e) {
+            // Show it as not running.
+        }
+        return timer;
     }
 
     static synchronized View view(Context context) {

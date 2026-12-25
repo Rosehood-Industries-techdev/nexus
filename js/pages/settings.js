@@ -120,13 +120,17 @@ export default {
           </div>
           <p class="muted small">Reminders are set 30 days ahead each time you open Nexus.</p>`) : ''}
 
-        ${isNative ? panel('Home screen widget', html`
+        ${isNative ? panel('Home screen widgets', html`
           <div class="setting">
             <div><strong>Today</strong><span class="muted small">Your habits and tasks for today on your phone's home screen. Tap one to tick it off, and again to undo.</span></div>
             <button class="btn" data-action="widget-add">${icon('plus')} Add widget</button>
           </div>
+          <div class="setting">
+            <div><strong>Focus timer</strong><span class="muted small">Start and stop a session from your home screen.${state.lock ? ' It works with the app lock on too, without your PIN.' : ''}</span></div>
+            <button class="btn" data-action="widget-timer">${icon('plus')} Add timer</button>
+          </div>
           ${state.lock ? html`<div class="setting">
-            <div><strong>Show it with the app lock on</strong><span class="muted small">Anyone who can see your home screen can then read these names and tick them off without your PIN.</span></div>
+            <div><strong>Show Today with the app lock on</strong><span class="muted small">Anyone who can see your home screen can then read these names and tick them off without your PIN.</span></div>
             ${segmented('widget-locked', { off: 'Hide', on: 'Show' }, s.widgetWhenLocked ? 'on' : 'off', 'Widget with the app lock on')}
           </div>` : ''}`) : ''}
 
@@ -227,6 +231,7 @@ export default {
     proteinTarget: el => store.setSettings({ proteinTarget: Math.max(0, Number(el.value) || 0) }),
     update: () => installUpdate(),
     'widget-add': () => addWidget(),
+    'widget-timer': () => addWidget({ timer: true }),
     'widget-locked': el => store.setSettings({ widgetWhenLocked: el.dataset.value === 'on' }),
     'update-check': () => checkNow(),
     'update-auto': el => store.setSettings({ updateCheck: el.dataset.value === 'on' }),
