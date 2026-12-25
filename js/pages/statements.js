@@ -1,7 +1,9 @@
 // Check a bank statement: read the file, compare it with what was logged, and save only what the user agrees to.
 // The file is read on this device and never kept; only the lines that are saved stay in Nexus.
 import { store } from '../store.js';
-import { html, raw, icon, toast } from '../ui.js';
+import { html, raw, icon, toast, openForm } from '../ui.js';
+import { isPdf, readPdf } from '../pdf.js';
+import { pdfRows } from '../logic/pdf-table.js';
 import { uid, fmtDate, fmtMoney, parseKey, monthKey, plural, sum } from '../util.js';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../logic/money.js';
 import { SKIP, COLUMN_ROLES, decodeText, parseCsv, findLayout, readLines, withKeys, savedUnder, compare, categoryFinder, ruleKey, toTransaction } from '../logic/statement.js';
@@ -21,8 +23,19 @@ let opened = new Set(); // which fold-out sections are open
 const money = v => fmtMoney(v, store.state.settings.currency);
 const signed = v => `${v < 0 ? '−' : '+'}${money(Math.abs(v))}`;
 
-function start(name, rows) {
-  file = { name, rows, layout: findLayout(rows) };
+/** Many banks lock statements, often with an ID number. It is used once and not kept. */
+function askPassword(wrong) {
+  let password = null;
+  return openForm({
+    title: 'This statement is locked',
+    fields: [{ name: 'password', label: 'PDF password', type: 'password', required: true, hint: `${wrong ? 'That password did not work. ' : ''}Your bank's email or app says what it is; often it is your ID number. Nexus uses it once and does not keep it.` }],
+    submitLabel: 'Open',
+    onSubmit: data => { password = data.password; },
+  }).then(() => password);
+}
+
+function start(name, rows, pdf) {
+  file = { name, rows, pdf, layout: findLayout(rows) };
   chosen = new Map(); taught = new Map(); left = new Set(); apart = new Set(); opened = new Set();
   account ||= store.state.transactions.find(t => t.bankAccount)?.bankAccount || 'My account';
 }
@@ -78,11 +91,11 @@ export default {
       return html`${header()}
         ${panel('Check a bank statement', html`
           <ol class="st-steps">
-            <li>In your bank's app or website, download your statement or transaction history as a <strong>CSV</strong> file.</li>
+            <li>In your bank's app or website, download your statement as a <strong>CSV</strong> or <strong>PDF</strong> file. CSV is the most exact, if your bank offers it.</li>
             <li>Choose that file here. Nexus compares every line with what you logged.</li>
             <li>Check the result, then save. Nothing changes before that.</li>
           </ol>
-          ${chooseButton('Choose CSV file')}
+          ${chooseButton('Choose statement')}
           <p class="muted small st-note">${icon('lock')} The file is read on this device. It is not sent anywhere, and Nexus does not keep a copy.</p>`)}`;
     }
 
@@ -110,7 +123,7 @@ export default {
         ${r.noSigns ? html`<p class="st-warn">This file does not say which payments are money in or money out, so all are shown as spending. Choose the right columns under “Not reading it right?”.</p>` : ''}
         ${r.balance ? (r.balance.gaps.length
           ? html`<p class="st-warn">The bank's balance does not add up at ${plural(r.balance.gaps.length, 'place')}, first on ${fmtDate(r.balance.gaps[0])}. A payment may be missing from the file, or a column is wrong.</p>`
-          : html`<p class="good-text small">${icon('tick')} The bank's running balance adds up, so no lines are missing between the first and the last.</p>`) : ''}
+          : html`<p class="good-text small">${icon('tick')} The bank's running balance adds up, so no lines are missing between the first and the last.</p>`) : file.pdf ? html`<p class="st-warn">This PDF has no running balance that Nexus could check its reading against. Compare the totals below with your statement before saving.</p>` : ''}
         <div class="table-wrap"><table class="table st-months">
           <thead><tr><th>Month</th><th class="num">Lines</th><th class="num">In</th><th class="num">Out</th></tr></thead>
           <tbody>${months.map(m => { const list = r.lines.filter(l => monthKey(l.date) === m); return html`<tr><td>${parseKey(`${m}-01`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}</td><td class="num">${list.length}</td><td class="num good-text">${money(sum(list, l => Math.max(0, l.amount)))}</td><td class="num">${money(sum(list, l => Math.max(0, -l.amount)))}</td></tr>`; })}</tbody>
@@ -154,9 +167,20 @@ export default {
       if (!picked) return;
       try {
         if (picked.size > 10e6) throw new Error('That file is too big to be a statement.');
-        const rows = parseCsv(decodeText(await picked.arrayBuffer()));
-        if (!rows.length) throw new Error('That file is not a CSV statement.');
-        start(picked.name, rows);
+        const buffer = await picked.arrayBuffer();
+        const pdf = isPdf(buffer);
+        let rows;
+        if (pdf) {
+          toast('Reading the PDF…', { timeout: 2000 });
+          const pages = await readPdf(buffer, askPassword);
+          if (!pages) return;
+          rows = pdfRows(pages);
+          if (!rows.length) throw new Error('Nexus could not find a list of payments in this PDF. If your bank offers a CSV file, use that instead.');
+        } else {
+          rows = parseCsv(decodeText(buffer));
+          if (!rows.length) throw new Error('That file is not a CSV or PDF statement.');
+        }
+        start(picked.name, rows, pdf);
         refresh();
         window.scrollTo(0, 0);
       } catch (error) {

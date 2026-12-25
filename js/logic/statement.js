@@ -1,4 +1,4 @@
-// Reads a bank statement saved as CSV and compares it with what was logged. Nothing here changes any data.
+// Reads the rows of a bank statement (a CSV file, or a PDF through pdf-table.js) and compares it with what was logged. Nothing here changes any data.
 // Every bank lays its file out differently, so columns are found by their names, or by what is in them.
 import { daysBetween } from '../util.js';
 
@@ -9,7 +9,6 @@ const cents = n => Math.round((Number(n) || 0) * 100);
 export function decodeText(buffer) {
   const bytes = new Uint8Array(buffer);
   const start = String.fromCharCode(...bytes.slice(0, 4));
-  if (start === '%PDF') throw new Error('This is a PDF. Nexus can only read CSV statements for now.');
   if (start.startsWith('PK') || start.startsWith('\xD0\xCF')) throw new Error('This is an Excel file. Open it in a spreadsheet app and save it as CSV first.');
   if (bytes[0] === 0xFF && bytes[1] === 0xFE) return new TextDecoder('utf-16le').decode(bytes);
   if (bytes[0] === 0xFE && bytes[1] === 0xFF) return new TextDecoder('utf-16be').decode(bytes);
@@ -111,7 +110,7 @@ const NAMES = {
 };
 const plain = cell => String(cell).toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z/ ]/g, ' ').replace(/\s+/g, ' ').trim();
 
-function columnsByName(cells) {
+export function columnsByName(cells) {
   const names = cells.map(plain);
   const columns = {};
   const used = new Set();
@@ -173,6 +172,9 @@ export function readLines(rows, { first, columns, order, flip }) {
   const get = (row, role) => (columns[role] === undefined ? undefined : row[columns[role]]);
   const entries = [];
   const leftOut = [];
+  // Some banks only mark money in ("500.00 Cr"), so an amount without a mark is money out.
+  const marks = rows.slice(first).map(r => parseAmount(get(r, 'amount'))?.sign);
+  const onlyIn = marks.includes(1) && !marks.includes(-1) && marks.includes(0) && rows.slice(first).some(r => /cr$|kt$/i.test(get(r, 'amount') || ''));
   let signsSeen = columns.in !== undefined || columns.out !== undefined || columns.side !== undefined;
   for (const row of rows.slice(first)) {
     const date = parseDate(get(row, 'date'), order);
@@ -186,11 +188,12 @@ export function readLines(rows, { first, columns, order, flip }) {
     else if (amount) {
       net = amount.value;
       if (amount.sign) signsSeen = true;
+      else if (onlyIn) net = -Math.abs(net);
       const side = String(get(row, 'side') || '');
       if (/^(d|dr|debit)$/i.test(side)) net = -Math.abs(net);
       else if (/^(c|cr|credit)$/i.test(side)) net = Math.abs(net);
     }
-    if (!date || (!net && !fee)) {
+    if (!date || (!net && !fee) || /^(opening|closing|openings|sluitings)[- ]?(balance|saldo)|(brought|carried) forward/i.test(get(row, 'text') || '')) {
       // An opening or closing balance is not a payment, so it is not worth mentioning.
       if (!(balance !== undefined && !amount && !moneyIn && !moneyOut) && !/balance/i.test(row.join(' '))) leftOut.push(row.filter(Boolean).join(' · '));
       continue;
@@ -239,16 +242,17 @@ export function withKeys(lines, account) {
     return { ...line, key: `${name}|${base}|${seen[base]}` };
   });
 }
-const withoutAccount = key => key.slice(key.indexOf('|') + 1);
+/** The date and amount inside a key. A bank's PDF and CSV agree on these, but often word the description differently. */
+const dayAndAmount = key => key.split('|').slice(1, 3).join('|');
 
 /** The name of another account this statement was already saved under, if most of its lines are there. */
 export function savedUnder(lines, transactions) {
-  const tails = new Set(lines.map(l => withoutAccount(l.key)));
+  const tails = new Set(lines.map(l => dayAndAmount(l.key)));
   const mine = lines[0]?.key.split('|')[0];
   const counts = {};
   for (const { bank } of transactions) {
     const name = bank?.split('|')[0];
-    if (bank && name !== mine && tails.has(withoutAccount(bank))) counts[name] = (counts[name] || 0) + 1;
+    if (bank && name !== mine && tails.has(dayAndAmount(bank))) counts[name] = (counts[name] || 0) + 1;
   }
   return Object.keys(counts).find(name => counts[name] > lines.length / 2) || null;
 }
@@ -271,8 +275,13 @@ const typeOf = line => (line.amount < 0 ? 'expense' : 'income');
 export function compare(lines, transactions, { apart = new Set() } = {}) {
   const account = lines[0]?.key.split('|')[0];
   const keys = new Set(transactions.map(t => t.bank).filter(Boolean));
-  const saved = lines.filter(l => keys.has(l.key));
-  let open = lines.filter(l => !keys.has(l.key));
+  // Saved from this same file before, or else from the other kind of file: one saved payment covers one line.
+  const inThisFile = new Set(lines.map(l => l.key));
+  const spare = {};
+  for (const key of keys) if (key.split('|')[0] === account && !inThisFile.has(key)) spare[dayAndAmount(key)] = (spare[dayAndAmount(key)] || 0) + 1;
+  const isSaved = new Set(lines.filter(l => keys.has(l.key) || (spare[dayAndAmount(l.key)] || 0) > 0 && spare[dayAndAmount(l.key)]--));
+  const saved = lines.filter(l => isSaved.has(l));
+  let open = lines.filter(l => !isSaved.has(l));
   let free = transactions.filter(t => !t.bank && !(t.notIn || []).includes(account));
   const shares = (line, tx) => { const a = new Set(words(line.text)); return words(`${tx.note} ${tx.category}`).some(w => a.has(w)); };
 

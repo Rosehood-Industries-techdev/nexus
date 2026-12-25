@@ -59,7 +59,6 @@ test('US dates, tabs, unclosed quotes and files that are not CSV', () => {
   assert.equal(read('Date,Description,Amount\n2026-12-01,"Shop,-5.00\n2026-12-02,Shop,-6.00').lines.length, 2);
   assert.deepEqual(parseCsv('just some words'), []);
   const bytes = s => new TextEncoder().encode(s).buffer;
-  assert.throws(() => decodeText(bytes('%PDF-1.7')), /PDF/);
   assert.throws(() => decodeText(bytes('PK\x03\x04')), /Excel/);
   assert.equal(decodeText(new Uint8Array([67, 97, 102, 0xE9]).buffer), 'Café');
 });
@@ -123,4 +122,16 @@ test('categories: earlier choices first, then past items, then known shops', () 
   assert.equal(of('ACME SALARY', 900), 'Salary');
   assert.equal(of('Mystery'), 'Other');
   assert.equal(find({ ...line('2026-12-01', 'Checkers (bank fee)', -1), fee: true }), 'Bank fees');
+});
+
+test('the same month as a PDF and as a CSV is only counted once', () => {
+  const pdf = withKeys([line('2026-12-01', 'Checkers Sandton', -20), line('2026-12-01', 'Taxi', -20), line('2026-12-02', 'Shell', -400)], 'Main');
+  const added = pdf.map(l => toTransaction(l, 'Other', 'Main'));
+  const csv = withKeys([line('2026-12-01', 'POS CHECKERS 4412', -20), line('2026-12-01', 'POS TAXI', -20), line('2026-12-01', 'POS KIOSK', -20), line('2026-12-02', 'POS SHELL', -400), line('2026-12-02', 'REFUND SHELL', 400)], 'Main');
+  const r = compare(csv, added);
+  assert.equal(r.saved.length, 3);
+  assert.deepEqual(r.missing.map(l => l.text), ['POS KIOSK', 'REFUND SHELL'], 'a third payment and a refund are still new');
+  assert.equal(compare(withKeys(csv, 'Other bank'), added).saved.length, 0, 'another account is separate');
+  // A newer file with the same wording: the new payment is not mistaken for the saved one.
+  assert.deepEqual(compare(withKeys([line('2026-12-02', 'Shell', -400), line('2026-12-02', 'Engen', -400)], 'Main'), added).missing.map(l => l.text), ['Engen']);
 });

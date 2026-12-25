@@ -1,11 +1,11 @@
 // Offline support. Every app file is cached on install; afterwards files are served from the cache
 // straight away and refreshed in the background, so new versions arrive on the next visit.
-const CACHE = 'nexus-v19';
+const CACHE = 'nexus-v20';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'icon.svg', 'css/app.css',
-  'js/vendor/capacitor.js', 'js/boot.js', 'js/native.js', 'js/store-key.js', 'js/reminders.js', 'js/quick-add.js', 'js/collections.js', 'js/backup.js', 'js/lock.js',
+  'js/vendor/capacitor.js', 'js/vendor/pdf.js', 'js/vendor/pdf.worker.js', 'js/pdf.js', 'js/boot.js', 'js/native.js', 'js/store-key.js', 'js/reminders.js', 'js/quick-add.js', 'js/collections.js', 'js/backup.js', 'js/lock.js',
   'js/app.js', 'js/store.js', 'js/ui.js', 'js/util.js', 'js/sample.js', 'js/bodymap.js', 'js/bodymap-data.js',
-  'js/logic/habits.js', 'js/logic/leveling.js', 'js/logic/money.js', 'js/logic/fitness.js', 'js/logic/tasks.js', 'js/logic/reminders.js', 'js/logic/lock.js', 'js/logic/statement.js', 'js/logic/backup.js',
+  'js/logic/habits.js', 'js/logic/leveling.js', 'js/logic/money.js', 'js/logic/fitness.js', 'js/logic/tasks.js', 'js/logic/reminders.js', 'js/logic/lock.js', 'js/logic/statement.js', 'js/logic/pdf-table.js', 'js/logic/backup.js',
   'js/pages/common.js', 'js/pages/dashboard.js', 'js/pages/books.js', 'js/pages/skills.js', 'js/pages/languages.js',
   'js/pages/certificates.js', 'js/pages/notes.js', 'js/pages/tasks.js', 'js/pages/habits.js', 'js/pages/workouts.js',
   'js/pages/body.js', 'js/pages/meals.js', 'js/pages/records.js', 'js/pages/wealth.js', 'js/pages/statements.js', 'js/pages/leveling.js', 'js/pages/settings.js',
