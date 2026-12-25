@@ -34,15 +34,26 @@ function nameOf(items, key) {
 /* ---------- Regular payments ---------- */
 /** Eating out, groceries, fuel and rides are choices, even when they happen to fall once a month. */
 const isHabit = t => ['Dining', 'Groceries'].includes(t.category) || (t.category === 'Transport' && hint(t.note.toLowerCase()) === 'Transport');
-/** Payments that come back about once a month for about the same amount and have not stopped by `until`. */
-export function regularPayments(transactions, until = todayKey()) {
+/** The bank's own date of a payment that came from, or was ticked off on, a statement. */
+export const bankDate = t => String(t.bank || '').split('|')[1] || '';
+/** The same day `count` months later, or the last day of a shorter month. */
+export function monthsAfter(date, count) {
+  const month = addMonths(monthKey(date), count);
+  return addDays(`${month}-01`, Math.min(Number(date.slice(8)), daysBetween(`${month}-01`, `${addMonths(month, 1)}-01`)) - 1);
+}
+/** Payments that come back about once a month for about the same amount and have not stopped by `until`. With type 'income', the salary. */
+export function regularPayments(transactions, until = todayKey(), { type = 'expense', hidden = [] } = {}) {
+  const wanted = t => (type === 'income' ? t.category === 'Salary' : !NOT_SHOPS.includes(t.category) && !isHabit(t));
+  // Someone who imports statements has nothing for the days since the last one. That is not the same as a bill that stopped.
+  const covered = transactions.reduce((max, t) => { const d = bankDate(t); return d > max && d <= until ? d : max; }, '');
   const from = `${addMonths(monthKey(until), -6)}-01`;
-  const items = transactions.filter(t => t.type === 'expense' && t.note && !NOT_SHOPS.includes(t.category) && !isHabit(t) && t.date >= from && t.date <= until).sort(byDate);
+  const items = transactions.filter(t => t.type === type && t.note && wanted(t) && t.date >= from && t.date <= until).sort(byDate);
   const found = [];
   for (const [key, all] of groupBy(items, t => shopKey(t.note))) {
+    if (hidden.includes(key)) continue;
     const list = all.filter((t, i) => !i || t.date !== all[i - 1].date);
     const last = list.at(-1);
-    if (list.length < (last.category === 'Subscriptions' ? 2 : 3)) continue;
+    if (list.length < (['Subscriptions', 'Salary'].includes(last.category) ? 2 : 3)) continue;
     const steady = list.slice(1).every((t, i) => {
       const days = daysBetween(list[i].date, t.date);
       const months = Math.round(days / MONTH);
@@ -50,10 +61,10 @@ export function regularPayments(transactions, until = todayKey()) {
     });
     const typical = median(list.map(amountOf));
     if (!steady || list.some(t => Math.abs(amountOf(t) - typical) > typical * 0.25)) continue;
-    const day = Number(last.date.slice(8));
-    const nextMonth = addMonths(monthKey(last.date), 1);
-    const next = addDays(`${nextMonth}-01`, Math.min(day, daysBetween(`${nextMonth}-01`, `${addMonths(nextMonth, 1)}-01`)) - 1);
-    if (daysBetween(next, until) > 7) continue; // it has stopped
+    const known = last.bank && covered ? covered : until;
+    let next = monthsAfter(last.date, 1);
+    if (daysBetween(next, known) > 7 || daysBetween(last.date, until) > 75) continue; // it has stopped
+    for (let k = 2; next < until && next > known; k += 1) next = monthsAfter(last.date, k); // probably paid, on the next statement
     const before = list.slice(0, -1).map(amountOf);
     const fixed = before.every(a => Math.abs(a - before[0]) < 0.005);
     const change = fixed ? amountOf(last) - before[0] : 0; // bills that differ every month have no "price"
@@ -66,14 +77,14 @@ export function regularPayments(transactions, until = todayKey()) {
 /**
  * `today` limits a month that is still running, so it is compared with the same days of the month before.
  */
-export function insights(transactions, month = monthKey(), today = todayKey()) {
+export function insights(transactions, month = monthKey(), today = todayKey(), { hidden = [] } = {}) {
   const running = month === monthKey(today);
   const end = running ? today : addDays(`${addMonths(month, 1)}-01`, -1);
   const spent = transactions.filter(t => t.type === 'expense' && t.date <= end);
   const now = spent.filter(t => monthKey(t.date) === month).sort(byDate);
   const total = sum(now, amountOf);
 
-  const regular = regularPayments(transactions, end);
+  const regular = regularPayments(transactions, end, { hidden });
   const regularIds = new Set(regular.flatMap(r => r.ids));
 
   const shops = [...groupBy(now.filter(t => t.note && !NOT_SHOPS.includes(t.category) && !regularIds.has(t.id)), t => chainKey(t.note))]
@@ -101,7 +112,10 @@ export function insights(transactions, month = monthKey(), today = todayKey()) {
   // Compared with the month before, up to the same day while this month is still running.
   const lastMonth = addMonths(month, -1);
   const before = spent.filter(t => monthKey(t.date) === lastMonth);
-  const cut = running ? before.filter(t => t.date.slice(8) <= today.slice(8)) : before;
+  // With statements, this month is only known up to the last one.
+  const recent = transactions.filter(t => t.date >= `${addMonths(month, -2)}-01` && t.date <= end);
+  const upTo = running && recent.filter(t => t.bank).length > recent.length / 2 ? recent.map(t => t.date).sort().at(-1) : end;
+  const cut = running ? before.filter(t => t.date.slice(8) <= upTo.slice(8)) : before;
   let compared = null;
   // The first month is often only partly there (a statement that starts on the 25th), so it is no fair comparison.
   const complete = transactions.some(t => t.date <= `${lastMonth}-05`);
@@ -111,7 +125,7 @@ export function insights(transactions, month = monthKey(), today = todayKey()) {
       const pick = list => sum(list.filter(t => (t.category || 'Other') === category), amountOf);
       return { category, change: pick(now) - pick(cut) };
     }).filter(c => Math.abs(c.change) >= Math.max(total, was) * 0.03).sort((a, b) => Math.abs(b.change) - Math.abs(a.change)).slice(0, 3);
-    compared = { month: lastMonth, running, was, change: total - was, categories };
+    compared = { month: lastMonth, running, upTo, was, change: total - was, categories };
   }
   return { total, regular, regularTotal: sum(regular, r => r.amount), shops, fees, unusual, twice, compared };
 }

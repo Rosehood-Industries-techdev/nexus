@@ -1,6 +1,6 @@
 import { store } from '../store.js';
 import { html, icon, bar } from '../ui.js';
-import { todayKey, weekStart, pct, sum, fmtMoney, fmtMinutes, plural, monthKey } from '../util.js';
+import { todayKey, weekStart, fmtDate, pct, sum, fmtMoney, fmtMinutes, plural, monthKey } from '../util.js';
 import { taskView, sortTasks, doneOn } from '../logic/tasks.js';
 import { isDone, isDueToday, currentStreak } from '../logic/habits.js';
 import { computeXP, levelInfo, levelTitle } from '../logic/leveling.js';
@@ -11,6 +11,7 @@ import { toggleTask, taskRow } from './tasks.js';
 import { toggleHabit, habitCheck } from './habits.js';
 import { backUp } from '../backup.js';
 import { backupNudge, snoozeUntil } from '../logic/backup.js';
+import { statementNudge } from '../logic/bills.js';
 import { stat, panel, segmented } from './common.js';
 
 let activity = 'study';
@@ -52,6 +53,17 @@ function backupPanel(state) {
     <div><strong>${nudge.days === null ? 'You have not made a backup yet' : `Your last backup was ${nudge.days} days ago`}</strong>
     <p class="muted small">Nexus lives only on this device. If it is lost or cleared, a backup brings everything back.</p></div>
     <div class="panel-actions"><button class="btn primary sm" data-action="backup-now">Back up now</button><button class="btn sm" data-action="backup-later">Later</button></div>
+  </section>`;
+}
+
+function statementPanel(state) {
+  const nudge = state.settings.statementReminder ? statementNudge(state, todayKey()) : null;
+  if (!nudge) return '';
+  return html`<section class="panel nudge">
+    ${icon('bank')}
+    <div><strong>Your new bank statement should be ready</strong>
+    <p class="muted small">The last one in Nexus ends on ${fmtDate(nudge.last)}. Import the new one to keep your money up to date.</p></div>
+    <div class="panel-actions"><button class="btn primary sm" data-action="go" data-page="statements">Import it</button><button class="btn sm" data-action="statement-later">Later</button></div>
   </section>`;
 }
 
@@ -105,6 +117,7 @@ export default {
       </header>
 
       ${backupPanel(state)}
+      ${statementPanel(state)}
       ${gettingStarted(state)}
 
       <div class="stats">
@@ -162,6 +175,7 @@ export default {
     activity: el => { activity = el.dataset.value; refresh(); },
     'backup-now': () => backUp(),
     'backup-later': () => { store.setBackup({ snoozedUntil: snoozeUntil() }); },
+    'statement-later': () => { store.setMoney({ snoozedUntil: snoozeUntil() }); },
     start: () => startTimer(activity),
     stop: () => stopTimer(),
   },

@@ -6,7 +6,7 @@ import { isPdf, readPdf } from '../pdf.js';
 import { pdfRows } from '../logic/pdf-table.js';
 import { uid, fmtDate, fmtMoney, parseKey, monthKey, plural, sum } from '../util.js';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../logic/money.js';
-import { SKIP, COLUMN_ROLES, decodeText, parseCsv, findLayout, readLines, withKeys, savedUnder, compare, categoryFinder, ruleKey, toTransaction } from '../logic/statement.js';
+import { SKIP, COLUMN_ROLES, decodeText, parseCsv, findLayout, readLines, withKeys, savedUnder, compare, categoryFinder, ruleKey, moveRuleKey, toTransaction } from '../logic/statement.js';
 import { refresh } from '../app.js';
 import { pageHeader, panel, stat } from './common.js';
 import { editTx } from './wealth.js';
@@ -207,15 +207,17 @@ export default {
     elsewhere: el => { store.update('transactions', el.dataset.id, t => ({ notIn: [...(t.notIn || []), account.trim().toLowerCase().replaceAll('|', ' ')] })); },
     edit: el => editTx(store.find('transactions', el.dataset.id)),
     save: () => {
-      const { adding, matched, categoryOf } = review();
+      const { adding, matched, missing, categoryOf } = review();
       const now = new Date().toISOString();
       const added = adding.map(l => ({ id: uid(), createdAt: now, ...toTransaction(l, categoryOf(l)), bankAccount: account }));
       const ticked = new Map(matched.map(({ line, tx }) => [tx.id, line.key]));
       const { state } = store;
+      const moves = missing.filter(l => categoryOf(l) === SKIP).map(l => [moveRuleKey(l.amount < 0 ? 'expense' : 'income', l.text, l.key), SKIP]);
+      const learned = new Map([...[...taught].filter(([, c]) => c !== SKIP), ...moves]);
       store.replace({
         ...state,
         transactions: [...added, ...state.transactions.map(t => (ticked.has(t.id) ? { ...t, bank: ticked.get(t.id), bankAccount: account } : t))],
-        bankRules: [...[...taught].map(([key, category]) => ({ id: uid(), createdAt: now, key, category })), ...state.bankRules.filter(r => !taught.has(r.key))],
+        bankRules: [...[...learned].map(([key, category]) => ({ id: uid(), createdAt: now, key, category })), ...state.bankRules.filter(r => !learned.has(r.key))],
       });
       taught = new Map();
       window.scrollTo(0, 0);

@@ -1,9 +1,12 @@
 import { store } from '../store.js';
-import { html, icon, empty, openForm, bar, barChart } from '../ui.js';
-import { todayKey, monthKey, addMonths, fmtMonth, fmtMoney, fmtDate, parseKey, matches } from '../util.js';
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, BUDGET_KINDS, monthTotals, balance, cashflow, budgetProgress, rule503020 } from '../logic/money.js';
+import { html, icon, empty, openForm, bar, barChart, toast } from '../ui.js';
+import { uid, plural, todayKey, monthKey, addMonths, fmtMonth, fmtMoney, fmtDate, parseKey, matches } from '../util.js';
+import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, BUDGET_KINDS, monthTotals, balance, cashflow, budgetProgress, rule503020, suggestBudgets, usualKind } from '../logic/money.js';
 import { chainKey } from '../logic/insights.js';
-import { insightPanels } from './insights.js';
+import { comingUp, insightPanels } from './insights.js';
+import { cashNow } from '../logic/bills.js';
+import { turnOnReminders } from '../reminders.js';
+import { SKIP, countedMoves, moveRuleKey, shopKey } from '../logic/statement.js';
 import { refresh } from '../app.js';
 import { pageHeader, primaryButton, stat, panel, removeWithUndo, openFromParams } from './common.js';
 
@@ -12,13 +15,39 @@ let query = '';
 let shop = null; // { key, name } when only one shop's payments are shown
 const goTo = m => { month = m; shop = null; refresh(); };
 
-const txFields = type => [
+const MOVE = { value: SKIP, label: "Between my accounts (don't count)" };
+const categoriesFor = (type, saved) => [...(type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map(c => ({ value: c, label: c })), ...(saved ? [MOVE] : [])];
+
+const txFields = (type, saved) => [
   { name: 'amount', label: 'Amount', type: 'number', min: 0.01, step: 0.01, required: true, half: true, placeholder: '0.00' },
-  { name: 'category', label: 'Category', type: 'select', options: type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES, half: true },
+  { name: 'category', label: 'Category', type: 'select', options: categoriesFor(type, saved), half: true },
   { name: 'note', label: 'Description', placeholder: type === 'income' ? 'e.g. December pay' : 'e.g. Weekly groceries' },
   { name: 'type', label: 'Type', type: 'select', options: { expense: 'Expense', income: 'Income' }, half: true, more: true },
   { name: 'date', label: 'Date', type: 'date', required: true, half: true, more: true },
 ];
+
+/** Takes moves between the user's own accounts out of the totals, and remembers them for the next statement. */
+function stopCounting(list) {
+  const { transactions, bankRules } = store.state;
+  const ids = new Set(list.map(t => t.id));
+  const keys = new Set(list.filter(t => t.note).map(t => moveRuleKey(t.type, t.note, t.bank)));
+  const now = new Date().toISOString();
+  store.replace({ ...store.state, transactions: transactions.filter(t => !ids.has(t.id)), bankRules: [...[...keys].map(key => ({ id: uid(), createdAt: now, key, category: SKIP })), ...bankRules.filter(r => !keys.has(r.key))] });
+  toast(`${list.length === 1 ? 'That move is' : `${list.length} moves are`} no longer counted.`, { timeout: 10000, actionLabel: 'Undo',
+    onAction: () => store.replace({ ...store.state, transactions: [...list, ...store.state.transactions.filter(t => !ids.has(t.id))], bankRules }) });
+}
+
+function movesPanel(state, money) {
+  const list = countedMoves(state.transactions, state.bankRules);
+  if (!list.length) return '';
+  const one = list.length === 1;
+  return html`<section class="panel nudge">
+    ${icon('bank')}
+    <div><strong>${one ? `${money(list[0].amount)} looks like your own money, not income` : `${list.length} payments look like your own money, not income`}</strong>
+    <p class="muted small">${list.slice(0, 4).map(t => `${t.note} (${fmtDate(t.date)}${one ? '' : `, ${money(t.amount)}`})`).join(', ')}${list.length > 4 ? ` and ${list.length - 4} more` : ''}. Money moved between your own accounts should not count as income.</p></div>
+    <div class="panel-actions"><button class="btn primary sm" data-action="moves-out">Don't count ${one ? 'it' : 'them'}</button><button class="btn sm" data-action="moves-keep">${one ? 'It is income' : 'They are income'}</button></div>
+  </section>`;
+}
 
 export function editTx(tx, defaults = {}) {
   const type = defaults.type || 'expense';
@@ -28,17 +57,20 @@ export function editTx(tx, defaults = {}) {
   const result = openForm({
     openMore: !!tx || values.date !== todayKey(),
     title: tx ? 'Edit transaction' : values.type === 'income' ? 'Add income' : 'Add expense',
-    fields: txFields(values.type),
+    fields: txFields(values.type, !!tx),
     values,
     submitLabel: tx ? 'Save' : 'Add',
-    onSubmit: data => { tx ? store.update('transactions', tx.id, data) : store.add('transactions', data); },
+    onSubmit: data => {
+      if (data.category === SKIP) stopCounting([tx]);
+      else if (tx) store.update('transactions', tx.id, data);
+      else store.add('transactions', data);
+    },
     onDelete: tx ? () => removeWithUndo('transactions', tx.id, 'Transaction') : null,
   });
   // Switching between income and expense swaps the category list.
   const dialog = document.querySelector('dialog.dialog:last-of-type');
   dialog?.querySelector('[name="type"]').addEventListener('change', event => {
-    const list = event.target.value === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
-    dialog.querySelector('[name="category"]').innerHTML = list.map(c => `<option>${c}</option>`).join('');
+    dialog.querySelector('[name="category"]').innerHTML = categoriesFor(event.target.value, !!tx).map(c => `<option value="${c.value}">${c.label}</option>`).join('');
   });
   return result;
 }
@@ -56,10 +88,41 @@ function editBudget(budget) {
       { name: 'limit', label: 'Monthly limit', type: 'number', min: 1, step: 1, required: true, half: true },
       { name: 'kind', label: 'Type of spending', type: 'select', options: BUDGET_KINDS, hint: 'Used to compare your spending with the 50/30/20 rule.' },
     ],
-    values: budget || { category: options[0], kind: ['Housing', 'Groceries', 'Utilities', 'Transport', 'Health'].includes(options[0]) ? 'need' : 'want' },
+    values: budget || { category: options[0], kind: usualKind(options[0]) },
     submitLabel: budget ? 'Save' : 'Set budget',
     onSubmit: data => { budget ? store.update('budgets', budget.id, data) : store.add('budgets', data); },
     onDelete: budget ? () => removeWithUndo('budgets', budget.id, 'Budget') : null,
+  });
+}
+
+/** One amount per category, filled in from real spending. Nothing is set until the user agrees. */
+function reviewSuggestions() {
+  const ideas = suggestBudgets(store.state.budgets, store.state.transactions);
+  if (!ideas.length) return;
+  const cur = store.state.settings.currency;
+  openForm({
+    title: 'Budgets from your spending',
+    fields: ideas.map((s, i) => ({ name: s.category, label: s.category, type: 'number', min: 1, step: 'any', half: true, value: s.limit, hint: `Usually ${fmtMoney(s.usual, cur)} a month.${i ? '' : ' Clear an amount to skip it.'}` })),
+    submitLabel: 'Set budgets',
+    onSubmit: data => {
+      const added = ideas.filter(s => data[s.category]).map(s => ({ id: uid(), createdAt: new Date().toISOString(), category: s.category, limit: data[s.category], kind: s.kind }));
+      if (!added.length) return;
+      store.replace({ ...store.state, budgets: [...store.state.budgets, ...added] });
+      const ids = new Set(added.map(b => b.id));
+      toast(`${plural(added.length, 'budget')} set.`, { timeout: 8000, actionLabel: 'Undo', onAction: () => store.replace({ ...store.state, budgets: store.state.budgets.filter(b => !ids.has(b.id)) }) });
+    },
+  });
+}
+
+function editCash() {
+  const { cash } = store.state.money;
+  const now = cashNow(cash, store.state.transactions, todayKey());
+  openForm({
+    title: 'What is in your account?',
+    fields: [{ name: 'amount', label: 'Balance now', type: 'number', step: 0.01, required: true, inputmode: 'text', hint: 'Copy it from your bank\'s app. It stays on this device, and Nexus takes off what you log from now on.' }],
+    values: { amount: now === null ? '' : Math.round(now * 100) / 100 },
+    onSubmit: data => { store.setMoney({ cash: { amount: data.amount, date: todayKey(), at: new Date().toISOString() } }); },
+    onDelete: cash ? () => { store.setMoney({ cash: null }); } : null,
   });
 }
 
@@ -74,6 +137,7 @@ export default {
     const budgets = budgetProgress(state.budgets, state.transactions, m);
     const rule = rule503020(state.budgets, state.transactions, m);
     const categories = Object.entries(totals.byCategory).sort((a, b) => b[1] - a[1]);
+    const ideas = suggestBudgets(state.budgets, state.transactions);
     const maxCat = categories[0]?.[1] || 1;
     const txs = state.transactions
       .filter(t => monthKey(t.date) === m && matches(query, t.note, t.category) && (!shop || (t.type === 'expense' && t.note && chainKey(t.note) === shop.key)))
@@ -90,6 +154,7 @@ export default {
 
     return html`
       ${header}
+      ${movesPanel(state, money)}
       <div class="day-nav">
         <button class="icon-btn" data-action="prev" aria-label="Previous month">${icon('left')}</button>
         <strong>${fmtMonth(m)}</strong>
@@ -108,16 +173,17 @@ export default {
             <div class="cat-head"><span>${c}</span><span class="small">${money(v)}</span></div>${bar((v / maxCat) * 100)}</li>`)}</ul>`
           : html`<p class="muted small">No spending this month.</p>`)}
       </div>
-      ${insightPanels(state.transactions, m, money)}
+      ${m === monthKey() ? comingUp(state, money) : ''}
+      ${insightPanels(state.transactions, m, money, state.money.hidden)}
       <div class="grid-2-1">
-        ${panel('Budgets', budgets.length ? html`<ul class="budget-list">${budgets.map(b => html`<li>
+        ${panel('Budgets', html`${budgets.length ? html`<ul class="budget-list">${budgets.map(b => html`<li>
             <div class="cat-head">
               <button class="link" data-action="budget" data-id="${b.id}">${b.category}</button>
               <span class="small ${b.over ? 'bad-text' : 'muted'}">${money(b.spent)} of ${money(b.limit)}</span>
             </div>
             ${bar(b.ratio * 100, { tone: b.over ? 'bad' : b.ratio > 0.85 ? 'warn' : 'good' })}
             <span class="small muted">${b.over ? `${money(-b.remaining)} over` : `${money(b.remaining)} left`} · ${BUDGET_KINDS[b.kind] || 'Want'}</span>
-          </li>`)}</ul>` : html`<p class="muted small">Set a monthly limit for categories you want to keep in check.</p>`,
+          </li>`)}</ul>` : html`<p class="muted small">Set a monthly limit for categories you want to keep in check.</p>`}${ideas.length ? html`<button class="btn sm budget-ideas" data-action="suggest">${icon('spark')} Suggest from my spending</button>` : ''}`,
           { action: state.budgets.length < EXPENSE_CATEGORIES.length ? html`<button class="btn sm" data-action="new-budget">${icon('plus')} Budget</button>` : '' })}
         ${panel('50/30/20 check', totals.income ? html`<ul class="rule-list">${rule.map(r => html`<li>
             <div class="cat-head"><span>${r.label}s <span class="muted small">target ${r.targetPct}%</span></span><span class="small"><strong>${r.actualPct}%</strong></span></div>
@@ -149,6 +215,22 @@ export default {
     edit: el => editTx(store.find('transactions', el.dataset.id)),
     budget: el => editBudget(store.find('budgets', el.dataset.id)),
     'new-budget': () => editBudget(),
+    'moves-out': () => stopCounting(countedMoves(store.state.transactions, store.state.bankRules)),
+    'moves-keep': () => {
+      const { transactions, bankRules } = store.state;
+      const keep = new Map(countedMoves(transactions, bankRules).map(t => [`income|${shopKey(t.note)}`, t.category || 'Other']));
+      const now = new Date().toISOString();
+      store.replace({ ...store.state, bankRules: [...[...keep].map(([key, category]) => ({ id: uid(), createdAt: now, key, category })), ...bankRules.filter(r => !keep.has(r.key))] });
+    },
+    suggest: () => reviewSuggestions(),
+    cash: () => editCash(),
+    remind: () => turnOnReminders(),
+    'not-bill': el => {
+      const { hidden } = store.state.money;
+      store.setMoney({ hidden: [...hidden, el.dataset.key] });
+      toast('Nexus will not treat this as a regular payment.', { actionLabel: 'Undo', onAction: () => store.setMoney({ hidden }) });
+    },
+    'show-bills': () => { store.setMoney({ hidden: [] }); },
     search: el => { query = el.value; refresh(); },
     shop: el => { shop = { key: el.dataset.key, name: el.dataset.name }; query = ''; refresh(); document.getElementById('transactions').scrollIntoView({ block: 'start' }); },
     'all-shops': () => { shop = null; refresh(); },

@@ -1,4 +1,4 @@
-// Phone reminders for tasks and habits. The phone itself shows them, so they need no internet and
+// Phone reminders for tasks, habits, regular payments and bank statements. The phone itself shows them, so they need no internet and
 // work with Nexus closed. In a browser `canRemind` is false and everything here does nothing.
 import { store } from './store.js';
 import { isNative, capacitor } from './native.js';
@@ -76,7 +76,7 @@ export function startReminders({ go, statusChanged }) {
   Notifications.addListener('localNotificationActionPerformed', ({ notification }) => {
     if (notification?.extra?.page) go(notification.extra.page);
   });
-  Notifications.createChannel({ id: CHANNEL, name: 'Reminders', description: 'Tasks and habits you asked to be reminded about', importance: 4, visibility: 0 })
+  Notifications.createChannel({ id: CHANNEL, name: 'Reminders', description: 'Tasks, habits and bills', importance: 4, visibility: 0 })
     .catch(() => {})
     .then(syncNow);
   store.subscribe(({ state }) => {

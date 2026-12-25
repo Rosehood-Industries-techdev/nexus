@@ -323,9 +323,33 @@ export function compare(lines, transactions, { apart = new Set() } = {}) {
   return { saved, matched, similar, missing: open, extra };
 }
 
+/* ---------- Moves between the user's own accounts ---------- */
+const MOVE_WORD = '(?:transfers?|transf|trans|trf|tfr|xfer|tf|ib payment|moved?|withdrawal|payment|pmt)';
+const OWN_PLACE = '(?:my|own|cheque|chq|current|credit card|main|primary|transactional|everyday)';
+const OWN_MOVE = new RegExp([
+  '\\b(?:own|between|linked) (?:my )?(?:own )?acc(?:oun)?ts?\\b', '\\binter[ -]?acc(?:oun)?t?s?\\b', '\\binternal (?:transfer|trf|tfr)\\b',
+  `\\b${MOVE_WORD} (?:to|from|between) (?:my )?${OWN_PLACE}(?: acc(?:oun)?t)?\\b`, `\\b(?:own|cheque|chq|current|main) acc(?:oun)?t ${MOVE_WORD}\\b`,
+].join('|'));
+// Money coming back out of savings was income when it was first earned. Interest on it is new money.
+const FROM_SAVINGS = /\b(savings?|save ?pocket|savings? pocket|goal ?save|money ?market|(notice|fixed|call) deposit|\d+ ?-?day (notice|call))\b/;
+const NEW_MONEY = /\b(interest|int|dividends?|bonus|reward|cash ?back|salary|salaris|wages?)\b/;
+/** Is this the user's own money moving, going by its description? Money put into savings is not: it counts as Savings. */
+export function isOwnMove(text, type) {
+  const s = String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+  return !NEW_MONEY.test(s) && (OWN_MOVE.test(s) || (type === 'income' && FROM_SAVINGS.test(s)));
+}
+/** The other half of the move, if the other account's statement is in Nexus too. */
+const otherHalf = (line, transactions) => transactions.some(t => t.bank && t.bank.split('|')[0] !== line.key.split('|')[0] && t.type !== typeOf(line)
+  && cents(t.amount) === Math.abs(cents(line.amount)) && Math.abs(daysBetween(t.date, line.date)) <= 1 && /\b(transfer|trf|tfr|savings?|own|inter)/i.test(`${t.note} ${t.category} ${line.text}`));
+
+/** Income already in Nexus that looks like the user's own money, unless they said it is income. */
+export const countedMoves = (transactions, rules) => {
+  const kept = new Set(rules.filter(r => r.category !== SKIP).map(r => r.key));
+  return transactions.filter(t => t.type === 'income' && isOwnMove(t.note, 'income') && !kept.has(`income|${shopKey(t.note)}`));
+};
+
 /* ---------- Suggesting a category ---------- */
 export const HINTS = [
-  [SKIP, /\b(own account|between accounts|inter ?account|internal transfer|transfer (to|from) (cheque|current|credit card))\b/],
   ['Bank fees', /\b(fees?|service charge|monthly charge|admin charge|bank charges?)\b/],
   ['Dining', /\b(uber ?eats|mr ?d( food)?|kfc|nando'?s?|steers|debonairs|mcdonald'?s?|spur|wimpy|ocean basket|roman'?s|burger|pizza|coffee|cafe|vida e|starbucks|restaurant|bootlegger|kauai)\b/],
   ['Groceries', /\b(checkers|shoprite|pick ?n ?pay|pnp|woolworths|spar|superspar|kwikspar|food lover'?s|boxer|usave|makro|sixty ?60|tesco|aldi|lidl|walmart|supermarket)\b/],
@@ -341,8 +365,6 @@ export const HINTS = [
   ['Savings', /\b(savings?|easy ?equities|satrix|investment|unit trust|tfsa)\b/],
 ];
 const INCOME_HINTS = [
-  [SKIP, HINTS[0][1]],
-  [SKIP, /\bfrom savings?\b/], // it was income when it was first earned
   ['Salary', /\b(salary|salaris|payroll|wages?)\b/],
   ['Investments', /\b(interest|dividend)\b/],
 ];
@@ -366,20 +388,32 @@ const fromBank = (group, type) => {
 /** `rules` are choices the user made before; `transactions` are past ones to learn from. */
 export function categoryFinder(rules, transactions) {
   const known = new Map();
+  const chosen = new Map(rules.map(r => [r.key, r.category]));
   // Newest first, so keep the first one seen for each shop.
   for (const t of transactions) {
     const key = `${t.type}|${shopKey(t.note)}`;
     if (t.note && t.category && t.category !== 'Other' && !known.has(key)) known.set(key, t.category);
   }
-  for (const r of rules) known.set(r.key, r.category);
   return line => {
     const type = typeOf(line);
     if (line.fee) return 'Bank fees';
     const text = line.text.toLowerCase();
+    const own = chosen.get(`line|${line.key}`) || chosen.get(ruleKey(line));
+    if (own) return own;
+    const group = String(line.group || '').toLowerCase();
+    if (isOwnMove(text, type) || isOwnMove(group, type) || (line.key && otherHalf(line, transactions))) return SKIP;
     return known.get(ruleKey(line)) || fromBank(line.group, type) || (type === 'income' ? INCOME_HINTS : HINTS).find(([, pattern]) => pattern.test(text))?.[0] || 'Other';
   };
 }
 export const ruleKey = line => `${typeOf(line)}|${shopKey(line.text)}`;
+/**
+ * What to remember when the user says a payment is a move between their own accounts. "MAGTAPE CREDIT" or "TRANSFER" says too
+ * little: remembering the wording would hide real income later, so then only that one payment is remembered.
+ */
+export function moveRuleKey(type, text, bankKey) {
+  const shop = shopKey(text);
+  return isOwnMove(text, type) || shop.includes(' ') || !bankKey ? `${type}|${shop}` : `line|${bankKey}`;
+}
 
 /** The logged item a statement line becomes. */
 export const toTransaction = (line, category) => ({ type: typeOf(line), amount: Math.abs(line.amount), category, note: line.text.slice(0, 120), date: line.date, bank: line.key, imported: true });

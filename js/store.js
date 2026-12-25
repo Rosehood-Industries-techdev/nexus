@@ -22,10 +22,15 @@ export const DEFAULT_SETTINGS = {
   bodyModel: 'male',      // male | female (the muscle map's figure)
   calorieTarget: 2200,
   proteinTarget: 140,
+  billReminder: 2,        // days before a regular payment; 0 = off
+  statementReminder: true,
 };
 
+/** `cash`: { amount, date, at } the account balance as typed in. `hidden`: regular payments the user said are not bills. */
+const BLANK_MONEY = { cash: null, hidden: [], snoozedUntil: null };
+
 export function blankState() {
-  const state = { version: DATA_VERSION, profile: { name: '' }, settings: { ...DEFAULT_SETTINGS }, timer: null, lock: null, backup: null };
+  const state = { version: DATA_VERSION, profile: { name: '' }, settings: { ...DEFAULT_SETTINGS }, timer: null, money: { ...BLANK_MONEY }, lock: null, backup: null };
   for (const name of COLLECTIONS) state[name] = [];
   return state;
 }
@@ -37,6 +42,8 @@ export function normalize(data) {
   const state = { ...base, ...data, version: DATA_VERSION };
   state.profile = { ...base.profile, ...(data.profile || {}) };
   state.settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}) };
+  state.money = { ...BLANK_MONEY, ...(data.money || {}) };
+  if (!Array.isArray(state.money.hidden)) state.money.hidden = [];
   for (const name of COLLECTIONS) state[name] = Array.isArray(data[name]) ? data[name] : [];
   return state;
 }
@@ -158,6 +165,7 @@ export function createStore(storage = memoryStorage()) {
       commit();
     },
     setProfile(patch) { state = { ...state, profile: { ...state.profile, ...patch } }; commit(); },
+    setMoney(patch) { state = { ...state, money: { ...state.money, ...patch } }; commit(); },
     setTimer(timer) { state = { ...state, timer }; commit(); },
 
     /** The PIN lock (see logic/lock.js) and when the last backup was made belong to this device, not to the data. */

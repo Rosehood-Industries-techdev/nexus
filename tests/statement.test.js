@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SKIP, decodeText, parseCsv, parseDate, parseAmount, findLayout, readLines, withKeys, savedUnder, shopKey, compare, categoryFinder, toTransaction } from '../js/logic/statement.js';
+import { SKIP, decodeText, parseCsv, parseDate, parseAmount, findLayout, readLines, withKeys, savedUnder, shopKey, compare, categoryFinder, countedMoves, moveRuleKey, toTransaction } from '../js/logic/statement.js';
 
 const read = (text, change = {}) => { const rows = parseCsv(text); return readLines(rows, { ...findLayout(rows), ...change }); };
 const short = r => r.lines.map(l => [l.date, l.text, l.amount]);
@@ -134,4 +134,37 @@ test('the same month as a PDF and as a CSV is only counted once', () => {
   assert.equal(compare(withKeys(csv, 'Other bank'), added).saved.length, 0, 'another account is separate');
   // A newer file with the same wording: the new payment is not mistaken for the saved one.
   assert.deepEqual(compare(withKeys([line('2026-12-02', 'Shell', -400), line('2026-12-02', 'Engen', -400)], 'Main'), added).missing.map(l => l.text), ['Engen']);
+});
+
+test('money moved between own accounts is not income', () => {
+  const of = (text, amount = 500, group = '') => categoryFinder([], [])({ text, amount, group, date: '2026-12-01' });
+  for (const text of ['TRANSFER FROM SAVINGS', 'SAVINGS TRANSFER', 'Savings Pocket Withdrawal', 'IB TRANSFER FROM SAVINGS ACC 1234', 'INTER-ACC TRANSFER', 'INTERACC TRF 0012', 'TRF FROM MY CHEQUE ACC', 'Transfer between own accounts', 'FNB APP TRANSFER FROM MONEY MARKET', '32 DAY NOTICE WITHDRAWAL', 'GOALSAVE WITHDRAWAL', 'OWN ACCOUNT TRANSFER']) assert.equal(of(text), SKIP, text);
+  assert.equal(of('MOBILE APP CREDIT', 500, 'Savings'), SKIP, "the bank's own category says so");
+  for (const [text, category] of [['ACME SALARY', 'Salary'], ['INTEREST ON SAVINGS', 'Investments'], ['TRANSFER FROM J SMITH', 'Other'], ['PAYMENT FROM MAINTENANCE CO', 'Other'], ['EFT CREDIT INV 204', 'Other']]) assert.equal(of(text), category, text);
+  assert.equal(of('TRANSFER TO SAVINGS', -500), 'Savings', 'putting money away still counts as saving');
+  assert.equal(of('TRANSFER TO MY CREDIT CARD', -500), SKIP);
+
+  // Whatever was guessed in the past does not win from a clear description, but the user's own choice does.
+  const past = [{ type: 'income', note: 'Savings transfer', category: 'Gifts', date: '2026-11-01', amount: 5 }];
+  assert.equal(categoryFinder([], past)({ text: 'SAVINGS TRANSFER', amount: 5 }), SKIP);
+  assert.equal(categoryFinder([{ key: 'income|savings transfer', category: 'Gifts' }], [])({ text: 'SAVINGS TRANSFER', amount: 5 }), 'Gifts');
+
+  assert.equal(moveRuleKey('income', 'MAGTAPE CREDIT 7', 'main|x'), 'line|main|x', 'too vague to remember by its wording');
+  assert.equal(moveRuleKey('income', 'SAVINGS TRANSFER', 'main|x'), 'income|savings transfer');
+  assert.equal(moveRuleKey('income', 'POCKET BLUE', 'main|x'), 'income|pocket blue');
+  const two = withKeys([line('2026-12-01', 'MAGTAPE CREDIT 7', 300), line('2026-12-09', 'MAGTAPE CREDIT 9', 800)], 'Main');
+  assert.deepEqual(two.map(categoryFinder([{ key: `line|${two[0].key}`, category: SKIP }], [])), [SKIP, 'Other']);
+
+  // Both statements are in Nexus: the other half gives it away, however it is worded.
+  const [out] = withKeys([line('2026-12-01', 'TRANSFER 0091', -750)], 'Savings account');
+  const saved = [{ id: 'o', ...toTransaction(out, 'Other') }];
+  const [into] = withKeys([line('2026-12-02', 'MAGTAPE CREDIT', 750)], 'Main');
+  assert.equal(categoryFinder([], saved)(into), SKIP);
+  assert.equal(categoryFinder([], saved)({ ...into, amount: 751 }), 'Other');
+});
+
+test('own money already saved as income is found, unless the user said it is income', () => {
+  const list = [{ id: 'a', type: 'income', note: 'SAVINGS TRANSFER', amount: 5 }, { id: 'b', type: 'income', note: 'ACME SALARY', amount: 5 }, { id: 'c', type: 'expense', note: 'Savings transfer', amount: 5 }, { id: 'd', type: 'income', note: '', category: 'Salary', amount: 5 }];
+  assert.deepEqual(countedMoves(list, []).map(t => t.id), ['a']);
+  assert.deepEqual(countedMoves(list, [{ key: 'income|savings transfer', category: 'Gifts' }]), []);
 });

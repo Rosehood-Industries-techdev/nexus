@@ -1,7 +1,9 @@
 // Works out which reminders should be waiting on the phone. Pure rules; js/reminders.js talks to Android.
 // Each one is a separate notification, so a habit already done today can be left out for today only.
 // The list covers the next 30 days and is refreshed whenever Nexus opens or something changes.
-import { addDays, dateKey, parseKey } from '../util.js';
+import { addDays, dateKey, fmtDate, parseKey } from '../util.js';
+import { regularPayments } from './insights.js';
+import { nextStatement } from './bills.js';
 import { isDone, isDueToday } from './habits.js';
 
 export const REMINDER_DAYS = 30;
@@ -26,6 +28,25 @@ export function reminderId(itemId, day) {
 
 const taskReminds = t => t.status !== 'done' && !!t.due && isTime(t.remindAt);
 
+const MONEY_TIME = '09:00';
+/** One notice per due day, so five debit orders on the 1st are one notification. Amounts stay out of it: others may see the screen. */
+function billNotices(state, today) {
+  const before = Number(state.settings.billReminder) || 0;
+  if (!before) return [];
+  const days = new Map();
+  for (const b of regularPayments(state.transactions, today, { hidden: state.money.hidden })) if (b.next >= today) days.set(b.next, [...(days.get(b.next) || []), b.name]);
+  return [...days].map(([due, names]) => ({
+    id: reminderId('bills', due), day: addDays(due, -before), due, page: 'wealth',
+    title: names.length === 1 ? `${names[0]} is due around ${fmtDate(due)}` : `${names.length} payments are due around ${fmtDate(due)}`,
+    body: names.length === 1 ? 'Open Nexus to see what is left after your bills.' : names.join(', '),
+  }));
+}
+function statementNotice(state) {
+  const next = state.settings.statementReminder ? nextStatement(state.transactions) : null;
+  return next ? [{ id: reminderId('statement', next.due), day: next.due, due: '9999', page: 'statements', title: 'Your new bank statement should be ready', body: `The last one in Nexus ends on ${fmtDate(next.last)}. Import the new one to stay up to date.` }] : [];
+}
+const moneyNotices = (state, today) => [...billNotices(state, today), ...statementNotice(state)];
+
 /** Reminders still to come, soonest first. */
 export function upcomingReminders(state, now = new Date()) {
   const list = [];
@@ -42,6 +63,10 @@ export function upcomingReminders(state, now = new Date()) {
       if (isDueToday(h, day) && !isDone(h, day)) add('habits', h, day, h.name, h.why || 'Time for your habit');
     }
   }
+  for (const { id, day, page, title, body } of moneyNotices(state, today)) {
+    const at = momentOf(day, MONEY_TIME);
+    if (at > now) list.push({ id, page, title, body, at });
+  }
   return list.sort((a, b) => a.at - b.at).slice(0, REMINDER_LIMIT);
 }
 
@@ -51,5 +76,6 @@ export function currentReminderIds(state, now = new Date()) {
   return new Set([
     ...state.tasks.filter(t => taskReminds(t) && t.due <= today).map(t => reminderId(t.id, t.due)),
     ...state.habits.filter(h => isTime(h.remindAt) && isDueToday(h, today) && !isDone(h, today)).map(h => reminderId(h.id, today)),
+    ...moneyNotices(state, today).filter(n => n.day <= today && n.due >= today).map(n => n.id),
   ]);
 }

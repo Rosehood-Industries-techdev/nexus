@@ -68,12 +68,20 @@ export default {
 
         ${canRemind ? panel('Reminders', html`
           <div class="setting">
-            <div><strong>Notifications</strong><span class="muted small">For tasks and habits with a reminder time. Your phone shows them, with no internet needed.</span></div>
+            <div><strong>Notifications</strong><span class="muted small">For tasks and habits with a reminder time, and the money reminders below. Your phone shows them, with no internet needed.</span></div>
             ${reminderStatus.on ? html`<span class="pill valid">On</span>` : html`<button class="btn" data-action="reminders-on">${icon('bell')} Turn on</button>`}
           </div>
           <div class="setting">
             <div><strong>Right on time</strong><span class="muted small">Without this, Android may show reminders some minutes late to save battery.</span></div>
             ${reminderStatus.exact ? html`<span class="pill valid">On</span>` : html`<button class="btn" data-action="reminders-exact">Allow</button>`}
+          </div>
+          <div class="setting">
+            <div><strong>Regular payments</strong><span class="muted small">At 9 in the morning, before a payment Nexus expects. Amounts are not shown.</span></div>
+            ${segmented('bill-reminder', { 0: 'Off', 1: '1 day', 2: '2 days' }, String(s.billReminder), 'Remind me before regular payments')}
+          </div>
+          <div class="setting">
+            <div><strong>New bank statement</strong><span class="muted small">About a month after the last statement you imported.</span></div>
+            ${segmented('statement-reminder', { off: 'Off', on: 'On' }, s.statementReminder ? 'on' : 'off', 'Remind me about new bank statements')}
           </div>
           <p class="muted small">Reminders are set 30 days ahead each time you open Nexus.</p>`) : ''}
 
@@ -148,6 +156,8 @@ export default {
       if (weights.length || workouts.some(w => (w.exercises || []).some(ex => ex.weight))) toast(`Your logged weights were converted to ${unit}.`);
     },
     'reminders-on': () => turnOnReminders(),
+    'bill-reminder': el => store.setSettings({ billReminder: Number(el.dataset.value) }),
+    'statement-reminder': el => store.setSettings({ statementReminder: el.dataset.value === 'on' }),
     'reminders-exact': () => allowExactReminders(),
     'damaged-save': () => saveFile(`nexus-unreadable-${todayKey()}.txt`, store.damagedCopy()),
     'damaged-remove': async () => {

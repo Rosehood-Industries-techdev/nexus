@@ -34,6 +34,28 @@ export function cashflow(transactions, month = monthKey(), count = 6) {
   return months;
 }
 
+const NEEDS = ['Housing', 'Groceries', 'Utilities', 'Transport', 'Health', 'Education'];
+export const usualKind = category => (NEEDS.includes(category) ? 'need' : category === 'Savings' ? 'saving' : 'want');
+/** Rounds up to a tidy amount: 437 becomes 440 and 1936 becomes 2000. */
+const tidy = v => { const step = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 1); return Math.ceil(v / step - 1e-9) * step; };
+
+/**
+ * Limits for categories without a budget, from the middle month of the last three full ones, so one odd month does not count.
+ * A month is full if something was logged from its first days and up to its last.
+ */
+export function suggestBudgets(budgets, transactions, month = monthKey()) {
+  const first = transactions.reduce((min, t) => (t.date < min ? t.date : min), '9999');
+  const last = transactions.reduce((max, t) => (t.date > max ? t.date : max), '');
+  const months = [1, 2, 3].map(i => addMonths(month, -i)).filter(m => first <= `${m}-05` && last >= `${m}-25`).map(m => monthTotals(transactions, m).byCategory).filter(c => Object.keys(c).length);
+  if (!months.length) return [];
+  const taken = new Set([...budgets.map(b => b.category), 'Savings', 'Bank fees']);
+  return EXPENSE_CATEGORIES.filter(c => !taken.has(c)).map(category => {
+    const spent = months.map(m => m[category] || 0).sort((a, b) => a - b);
+    const usual = (spent[Math.floor((spent.length - 1) / 2)] + spent[Math.ceil((spent.length - 1) / 2)]) / 2;
+    return { category, usual, limit: usual >= 1 ? tidy(usual) : 0, kind: usualKind(category), months: months.length };
+  }).filter(s => s.limit);
+}
+
 /** Each budget with how much of it this month's spending has used. */
 export function budgetProgress(budgets, transactions, month = monthKey()) {
   const { byCategory } = monthTotals(transactions, month);
