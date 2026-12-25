@@ -34,8 +34,10 @@ const NAV = [
   { group: 'Progress', items: [['wealth', 'wallet', 'Wealth'], ['leveling', 'zap', 'Leveling']] },
 ];
 // Bottom bar on phones: [first page to open, icon, label, group in NAV]. The group's other pages are tabs at the top of the page.
-const TABS = [['dashboard', 'home', 'Home'], ['tasks', 'check', 'Journal', 'Journal'], ['workouts', 'dumbbell', 'Health', 'Health'], ['books', 'book', 'Mind', 'Mind'], ['wealth', 'wallet', 'Wealth', 'Progress']];
-const groupOf = page => NAV.find(item => item.items?.some(([p]) => p === page));
+// Without a group, the button is for that page alone, which is then left out of its group's tabs.
+const TABS = [['dashboard', 'home', 'Home'], ['tasks', 'check', 'Journal', 'Journal'], ['habits', 'flame', 'Habits'], ['workouts', 'dumbbell', 'Health', 'Health'], ['books', 'book', 'Mind', 'Mind'], ['wealth', 'wallet', 'Wealth', 'Progress']];
+const hasOwnTab = page => TABS.some(([p, , , group]) => p === page && !group);
+const groupOf = page => (hasOwnTab(page) ? undefined : NAV.find(item => item.items?.some(([p]) => p === page)));
 const lastPage = {}; // group name -> the page last open in it, so the bottom bar goes back there
 export const ACTIVITIES = { study: 'Study', reading: 'Reading', workout: 'Workout', work: 'Deep work' };
 
@@ -123,7 +125,7 @@ function renderNav() {
     ${navLink('settings', 'gear', 'Settings')}
   `);
   $('#section-tabs').hidden = !section;
-  $('#section-tabs').innerHTML = section ? String(html`${section.items.map(([p, , l]) => html`<a href="${pageUrl(p)}" class="${p === route.page ? 'on' : ''}" ${p === route.page ? html`aria-current="page"` : ''}>${l}</a>`)}`) : '';
+  $('#section-tabs').innerHTML = section ? String(html`${section.items.filter(([p]) => !hasOwnTab(p)).map(([p, , l]) => html`<a href="${pageUrl(p)}" class="${p === route.page ? 'on' : ''}" ${p === route.page ? html`aria-current="page"` : ''}>${l}</a>`)}`) : '';
   $('#tabs').innerHTML = String(html`${TABS.map(([p, i, l, group]) => {
     const current = group ? section?.group === group : route.page === p;
     return html`<a href="${pageUrl(lastPage[group] || p)}" class="tab ${current ? 'active' : ''}" ${current ? html`aria-current="page"` : ''}>${icon(i)}<span>${l}</span></a>`;
