@@ -1,0 +1,26 @@
+{
+  "name": "nexus",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nexus: a private, offline home for learning, habits, health and money.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/",
+    "app:sync": "node scripts/build-web.js && npx cap sync",
+    "app:open": "npx cap open android",
+    "app:build": "npm run app:sync && cd android && gradlew.bat assembleDebug",
+    "app:run": "npm run app:sync && npx cap run android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0"
+  }
+}

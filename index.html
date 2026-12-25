@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-accent="violet">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Nexus</title>
+  <meta name="description" content="Nexus: your private, offline home for learning, habits, health and money.">
+  <meta name="theme-color" content="#0b0b10">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="css/app.css">
+  <script>
+    // Apply the saved theme before first paint so there is no flash of the wrong colours.
+    try {
+      const s = (JSON.parse(localStorage.getItem('nexus:data')) || {}).settings || {};
+      const dark = s.theme === 'light' ? false : s.theme === 'system' ? matchMedia('(prefers-color-scheme: dark)').matches : true;
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      document.documentElement.dataset.accent = s.accent || 'violet';
+    } catch (e) { /* first visit */ }
+  </script>
+  <script src="js/vendor/capacitor.js"></script>
+  <script type="module" src="js/boot.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <a class="brand" href="#/">
+        <img src="icon.svg" alt="" width="30" height="30">
+        <span>Nexus</span>
+      </a>
+      <nav id="nav"></nav>
+      <div id="nav-footer" class="nav-footer"></div>
+    </aside>
+    <div id="scrim" class="scrim" aria-hidden="true"></div>
+
+    <div class="content">
+      <header class="topbar">
+        <button id="menu-btn" class="icon-btn menu-btn" aria-label="Open menu" aria-expanded="false">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div class="search" role="search">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3"/></svg>
+          <input id="search" type="search" placeholder="Search everything" autocomplete="off" aria-label="Search Nexus"
+            role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+          <kbd id="search-kbd">Ctrl K</kbd>
+          <ul id="search-results" class="search-results" role="listbox" hidden></ul>
+        </div>
+        <button id="timer-pill" class="timer-pill" hidden>
+          <i class="pulse"></i><span></span>
+        </button>
+      </header>
+      <main id="main" tabindex="-1"></main>
+    </div>
+  </div>
+  <nav id="tabs" class="tabs" aria-label="Quick navigation"></nav>
+  <noscript><p class="noscript">Nexus needs JavaScript to run.</p></noscript>
+</body>
+</html>

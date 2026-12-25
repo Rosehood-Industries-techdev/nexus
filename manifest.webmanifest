@@ -1,0 +1,18 @@
+{
+  "name": "Nexus",
+  "short_name": "Nexus",
+  "description": "Your private, offline home for learning, habits, health and money.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0b10",
+  "theme_color": "#0b0b10",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Tasks", "url": "./#/tasks" },
+    { "name": "Habits", "url": "./#/habits" },
+    { "name": "Log a workout", "url": "./#/workouts" }
+  ]
+}

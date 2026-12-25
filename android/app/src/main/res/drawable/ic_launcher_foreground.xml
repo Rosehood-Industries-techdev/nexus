@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Nexus mark from icon.svg, scaled to sit inside the adaptive icon's safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <group android:pivotX="256" android:pivotY="256" android:scaleX="0.82" android:scaleY="0.82">
+        <path android:pathData="M292.3,110.5A150,150 0,0 1,401.5 219.7" android:strokeColor="#8b5cf6" android:strokeWidth="46" android:strokeLineCap="round" />
+        <path android:pathData="M401.5,292.3A150,150 0,0 1,292.3 401.5" android:strokeColor="#3b82f6" android:strokeWidth="46" android:strokeLineCap="round" />
+        <path android:pathData="M219.7,401.5A150,150 0,0 1,110.5 292.3" android:strokeColor="#10b981" android:strokeWidth="46" android:strokeLineCap="round" />
+        <path android:pathData="M110.5,219.7A150,150 0,0 1,219.7 110.5" android:strokeColor="#f59e0b" android:strokeWidth="46" android:strokeLineCap="round" />
+        <path android:pathData="M256,212a44,44 0,1 1,0 88a44,44 0,1 1,0 -88z" android:fillColor="#ffffff" />
+    </group>
+</vector>

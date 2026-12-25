@@ -1,0 +1,96 @@
+# Nexus
+
+Your private, offline home for learning, habits, health and money.
+
+- **Mind:** books, skills, languages (CEFR levels), certificates with expiry reminders
+- **Journal:** notes with Markdown and autosave, a daily journal template, tasks with checklists and repeats, habits with streaks and a 16-week heatmap
+- **Health:** workouts with exercises, sets and weights; a muscle map with a male or female figure; meals with calorie and protein targets; personal records (best lifts are detected automatically); weight tracking
+- **Wealth:** income and spending by month, cash-flow chart, category budgets, and a 50/30/20 check
+- **Leveling:** everything you record earns XP in four areas, with levels and achievements
+- **Everywhere:** search (Ctrl K or /), focus timer, dark and light themes, five accent colours, undo after deleting, works offline, installable as an app
+
+All data stays in the browser on your device (`localStorage`). Use **Settings → Export backup** now and then.
+
+## Run it on your computer
+
+Needs Node.js 18 or newer. No install step: there are no dependencies.
+
+```
+npm start      # http://localhost:5173
+npm test       # logic and data tests
+```
+
+## Put it online
+
+Nexus is a static site. Upload these to any web host (it must be served over HTTPS for offline mode and installing):
+
+```
+index.html  manifest.webmanifest  icon.svg  sw.js  css/  js/
+```
+
+Leave out `tests/`, `server.js`, `package.json`, this README and the phone app's files (`android/`, `www/`, `node_modules/`, `scripts/`, `capacitor.config.json`, `Nexus-debug.apk`).
+
+When you change any file, bump `CACHE` in `sw.js` (for example `nexus-v2`) so installed copies pick up the update. If you add a new file, add it to the `FILES` list in `sw.js` too.
+
+## The phone app (Android)
+
+The same code runs as an installable Android app, built with [Capacitor](https://capacitorjs.com). The app is fully offline:
+
+- **No internet permission.** The app asks for none, so Android itself stops it from going online.
+- **Two copies of your data on the phone.** Every change is saved to the WebView's `localStorage` and to a file in the app's private storage (`nexus-data.json`, plus the copy before the last save). Android can clear WebView storage when space runs low; it does not touch the file. At start-up the newer copy wins.
+- **No cloud backup.** Android's automatic Google Drive backup is turned off (`allowBackup="false"`).
+- **Backups you control.** Settings → **Save backup** writes a file to `Documents/Nexus` on the phone; **Share backup** sends it wherever you choose. **Import backup** restores one. Uninstalling the app deletes its data, so keep a backup.
+
+To install the ready-made test build, copy `Nexus-debug.apk` to the phone and open it (allow "Install unknown apps" when Android asks).
+
+To build it yourself you need Node.js 24+, Android Studio (for the Android SDK) and its bundled JDK:
+
+```
+npm install
+npm run app:sync     # copy the web app into www/ and the Android project
+npm run app:open     # open in Android Studio, then Run, or Build → Generate Signed App Bundle / APK
+npm run app:build    # or build a debug APK from the command line (set JAVA_HOME to Android Studio's jbr folder)
+```
+
+Run `npm run app:sync` after every change to the web files. Files used only by the app: `capacitor.config.json`, `scripts/build-web.js`, `js/native.js` (device storage, backups, back button, status bar) and the `android/` project. In a browser `js/native.js` does nothing.
+
+### Automatic updates
+
+Every push to `main` makes GitHub run the tests, build a signed app and publish it on the repository's Releases page (`.github/workflows/android-release.yml`). On the phone, [Obtainium](https://github.com/ImranR98/Obtainium) watches that page and installs new versions. Nexus itself never goes online; the build fails if anything adds the internet permission.
+
+The repository needs two secrets (**Settings → Secrets and variables → Actions**):
+
+| Secret | Value |
+| --- | --- |
+| `NEXUS_KEYSTORE_BASE64` | the contents of `keystore-base64.txt` |
+| `NEXUS_KEYSTORE_PASSWORD` | the contents of `password.txt` |
+
+Both files are in the `Nexus-signing` folder, which is kept outside this project. **Back that folder up somewhere private and never upload it to the repository.** Without the key, installed copies can't be updated: you would have to uninstall, which deletes the data, and start again from a backup.
+
+The debug build is signed with a different key. When moving from it to a release build, save a backup first, uninstall, install the release and import the backup.
+
+**iOS** needs a Mac with Xcode: run `npx cap add ios` there, then `npm run app:sync` and `npx cap open ios`. The code already supports it.
+
+## How the code is organised
+
+| Path | What it does |
+| --- | --- |
+| `js/app.js` | App shell: routing (`#/page`), navigation, search, theme, focus timer |
+| `js/boot.js` | Entry point: in the phone app, restores data from the device file before starting `app.js` |
+| `js/store.js` | The data store: one JSON document in `localStorage` (mirrored to a device file in the phone app), plus backup import and export |
+| `js/native.js` | Phone app only: device file storage, backups, Android back button, status bar |
+| `js/logic/*.js` | Pure rules with no DOM: habits, tasks, money, fitness, leveling. Covered by `tests/` |
+| `js/pages/*.js` | One file per page. Each exports `render()`, an optional `mount()` and `actions` |
+| `js/ui.js` | Escaped HTML templates, icons, dialogs, form builder, toasts, charts |
+| `js/bodymap.js` | The front and back muscle diagram |
+| `js/bodymap-data.js` | The diagram's body and muscle outlines (from MuscleMap, see Credits) |
+| `js/sample.js` | Example data (Settings → Load example data) |
+| `css/app.css` | The whole design system: tokens, layout, components, responsive rules |
+
+## Credits
+
+The muscle map's outlines come from [MuscleMap](https://github.com/melihcolpan/MuscleMap) by Melih Colpan, under the MIT License. Its copyright and licence notice are kept at the top of `js/bodymap-data.js`; keep them there if you change or regenerate that file.
+
+## How pages work
+
+Pages never attach their own listeners for buttons. They mark elements with `data-action="name"` (or `data-change`, `data-input`, `data-enter`), and `app.js` calls the matching function in the page's `actions`. Any change to the store re-renders the current page.

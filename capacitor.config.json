@@ -1,0 +1,9 @@
+{
+  "appId": "app.nexus.offline",
+  "appName": "Nexus",
+  "webDir": "www",
+  "backgroundColor": "#0b0b10",
+  "android": {
+    "allowMixedContent": false
+  }
+}

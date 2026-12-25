@@ -1,0 +1,204 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { dateKey, addDays, weekStart, addMonths, daysBetween, relDay, pct } from '../js/util.js';
+import { createStore, validateBackup, COLLECTIONS, blankState } from '../js/store.js';
+import { toggleDay, currentStreak, bestStreak, completionRate, isDueToday, weekCount } from '../js/logic/habits.js';
+import { taskView, sortTasks, nextDue, nextOccurrence, isOverdue } from '../js/logic/tasks.js';
+import { monthTotals, cashflow, budgetProgress, rule503020, balance } from '../js/logic/money.js';
+import { estimate1RM, muscleLoad, bestLifts, workoutVolume, mealTotals } from '../js/logic/fitness.js';
+import { computeXP, levelInfo, xpForNext, achievementStatus } from '../js/logic/leveling.js';
+import { sampleData } from '../js/sample.js';
+
+const T = '2026-12-16'; // a Wednesday
+
+test('dates use local calendar keys', () => {
+  assert.equal(dateKey(new Date(2026, 0, 5)), '2026-01-05');
+  assert.equal(addDays('2026-12-31', 1), '2027-01-01');
+  assert.equal(addDays('2026-03-01', -1), '2026-02-28');
+  assert.equal(weekStart(T), '2026-12-14');
+  assert.equal(weekStart('2026-12-20'), '2026-12-14'); // Sunday belongs to the week starting Monday
+  assert.equal(addMonths('2026-01', -1), '2025-12');
+  assert.equal(daysBetween('2026-12-01', T), 15);
+  assert.equal(relDay(T, T), 'Today');
+  assert.equal(relDay('2026-12-17', T), 'Tomorrow');
+  assert.equal(relDay('2026-12-13', T), '3 days ago');
+  assert.equal(pct(1, 3), 33);
+  assert.equal(pct(5, 0), 0);
+});
+
+test('store adds, updates, removes and restores', () => {
+  const store = createStore();
+  let notified = 0;
+  store.subscribe(() => { notified += 1; });
+  const a = store.add('tasks', { title: 'A' });
+  const b = store.add('tasks', { title: 'B' });
+  assert.deepEqual(store.list('tasks').map(t => t.title), ['B', 'A']);
+  store.update('tasks', a.id, { title: 'A2' });
+  assert.equal(store.find('tasks', a.id).title, 'A2');
+  assert.ok(store.find('tasks', a.id).updatedAt);
+  const removed = store.remove('tasks', b.id);
+  assert.equal(store.list('tasks').length, 1);
+  store.restore(removed);
+  assert.deepEqual(store.list('tasks').map(t => t.title), ['B', 'A2']);
+  store.update('tasks', a.id, { title: 'quiet' }, { silent: true });
+  assert.equal(notified, 5);
+  assert.throws(() => store.add('nope', {}));
+});
+
+test('store persists to storage and survives corrupt data', () => {
+  const mem = new Map();
+  const storage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: k => mem.delete(k) };
+  const first = createStore(storage);
+  first.add('books', { title: 'Saved' });
+  first.setSettings({ currency: 'EUR' });
+  const second = createStore(storage);
+  assert.equal(second.list('books')[0].title, 'Saved');
+  assert.equal(second.state.settings.currency, 'EUR');
+  mem.set('nexus:data', '{not json');
+  assert.deepEqual(createStore(storage).list('books'), []);
+});
+
+test('backups round-trip and bad files are rejected', () => {
+  const store = createStore();
+  store.add('notes', { title: 'Hello' });
+  const data = JSON.parse(JSON.stringify(store.exportData()));
+  const other = createStore();
+  other.importData(data);
+  assert.equal(other.list('notes')[0].title, 'Hello');
+  assert.throws(() => validateBackup({ books: [] }), /not a Nexus backup/);
+  assert.throws(() => validateBackup({ app: 'nexus', version: 99 }), /newer version/);
+  assert.throws(() => validateBackup({ app: 'nexus', version: 1, tasks: 'x' }), /damaged/);
+  const filled = validateBackup({ app: 'nexus', version: 1 });
+  for (const c of COLLECTIONS) assert.ok(Array.isArray(filled[c]));
+});
+
+test('reset keeps settings but clears data', () => {
+  const store = createStore();
+  store.setSettings({ theme: 'light' });
+  store.add('habits', { name: 'x' });
+  store.reset();
+  assert.equal(store.list('habits').length, 0);
+  assert.equal(store.state.settings.theme, 'light');
+});
+
+test('daily habit streaks', () => {
+  const h = { frequency: 'daily', completions: [addDays(T, -3), addDays(T, -2), addDays(T, -1)] };
+  assert.equal(currentStreak(h, T), 3, 'today not done yet does not break the streak');
+  h.completions = toggleDay(h, T);
+  assert.equal(currentStreak(h, T), 4);
+  h.completions = toggleDay(h, T);
+  assert.equal(currentStreak(h, T), 3, 'toggling twice undoes');
+  assert.equal(currentStreak({ completions: [addDays(T, -2)] }, T), 0);
+  assert.equal(bestStreak({ completions: ['2026-01-01', '2026-01-02', '2026-01-05', '2026-01-06', '2026-01-07'] }), 3);
+  assert.equal(completionRate({ completions: [T, addDays(T, -1)] }, 10, T), 20);
+});
+
+test('weekly habit targets and streaks', () => {
+  const h = { frequency: 'weekly', target: 2, completions: ['2026-12-07', '2026-12-09', '2026-11-30', '2026-12-02', '2026-12-14'] };
+  assert.equal(weekCount(h, T), 1);
+  assert.equal(isDueToday(h, T), true);
+  assert.equal(currentStreak(h, T), 2, 'this week not finished yet; two full weeks before it');
+  h.completions.push('2026-12-15');
+  assert.equal(isDueToday(h, T), false, 'target met for the week');
+  assert.equal(currentStreak(h, T), 3);
+  assert.equal(bestStreak(h), 3);
+});
+
+test('task views, ordering and repeats', () => {
+  const tasks = [
+    { id: 1, title: 'late', due: '2026-12-10', status: 'todo', priority: 'low' },
+    { id: 2, title: 'today high', due: T, status: 'todo', priority: 'high' },
+    { id: 3, title: 'today low', due: T, status: 'todo', priority: 'low' },
+    { id: 4, title: 'later', due: '2026-12-20', status: 'todo' },
+    { id: 5, title: 'someday', due: '', status: 'todo' },
+    { id: 6, title: 'done', due: T, status: 'done', completedAt: '2026-12-16T10:00:00Z' },
+  ];
+  assert.deepEqual(sortTasks(taskView(tasks, 'today', T)).map(t => t.id), [1, 2, 3]);
+  assert.deepEqual(taskView(tasks, 'upcoming', T).map(t => t.id), [4]);
+  assert.deepEqual(taskView(tasks, 'someday', T).map(t => t.id), [5]);
+  assert.deepEqual(taskView(tasks, 'done', T).map(t => t.id), [6]);
+  assert.equal(isOverdue(tasks[0], T), true);
+  assert.equal(nextDue('2026-01-31', 'monthly'), '2026-02-28');
+  assert.equal(nextDue(T, 'weekly'), '2026-12-23');
+  assert.equal(nextDue(T, 'none'), null);
+  const next = nextOccurrence({ id: 'x', title: 'Pay rent', due: T, repeat: 'monthly', status: 'done', completedAt: 'now', subtasks: [{ id: 's', title: 'a', done: true }] });
+  assert.equal(next.due, '2027-01-16');
+  assert.equal(next.status, 'todo');
+  assert.equal(next.id, undefined);
+  assert.equal(next.subtasks[0].done, false);
+});
+
+test('money totals, budgets and the 50/30/20 check', () => {
+  const tx = [
+    { type: 'income', amount: 3000, category: 'Salary', date: '2026-12-01' },
+    { type: 'expense', amount: 1200, category: 'Housing', date: '2026-12-01' },
+    { type: 'expense', amount: 300, category: 'Dining', date: '2026-12-05' },
+    { type: 'expense', amount: 600, category: 'Savings', date: '2026-12-06' },
+    { type: 'expense', amount: 100, category: 'Dining', date: '2026-11-20' },
+  ];
+  const m = monthTotals(tx, '2026-12');
+  assert.equal(m.income, 3000);
+  assert.equal(m.expense, 2100);
+  assert.equal(m.net, 900);
+  assert.equal(m.byCategory.Dining, 300);
+  assert.equal(balance(tx), 800);
+  const flow = cashflow(tx, '2026-12', 2);
+  assert.deepEqual(flow.map(f => f.month), ['2026-11', '2026-12']);
+  assert.equal(flow[0].expense, 100);
+  const [dining] = budgetProgress([{ category: 'Dining', limit: 250 }], tx, '2026-12');
+  assert.equal(dining.over, true);
+  assert.equal(dining.remaining, -50);
+  const rule = rule503020([{ category: 'Housing', kind: 'need' }], tx, '2026-12');
+  assert.deepEqual(rule.map(r => r.actualPct), [40, 10, 20]);
+});
+
+test('fitness: volume, 1RM, muscle load and best lifts', () => {
+  assert.equal(estimate1RM(100, 1), 100);
+  assert.equal(estimate1RM(100, 10), 133);
+  const workouts = [
+    { date: T, exercises: [{ name: 'Bench press', muscle: 'chest', sets: 4, reps: 8, weight: 70 }, { name: 'Squat', muscle: 'quads', sets: 3, reps: 5, weight: 100 }] },
+    { date: addDays(T, -10), exercises: [{ name: 'bench press', muscle: 'chest', sets: 3, reps: 3, weight: 85 }] },
+  ];
+  assert.equal(workoutVolume(workouts[0]), 4 * 8 * 70 + 3 * 5 * 100);
+  const load = muscleLoad(workouts, 7, T);
+  assert.equal(load.chest.sets, 4);
+  assert.equal(load.lats.level, 0);
+  assert.ok(load.chest.level >= 1 && load.chest.level <= 5);
+  assert.equal(muscleLoad(workouts, 30, T).chest.sets, 7);
+  const best = bestLifts(workouts);
+  assert.equal(best.find(b => b.name.toLowerCase() === 'bench press').weight, 85, 'same exercise matched case-insensitively');
+  assert.deepEqual(mealTotals([{ calories: 500, protein: 30 }, { calories: '200', carbs: 10 }]), { calories: 700, protein: 30, carbs: 10, fat: 0 });
+});
+
+test('leveling: XP comes from data and levels need more XP each time', () => {
+  assert.equal(xpForNext(1), 100);
+  assert.equal(xpForNext(2), 175);
+  assert.deepEqual(levelInfo(0), { level: 1, current: 0, needed: 100, progress: 0 });
+  assert.equal(levelInfo(100).level, 2);
+  assert.equal(levelInfo(274).level, 2);
+  assert.equal(levelInfo(275).level, 3);
+  const empty = computeXP(blankState());
+  assert.equal(empty.total, 0);
+  const state = { ...blankState(), books: [{ status: 'finished', pages: 300 }], tasks: [{ status: 'done' }, { status: 'todo' }] };
+  const xp = computeXP(state);
+  assert.equal(xp.areas.mind, 130);
+  assert.equal(xp.areas.journal, 15);
+  assert.equal(xp.total, 145);
+  const badges = achievementStatus(state);
+  assert.equal(badges.find(b => b.id === 'first-book').unlocked, true);
+  assert.equal(badges.find(b => b.id === 'bookworm').progress, 10);
+});
+
+test('example data has the full shape and sensible content', () => {
+  const data = sampleData(T);
+  const store = createStore();
+  store.replace(data);
+  for (const c of COLLECTIONS) assert.ok(Array.isArray(store.state[c]), c);
+  assert.ok(data.workouts.length >= 15);
+  assert.ok(data.workouts.every(w => w.date <= T), 'no workouts in the future');
+  assert.ok(data.transactions.every(t => t.date <= T), 'no transactions in the future');
+  const ids = Object.values(data).filter(Array.isArray).flat().map(x => x.id);
+  assert.equal(new Set(ids).size, ids.length, 'ids are unique');
+  assert.ok(computeXP(data).total > 1000);
+});

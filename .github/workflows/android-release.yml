@@ -1,0 +1,90 @@
+# Every push to main: test Nexus, build a signed Android app, and publish it on the Releases page.
+# Needs two repository secrets: NEXUS_KEYSTORE_BASE64 and NEXUS_KEYSTORE_PASSWORD (see README).
+#
+# Keep this file's name. The version number comes from this workflow's run count, and a renamed
+# file starts again at 1, which phones would refuse as a downgrade.
+name: Android release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write # to publish the release
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 30
+    env:
+      # SHA-256 of the Nexus signing certificate (public, not a secret).
+      EXPECTED_CERT: 2257221fb8e4ef2a3f8badf114e10c2286590f3f1ea2868d1381526cf538f6ea
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - run: npm ci
+      - run: npm test
+      - run: node scripts/build-web.js && npx cap sync android
+
+      - name: Choose the version
+        run: |
+          echo "NEXUS_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "NEXUS_VERSION_NAME=1.1.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+
+      - name: Build the signed app
+        env:
+          KEYSTORE_BASE64: ${{ secrets.NEXUS_KEYSTORE_BASE64 }}
+          NEXUS_KEYSTORE_PASSWORD: ${{ secrets.NEXUS_KEYSTORE_PASSWORD }}
+          NEXUS_KEYSTORE_FILE: ${{ runner.temp }}/nexus-release.p12
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$NEXUS_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Add the NEXUS_KEYSTORE_BASE64 and NEXUS_KEYSTORE_PASSWORD secrets first (see README)."
+            exit 1
+          fi
+          trap 'rm -f "$NEXUS_KEYSTORE_FILE"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$NEXUS_KEYSTORE_FILE"
+          cd android
+          bash ./gradlew --no-daemon assembleRelease
+
+      - name: Check the signature and that the app still has no internet access
+        run: |
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          certs="$("$tools/apksigner" verify --print-certs "$apk")"
+          permissions="$("$tools/aapt2" dump permissions "$apk")"
+          echo "$permissions"
+          if ! grep -q "$EXPECTED_CERT" <<< "$certs"; then
+            echo "::error::The app is not signed with the Nexus key, so phones would refuse the update."
+            exit 1
+          fi
+          if grep -q 'android.permission.INTERNET' <<< "$permissions"; then
+            echo "::error::Something added the internet permission. Nexus must stay offline."
+            exit 1
+          fi
+          cp "$apk" "Nexus-$NEXUS_VERSION_NAME.apk"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$NEXUS_VERSION_NAME" "Nexus-$NEXUS_VERSION_NAME.apk" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Nexus $NEXUS_VERSION_NAME" --generate-notes

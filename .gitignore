@@ -1,0 +1,22 @@
+# Rebuilt by npm install / npm run app:sync
+node_modules/
+www/
+
+# Built apps are published on the Releases page, not stored in the code
+*.apk
+*.aab
+
+# Signing keys and secrets must never be uploaded
+*.p12
+*.jks
+*.keystore
+*.pem
+keystore-base64.txt
+password.txt
+.env*
+
+# Machine-specific
+.claude/
+android/local.properties
+android/.kotlin/
+*.log

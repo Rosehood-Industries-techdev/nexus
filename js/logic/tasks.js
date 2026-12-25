@@ -1,0 +1,59 @@
+// Task rules: filtering into views, ordering, and rolling repeating tasks forward.
+import { addDays, todayKey, parseKey, dateKey } from '../util.js';
+
+export const PRIORITIES = { high: 'High', medium: 'Medium', low: 'Low' };
+export const REPEATS = { none: 'Does not repeat', daily: 'Every day', weekly: 'Every week', monthly: 'Every month' };
+const PRIORITY_ORDER = { high: 0, medium: 1, low: 2 };
+
+export const isOverdue = (task, today = todayKey()) => task.status !== 'done' && !!task.due && task.due < today;
+
+export function taskView(tasks, view, today = todayKey()) {
+  const open = tasks.filter(t => t.status !== 'done');
+  switch (view) {
+    case 'today': return open.filter(t => t.due && t.due <= today);
+    case 'upcoming': return open.filter(t => t.due && t.due > today);
+    case 'someday': return open.filter(t => !t.due);
+    case 'done': return tasks.filter(t => t.status === 'done').sort((a, b) => String(b.completedAt).localeCompare(String(a.completedAt)));
+    default: return open;
+  }
+}
+
+/** Overdue first, then by due date, then by priority. Tasks without a date go last. */
+export function sortTasks(tasks) {
+  return [...tasks].sort((a, b) => {
+    if (a.due !== b.due) {
+      if (!a.due) return 1;
+      if (!b.due) return -1;
+      return a.due.localeCompare(b.due);
+    }
+    return (PRIORITY_ORDER[a.priority] ?? 1) - (PRIORITY_ORDER[b.priority] ?? 1);
+  });
+}
+
+export function nextDue(due, repeat) {
+  const base = due || todayKey();
+  if (repeat === 'daily') return addDays(base, 1);
+  if (repeat === 'weekly') return addDays(base, 7);
+  if (repeat === 'monthly') {
+    const d = parseKey(base);
+    const day = d.getDate();
+    d.setDate(1);
+    d.setMonth(d.getMonth() + 1);
+    d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+    return dateKey(d);
+  }
+  return null;
+}
+
+/** The copy of a repeating task that should appear once the current one is finished, or null. */
+export function nextOccurrence(task) {
+  const due = nextDue(task.due, task.repeat);
+  if (!due) return null;
+  const { id, createdAt, updatedAt, completedAt, ...rest } = task;
+  return { ...rest, due, status: 'todo', subtasks: (task.subtasks || []).map(s => ({ ...s, done: false })) };
+}
+
+export const subtaskProgress = task => {
+  const list = task.subtasks || [];
+  return { done: list.filter(s => s.done).length, total: list.length };
+};

@@ -1,0 +1,150 @@
+import { store } from '../store.js';
+import { html, icon, bar } from '../ui.js';
+import { todayKey, weekStart, pct, sum, fmtMoney, fmtMinutes, plural, monthKey } from '../util.js';
+import { taskView, sortTasks } from '../logic/tasks.js';
+import { isDone, isDueToday, currentStreak } from '../logic/habits.js';
+import { computeXP, levelInfo, levelTitle } from '../logic/leveling.js';
+import { monthTotals } from '../logic/money.js';
+import { mealTotals, workoutSets } from '../logic/fitness.js';
+import { go, refresh, startTimer, stopTimer, timerElapsed, clock, ACTIVITIES } from '../app.js';
+import { toggleTask, taskRow } from './tasks.js';
+import { toggleHabit, habitCheck } from './habits.js';
+import { stat, panel, segmented } from './common.js';
+
+let activity = 'study';
+
+function greeting(name) {
+  const h = new Date().getHours();
+  const part = h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  return name ? `${part}, ${name}` : part;
+}
+
+function gettingStarted(state) {
+  const steps = [
+    { done: !!state.profile.name, label: 'Add your name', page: 'settings' },
+    { done: state.tasks.length > 0, label: 'Add a task for today', page: 'tasks' },
+    { done: state.habits.length > 0, label: 'Create a habit', page: 'habits' },
+    { done: state.books.length > 0, label: 'Add a book you are reading', page: 'books' },
+    { done: state.workouts.length > 0, label: 'Log a workout', page: 'workouts' },
+    { done: state.transactions.length > 0, label: 'Track an expense', page: 'wealth' },
+  ];
+  const done = steps.filter(s => s.done).length;
+  if (done >= 4) return '';
+  return html`<section class="panel onboarding">
+    <header class="panel-head"><div><h2>Get started with Nexus</h2><p class="muted small">A few quick steps to make it yours. Every step earns XP.</p></div><span class="small muted">${done} of ${steps.length}</span></header>
+    ${bar(pct(done, steps.length))}
+    <ol class="steps">${steps.map(s => html`<li class="${s.done ? 'done' : ''}">
+      <span class="step-mark">${s.done ? icon('tick') : ''}</span>
+      <span>${s.label}</span>
+      ${s.done ? '' : html`<button class="btn sm" data-action="go" data-page="${s.page}">Start</button>`}
+    </li>`)}</ol>
+    <p class="muted small">Want to look around first? <button class="link" data-action="go" data-page="settings">Load example data in Settings</button>.</p>
+  </section>`;
+}
+
+function focusPanel(state) {
+  const timer = state.timer;
+  const today = todayKey();
+  const todays = state.sessions.filter(s => s.date === today);
+  return panel('Focus timer', html`
+    ${timer ? html`
+      <div class="timer running">
+        <span class="timer-activity">${ACTIVITIES[timer.activity]}</span>
+        <strong class="timer-clock" data-timer-clock>${clock(timerElapsed(timer))}</strong>
+        <button class="btn danger" data-action="stop">${icon('stop')} Stop and save</button>
+      </div>` : html`
+      <div class="timer">
+        ${segmented('activity', ACTIVITIES, activity, 'Activity')}
+        <strong class="timer-clock">0:00</strong>
+        <button class="btn primary" data-action="start">${icon('play')} Start ${ACTIVITIES[activity].toLowerCase()}</button>
+      </div>`}
+    <p class="muted small center">${todays.length ? `Today: ${fmtMinutes(sum(todays, s => s.minutes))} across ${plural(todays.length, 'session')}` : 'Time you track here earns XP.'}</p>`);
+}
+
+export default {
+  title: 'Dashboard',
+  render({ state }) {
+    const today = todayKey();
+    const xp = computeXP(state);
+    const lvl = levelInfo(xp.total);
+    const dueTasks = sortTasks(taskView(state.tasks, 'today', today));
+    const doneToday = state.tasks.filter(t => t.status === 'done' && String(t.completedAt || '').startsWith(today)).length;
+    const habitsToday = state.habits.filter(h => isDueToday(h, today) || isDone(h, today));
+    const habitsDone = habitsToday.filter(h => isDone(h, today)).length;
+    const weekFocus = sum(state.sessions.filter(s => s.date >= weekStart(today)), s => s.minutes);
+    const reading = state.books.filter(b => b.status === 'reading').slice(0, 3);
+    const money = monthTotals(state.transactions, monthKey());
+    const weekWorkouts = state.workouts.filter(w => w.date >= weekStart(today) && w.date <= today);
+    const food = mealTotals(state.meals.filter(m => m.date === today));
+    const cur = state.settings.currency;
+
+    return html`
+      <header class="page-head">
+        <div>
+          <span class="eyebrow">${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</span>
+          <h1>${greeting(state.profile.name)}</h1>
+          <p class="subtitle">${dueTasks.length || habitsToday.length - habitsDone ? `You have ${plural(dueTasks.length, 'task')} and ${plural(habitsToday.length - habitsDone, 'habit')} left today.` : 'Your day is clear. Time to learn something new?'}</p>
+        </div>
+        <a class="level-card" href="#/leveling">
+          <span class="level-badge">${lvl.level}</span>
+          <span><strong>${levelTitle(lvl.level)}</strong><small class="muted">${lvl.current} / ${lvl.needed} XP</small>${bar(lvl.progress, { label: 'Level progress' })}</span>
+        </a>
+      </header>
+
+      ${gettingStarted(state)}
+
+      <div class="stats">
+        ${stat('Tasks due', dueTasks.length, doneToday ? `${doneToday} done today` : 'today')}
+        ${stat('Habits', `${habitsDone}/${habitsToday.length}`, 'done today')}
+        ${stat('Focus this week', fmtMinutes(weekFocus))}
+        ${stat('Workouts this week', weekWorkouts.length, `${sum(weekWorkouts, workoutSets)} sets`)}
+      </div>
+
+      <div class="dash-grid">
+        ${panel('Today', html`
+          <div class="quick-add">${icon('plus')}<input type="text" placeholder="Add a task for today and press Enter" data-enter="quick" data-focus-key="dash-task" aria-label="Add a task for today"></div>
+          ${dueTasks.length ? html`<ul class="task-list">${dueTasks.slice(0, 6).map(t => taskRow(t, { compact: true }))}</ul>` : html`<p class="muted small pad">${state.tasks.length ? 'Nothing due today.' : 'Your tasks for today will show here.'}</p>`}
+          ${dueTasks.length > 6 ? html`<button class="link small" data-action="go" data-page="tasks">See all ${dueTasks.length} tasks</button>` : ''}`,
+          { cls: 'span-2', action: html`<button class="btn sm" data-action="go" data-page="tasks">Open tasks</button>` })}
+
+        ${panel('Habits', habitsToday.length ? html`<ul class="dash-habits">${habitsToday.map(h => html`<li>
+            ${habitCheck(h, today)}
+            <span class="${isDone(h, today) ? 'struck' : ''}">${h.name}</span>
+            <span class="streak small ${currentStreak(h, today) ? 'hot' : ''}">${icon('flame')} ${currentStreak(h, today)}</span>
+          </li>`)}</ul>` : html`<p class="muted small">${state.habits.length ? 'No habits due today.' : 'Create a habit to track it here.'}</p>`,
+          { action: html`<button class="btn sm" data-action="go" data-page="habits">${state.habits.length ? 'All habits' : 'Create'}</button>` })}
+
+        ${focusPanel(state)}
+
+        ${panel('Reading', reading.length ? html`<ul class="dash-books">${reading.map(b => html`<li>
+            <div class="cat-head"><span>${b.title}</span><span class="small muted">${pct(b.pagesRead, b.pages)}%</span></div>
+            ${bar(pct(b.pagesRead, b.pages))}
+          </li>`)}</ul>` : html`<p class="muted small">Books you are reading show here.</p>`,
+          { action: html`<button class="btn sm" data-action="go" data-page="books">Books</button>` })}
+
+        ${panel('This month', html`
+          <dl class="summary">
+            <div><dt>Income</dt><dd class="good-text">${fmtMoney(money.income, cur)}</dd></div>
+            <div><dt>Spending</dt><dd>${fmtMoney(money.expense, cur)}</dd></div>
+            <div><dt>Left over</dt><dd class="${money.net < 0 ? 'bad-text' : ''}">${fmtMoney(money.net, cur)}</dd></div>
+          </dl>
+          <h3 class="group-title">Today's food</h3>
+          <dl class="summary">
+            <div><dt>Calories</dt><dd>${Math.round(food.calories)}${state.settings.calorieTarget ? html` <small class="muted">/ ${state.settings.calorieTarget}</small>` : ''}</dd></div>
+            <div><dt>Protein</dt><dd>${Math.round(food.protein)} g</dd></div>
+          </dl>`, { action: html`<button class="btn sm" data-action="go" data-page="wealth">Wealth</button>` })}
+      </div>`;
+  },
+  actions: {
+    go: el => go(el.dataset.page),
+    quick: el => {
+      const title = el.value.trim();
+      if (title) store.add('tasks', { title, due: todayKey(), priority: 'medium', repeat: 'none', status: 'todo', subtasks: [] });
+    },
+    toggle: el => (store.find('tasks', el.dataset.id) ? toggleTask(el.dataset.id) : toggleHabit(el.dataset.id)),
+    edit: el => go('tasks', { open: el.dataset.id }),
+    activity: el => { activity = el.dataset.value; refresh(); },
+    start: () => startTimer(activity),
+    stop: () => stopTimer(),
+  },
+};

@@ -1,0 +1,42 @@
+// Offline support. Every app file is cached on install; afterwards files are served from the cache
+// straight away and refreshed in the background, so new versions arrive on the next visit.
+const CACHE = 'nexus-v10';
+const FILES = [
+  './', 'index.html', 'manifest.webmanifest', 'icon.svg', 'css/app.css',
+  'js/vendor/capacitor.js', 'js/boot.js', 'js/native.js', 'js/store-key.js',
+  'js/app.js', 'js/store.js', 'js/ui.js', 'js/util.js', 'js/sample.js', 'js/bodymap.js', 'js/bodymap-data.js',
+  'js/logic/habits.js', 'js/logic/leveling.js', 'js/logic/money.js', 'js/logic/fitness.js', 'js/logic/tasks.js',
+  'js/pages/common.js', 'js/pages/dashboard.js', 'js/pages/books.js', 'js/pages/skills.js', 'js/pages/languages.js',
+  'js/pages/certificates.js', 'js/pages/notes.js', 'js/pages/tasks.js', 'js/pages/habits.js', 'js/pages/workouts.js',
+  'js/pages/body.js', 'js/pages/meals.js', 'js/pages/records.js', 'js/pages/wealth.js', 'js/pages/leveling.js', 'js/pages/settings.js',
+];
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('nexus-') && k !== CACHE).map(k => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', event => {
+  const { request } = event;
+  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  const key = request.mode === 'navigate' ? 'index.html' : request;
+  event.respondWith(
+    caches.open(CACHE).then(async cache => {
+      const cached = await cache.match(key, { ignoreSearch: request.mode === 'navigate' });
+      const fresh = fetch(request)
+        .then(response => {
+          if (response.ok) cache.put(key, response.clone());
+          return response;
+        })
+        .catch(() => cached);
+      return cached || fresh;
+    }),
+  );
+});

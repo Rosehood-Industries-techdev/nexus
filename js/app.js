@@ -1,0 +1,307 @@
+// App shell: routing, navigation, global search, theming, the focus timer and page event wiring.
+import { store } from './store.js';
+import { isNative, handleBackButton, onDeviceSaveError, setStatusBarTheme } from './native.js';
+import { html, icon, esc, toast } from './ui.js';
+import { matches, fmtMinutes } from './util.js';
+import { computeXP, levelInfo } from './logic/leveling.js';
+
+import dashboard from './pages/dashboard.js';
+import books from './pages/books.js';
+import skills from './pages/skills.js';
+import languages from './pages/languages.js';
+import certificates from './pages/certificates.js';
+import notes from './pages/notes.js';
+import tasks from './pages/tasks.js';
+import habits from './pages/habits.js';
+import workouts from './pages/workouts.js';
+import body from './pages/body.js';
+import meals from './pages/meals.js';
+import records from './pages/records.js';
+import wealth from './pages/wealth.js';
+import leveling from './pages/leveling.js';
+import settings from './pages/settings.js';
+
+export const PAGES = { dashboard, books, skills, languages, certificates, notes, tasks, habits, workouts, body, meals, records, wealth, leveling, settings };
+
+const NAV = [
+  { page: 'dashboard', icon: 'home', label: 'Dashboard' },
+  { group: 'Mind', items: [['books', 'book', 'Books'], ['skills', 'spark', 'Skills'], ['languages', 'globe', 'Languages'], ['certificates', 'award', 'Certificates']] },
+  { group: 'Journal', items: [['notes', 'note', 'Notes'], ['tasks', 'check', 'Tasks'], ['habits', 'flame', 'Habits']] },
+  { group: 'Health', items: [['workouts', 'dumbbell', 'Workouts'], ['body', 'body', 'Body'], ['meals', 'meal', 'Meals'], ['records', 'trophy', 'Records']] },
+  { group: 'Progress', items: [['wealth', 'wallet', 'Wealth'], ['leveling', 'zap', 'Leveling']] },
+];
+const TABS = [['dashboard', 'home', 'Home'], ['tasks', 'check', 'Tasks'], ['habits', 'flame', 'Habits'], ['workouts', 'dumbbell', 'Health'], ['wealth', 'wallet', 'Wealth']];
+export const ACTIVITIES = { study: 'Study', reading: 'Reading', workout: 'Workout', work: 'Deep work' };
+
+const $ = sel => document.querySelector(sel);
+let route = { page: 'dashboard', params: {} };
+
+/* ---------- Routing ---------- */
+function parseHash() {
+  const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
+  const page = PAGES[path] ? path : 'dashboard';
+  return { page, params: Object.fromEntries(new URLSearchParams(query)) };
+}
+export function go(page, params = {}) {
+  const q = new URLSearchParams(params).toString();
+  const hash = `#/${page === 'dashboard' ? '' : page}${q ? `?${q}` : ''}`;
+  if (location.hash === hash) onRoute();
+  else location.hash = hash;
+}
+/** Drops one-shot params such as ?open=id from the address bar without re-rendering. */
+export function clearParams() {
+  history.replaceState(null, '', `#/${route.page === 'dashboard' ? '' : route.page}`);
+  route.params = {};
+}
+
+function onRoute() {
+  const next = parseHash();
+  const changed = next.page !== route.page;
+  // Pages may reset view state or tidy up when the user leaves or arrives (e.g. Meals goes back to today).
+  if (changed) PAGES[route.page].leave?.();
+  route = next;
+  if (changed) PAGES[route.page].enter?.();
+  closeDrawer();
+  render({ scrollTop: changed });
+  const page = PAGES[route.page];
+  document.title = `${page.title} · Nexus`;
+}
+
+/* ---------- Rendering ---------- */
+/** Re-renders the current page; pages call this after changing local view state such as a filter. */
+export const refresh = () => render();
+
+function render({ scrollTop = false } = {}) {
+  const page = PAGES[route.page];
+  const main = $('#main');
+  const scroll = scrollTop ? 0 : window.scrollY;
+  const active = document.activeElement;
+  const focusKey = active && main.contains(active) ? active.dataset.focusKey : null;
+  main.innerHTML = String(page.render({ state: store.state, params: route.params }));
+  page.mount?.(main, { state: store.state, params: route.params });
+  const refocus = focusKey && main.querySelector(`[data-focus-key="${focusKey}"]`);
+  if (refocus) {
+    refocus.focus();
+    if (typeof refocus.value === 'string' && refocus.setSelectionRange && refocus.type !== 'date') {
+      try { refocus.setSelectionRange(refocus.value.length, refocus.value.length); } catch { /* not a text input */ }
+    }
+  }
+  window.scrollTo(0, scroll);
+  renderNav();
+}
+
+function navLink(page, iconName, label) {
+  const current = route.page === page;
+  return html`<a href="#/${page === 'dashboard' ? '' : page}" class="nav-link ${current ? 'active' : ''}" ${current ? html`aria-current="page"` : ''}>${icon(iconName)}<span>${label}</span></a>`;
+}
+
+function renderNav() {
+  const { state } = store;
+  const lvl = levelInfo(computeXP(state).total);
+  $('#nav').innerHTML = String(html`
+    ${NAV.map(item => (item.page ? navLink(item.page, item.icon, item.label) : html`
+      <div class="nav-group">
+        <span class="nav-heading">${item.group}</span>
+        ${item.items.map(([p, i, l]) => navLink(p, i, l))}
+      </div>`))}
+  `);
+  $('#nav-footer').innerHTML = String(html`
+    <a href="#/leveling" class="level-chip" title="Level ${lvl.level}: ${lvl.current} of ${lvl.needed} XP to the next level">
+      <span class="level-badge">${lvl.level}</span>
+      <span class="level-meta"><strong>${state.profile.name || 'Your profile'}</strong><small>Level ${lvl.level} · ${lvl.progress}%</small></span>
+    </a>
+    ${navLink('settings', 'gear', 'Settings')}
+  `);
+  $('#tabs').innerHTML = String(html`${TABS.map(([p, i, l]) => {
+    const groupOf = { workouts: ['workouts', 'body', 'meals', 'records'] };
+    const current = (groupOf[p] || [p]).includes(route.page);
+    return html`<a href="#/${p === 'dashboard' ? '' : p}" class="tab ${current ? 'active' : ''}" ${current ? html`aria-current="page"` : ''}>${icon(i)}<span>${l}</span></a>`;
+  })}`);
+}
+
+/* ---------- Event delegation: pages declare actions instead of wiring listeners ---------- */
+function delegate(type, attr) {
+  $('#main').addEventListener(type, event => {
+    const el = event.target.closest(`[${attr}]`);
+    if (!el || !$('#main').contains(el)) return;
+    const handler = PAGES[route.page].actions?.[el.getAttribute(attr)];
+    if (!handler) return;
+    if (type === 'click' && el.tagName !== 'INPUT') event.preventDefault();
+    handler(el, event);
+  });
+}
+
+/* ---------- Drawer (mobile navigation) ---------- */
+const openDrawer = () => { document.body.classList.add('drawer-open'); $('#menu-btn').setAttribute('aria-expanded', 'true'); };
+function closeDrawer() { document.body.classList.remove('drawer-open'); $('#menu-btn')?.setAttribute('aria-expanded', 'false'); }
+
+/* ---------- Global search ---------- */
+function searchResults(query) {
+  if (!query.trim()) return [];
+  const s = store.state;
+  const out = [];
+  const push = (type, label, sub, page, id) => out.push({ type, label, sub, page, id });
+  Object.entries(PAGES).forEach(([key, p]) => { if (matches(query, p.title)) push('Page', p.title, 'Go to page', key); });
+  s.tasks.forEach(t => matches(query, t.title, t.project, t.notes) && push('Task', t.title, t.status === 'done' ? 'Done' : t.project || 'Task', 'tasks', t.id));
+  s.notes.forEach(n => matches(query, n.title, n.body, (n.tags || []).join(' ')) && push('Note', n.title || 'Untitled note', (n.tags || []).join(', '), 'notes', n.id));
+  s.books.forEach(b => matches(query, b.title, b.author) && push('Book', b.title, b.author, 'books', b.id));
+  s.habits.forEach(h => matches(query, h.name, h.category) && push('Habit', h.name, h.category, 'habits', h.id));
+  s.skills.forEach(k => matches(query, k.name, k.category) && push('Skill', k.name, k.category, 'skills', k.id));
+  s.languages.forEach(l => matches(query, l.name) && push('Language', l.name, l.level, 'languages', l.id));
+  s.certificates.forEach(c => matches(query, c.name, c.issuer) && push('Certificate', c.name, c.issuer, 'certificates', c.id));
+  s.workouts.forEach(w => matches(query, w.name, (w.exercises || []).map(e => e.name).join(' ')) && push('Workout', w.name, w.date, 'workouts', w.id));
+  s.transactions.forEach(t => matches(query, t.note, t.category) && push('Money', t.note || t.category, t.date, 'wealth', t.id));
+  return out.slice(0, 12);
+}
+
+function setupSearch() {
+  const input = $('#search');
+  const list = $('#search-results');
+  let results = [];
+  let index = 0;
+
+  const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); };
+  const paint = () => {
+    list.innerHTML = results.length
+      ? String(html`${results.map((r, i) => html`<li role="option" id="sr-${i}" aria-selected="${i === index}" data-index="${i}">
+          <span class="sr-type">${r.type}</span><span class="sr-label">${r.label}</span><span class="sr-sub">${r.sub || ''}</span></li>`)}`)
+      : `<li class="sr-empty">No matches for “${esc(input.value)}”</li>`;
+    input.setAttribute('aria-activedescendant', results.length ? `sr-${index}` : '');
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+  };
+  const choose = r => {
+    if (!r) return;
+    input.value = '';
+    close();
+    input.blur();
+    go(r.page, r.id ? { open: r.id } : {});
+  };
+
+  input.addEventListener('input', () => {
+    results = searchResults(input.value);
+    index = 0;
+    if (input.value.trim()) paint();
+    else close();
+  });
+  input.addEventListener('keydown', event => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!results.length) return;
+      index = (index + (event.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length;
+      paint();
+      list.querySelector(`[data-index="${index}"]`)?.scrollIntoView({ block: 'nearest' });
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      choose(results[index]);
+    } else if (event.key === 'Escape') {
+      input.value = '';
+      close();
+      input.blur();
+    }
+  });
+  list.addEventListener('mousedown', event => {
+    const li = event.target.closest('[data-index]');
+    if (li) { event.preventDefault(); choose(results[Number(li.dataset.index)]); }
+  });
+  input.addEventListener('blur', () => setTimeout(close, 100));
+  document.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      input.focus();
+      input.select();
+    } else if (event.key === '/' && !event.target.closest('input, textarea, select, [contenteditable]') && !document.querySelector('dialog[open]')) {
+      event.preventDefault();
+      input.focus();
+    }
+  });
+  $('#search-kbd').textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
+}
+
+/* ---------- Theme ---------- */
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const { theme, accent } = store.state.settings;
+  const resolved = theme === 'system' ? (systemDark.matches ? 'dark' : 'light') : theme;
+  document.documentElement.dataset.theme = resolved;
+  document.documentElement.dataset.accent = accent;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'dark' ? '#0b0b10' : '#f6f6f8');
+  if (isNative && resolved !== lastStatusBarTheme) setStatusBarTheme((lastStatusBarTheme = resolved) === 'dark');
+}
+let lastStatusBarTheme = null;
+
+/* ---------- Focus timer ---------- */
+export const timerElapsed = (timer = store.state.timer) => (timer ? Math.max(0, Math.floor((Date.now() - timer.startedAt) / 1000)) : 0);
+export const clock = seconds => `${Math.floor(seconds / 3600) ? `${Math.floor(seconds / 3600)}:` : ''}${String(Math.floor((seconds % 3600) / 60)).padStart(Math.floor(seconds / 3600) ? 2 : 1, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+
+export function startTimer(activity) {
+  store.setTimer({ activity, startedAt: Date.now() });
+}
+export function stopTimer() {
+  const timer = store.state.timer;
+  if (!timer) return;
+  const minutes = Math.round(timerElapsed(timer) / 60);
+  store.setTimer(null);
+  if (minutes < 1) {
+    toast('Session was under a minute, so it was not saved.');
+    return;
+  }
+  const start = new Date(timer.startedAt);
+  store.add('sessions', { activity: timer.activity, minutes, date: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`, startedAt: timer.startedAt });
+  toast(`Saved ${fmtMinutes(minutes)} of ${ACTIVITIES[timer.activity].toLowerCase()}.`);
+}
+function tick() {
+  const timer = store.state.timer;
+  const pill = $('#timer-pill');
+  pill.hidden = !timer;
+  if (!timer) return;
+  const text = clock(timerElapsed(timer));
+  pill.querySelector('span').textContent = `${ACTIVITIES[timer.activity]} · ${text}`;
+  document.querySelectorAll('[data-timer-clock]').forEach(el => { el.textContent = text; });
+}
+
+/* ---------- Boot ---------- */
+function boot() {
+  applyTheme();
+  systemDark.addEventListener('change', applyTheme);
+  ['click', 'change', 'input', 'submit'].forEach(type => delegate(type, `data-${type === 'click' ? 'action' : type}`));
+  $('#main').addEventListener('keydown', event => {
+    // Enter on an input with data-enter runs that action (used by quick-add fields).
+    const el = event.target.closest('[data-enter]');
+    if (event.key === 'Enter' && el) {
+      event.preventDefault();
+      PAGES[route.page].actions?.[el.dataset.enter]?.(el, event);
+    }
+  });
+  $('#menu-btn').addEventListener('click', () => (document.body.classList.contains('drawer-open') ? closeDrawer() : openDrawer()));
+  $('#scrim').addEventListener('click', closeDrawer);
+  $('#timer-pill').addEventListener('click', () => go('dashboard'));
+  setupSearch();
+
+  store.subscribe(({ error }) => {
+    if (error) {
+      toast('Could not save: your browser storage is full. Export a backup and remove old items.', { timeout: 9000 });
+      return;
+    }
+    applyTheme();
+    if (!document.querySelector('dialog[open]')) render();
+    else renderNav();
+  });
+  // A dialog closing may leave the page showing stale data; refresh once it is gone.
+  new MutationObserver(() => { if (!document.querySelector('dialog')) render(); }).observe(document.body, { childList: true });
+
+  window.addEventListener('hashchange', onRoute);
+  onRoute();
+  setInterval(tick, 1000);
+  tick();
+
+  handleBackButton({ closeDrawer });
+  onDeviceSaveError(() => toast('Could not save to the device storage. Your data is still in the app; export a backup to be safe.', { timeout: 9000 }));
+
+  // The phone app ships its files inside the app, so it needs no service worker.
+  if (!isNative && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+}
+
+boot();
