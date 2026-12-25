@@ -22,7 +22,11 @@ npm test       # logic and data tests
 
 ## Put it online
 
-Nexus is a static site. Upload these to any web host (it must be served over HTTPS for offline mode and installing):
+Every push to `main` that changes the web app publishes it on GitHub Pages (`.github/workflows/website.yml`). Turn this on once under **Settings → Pages → Source → GitHub Actions**. Each visitor's data stays in their own browser and is tied to the site's address, so if the address ever changes, people need to export a backup first and import it at the new one.
+
+**Donations:** set `SUPPORT_URL` at the top of `js/pages/settings.js` to your donation page. While it is empty, the Support button is hidden.
+
+To host it elsewhere: Nexus is a static site. Upload these to any web host (it must be served over HTTPS for offline mode and installing):
 
 ```
 index.html  manifest.webmanifest  icon.svg  sw.js  css/  js/

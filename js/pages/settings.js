@@ -5,6 +5,10 @@ import { sampleData } from '../sample.js';
 import { pageHeader, panel, segmented } from './common.js';
 import { isNative, saveBackupToDevice, shareBackup } from '../native.js';
 
+// Your donation page, for example 'https://ko-fi.com/yourname'. While this is empty, the Support button is hidden.
+// It opens in the normal browser, so the phone app still needs no internet permission.
+const SUPPORT_URL = '';
+
 const ACCENTS = { violet: 'Violet', blue: 'Blue', emerald: 'Emerald', rose: 'Rose', amber: 'Amber' };
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'NZD', 'JPY', 'CHF', 'INR', 'ZAR', 'BRL', 'MXN', 'SGD', 'PHP', 'NGN', 'KES'];
 
@@ -90,6 +94,12 @@ export default {
             <div><strong>Delete everything</strong><span class="muted small">Removes all your data from this device. Settings are kept.</span></div>
             <button class="btn danger" data-action="reset">${icon('trash')} Delete all data</button>
           </div>`)}
+
+        ${SUPPORT_URL ? panel('Support Nexus', html`
+          <div class="setting">
+            <div><strong>Leave a tip</strong><span class="muted small">Nexus is free. If it helps you, you can support its development. Opens a donation page in your browser; none of your Nexus data is shared.</span></div>
+            <a class="btn" href="${SUPPORT_URL}" target="_blank" rel="noopener noreferrer">${icon('heart')} Support Nexus</a>
+          </div>`) : ''}
         <p class="muted small center">Nexus · works offline · version 1.1${isNative ? ' · app' : ''}</p>
       </div>`;
   },
