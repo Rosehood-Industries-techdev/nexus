@@ -9,6 +9,8 @@ import { mealTotals, workoutSets } from '../logic/fitness.js';
 import { go, refresh, startTimer, stopTimer, timerElapsed, clock, ACTIVITIES } from '../app.js';
 import { toggleTask, taskRow } from './tasks.js';
 import { toggleHabit, habitCheck } from './habits.js';
+import { moodPicker, setMood } from './journal.js';
+import { entryFor, hasText } from '../logic/journal.js';
 import { backUp } from '../backup.js';
 import { installUpdate, update, updateLater, updateNotice } from '../updates.js';
 import { isNative } from '../native.js';
@@ -162,6 +164,9 @@ export default {
 
         ${focusPanel(state)}
 
+        ${panel('How are you today?', html`${moodPicker(entryFor(state.notes, today)?.mood)}
+          <button class="link small" data-action="go" data-page="journal">${hasText(entryFor(state.notes, today)) ? 'Open today\'s journal' : 'Write about your day'}</button>`)}
+
         ${panel('Reading', reading.length ? html`<ul class="dash-books">${reading.map(b => html`<li>
             <div class="cat-head"><span>${b.title}</span><span class="small muted">${pct(b.pagesRead, b.pages)}%</span></div>
             ${bar(pct(b.pagesRead, b.pages))}
@@ -198,6 +203,7 @@ export default {
     'backup-now': () => backUp(),
     'backup-later': () => { store.setBackup({ snoozedUntil: snoozeUntil() }); },
     'statement-later': () => { store.setMoney({ snoozedUntil: snoozeUntil() }); },
+    mood: el => setMood(el.dataset.value),
     start: () => startTimer(activity),
     stop: () => stopTimer(),
   },

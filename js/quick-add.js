@@ -18,6 +18,7 @@ const CHOICES = {
   workout: { label: 'Workout', icon: 'dumbbell', run: addWorkout },
   weight: { label: 'Weight', icon: 'body', run: () => logWeight() },
   note: { label: 'Note', icon: 'note', run: () => { go('notes'); setTimeout(newNote, 50); } },
+  journal: { label: 'Journal', icon: 'calendar', run: () => { go('journal'); setTimeout(() => document.getElementById('journal-body')?.focus(), 50); } },
   habit: { label: 'Habit', icon: 'flame', run: addHabit },
   book: { label: 'Book', icon: 'book', run: addBook },
 };

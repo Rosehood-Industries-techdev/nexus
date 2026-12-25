@@ -8,7 +8,7 @@ import { startReminders } from './reminders.js';
 import { startAutoBackup } from './backup.js';
 import { startUpdates } from './updates.js';
 import { startWidget } from './widget.js';
-import { matches, fmtMinutes } from './util.js';
+import { matches, fmtDate, fmtMinutes } from './util.js';
 import { finishTimer } from './logic/timer.js';
 import { computeXP, levelInfo } from './logic/leveling.js';
 
@@ -17,6 +17,7 @@ import books from './pages/books.js';
 import skills from './pages/skills.js';
 import languages from './pages/languages.js';
 import certificates from './pages/certificates.js';
+import journal from './pages/journal.js';
 import notes from './pages/notes.js';
 import tasks from './pages/tasks.js';
 import habits from './pages/habits.js';
@@ -29,12 +30,12 @@ import statements from './pages/statements.js';
 import leveling from './pages/leveling.js';
 import settings from './pages/settings.js';
 
-export const PAGES = { dashboard, books, skills, languages, certificates, notes, tasks, habits, workouts, body, meals, records, wealth, statements, leveling, settings };
+export const PAGES = { dashboard, books, skills, languages, certificates, journal, notes, tasks, habits, workouts, body, meals, records, wealth, statements, leveling, settings };
 
 const NAV = [
   { page: 'dashboard', icon: 'home', label: 'Dashboard' },
   { group: 'Mind', items: [['books', 'book', 'Books'], ['skills', 'spark', 'Skills'], ['languages', 'globe', 'Languages'], ['certificates', 'award', 'Certificates']] },
-  { group: 'Journal', items: [['notes', 'note', 'Notes'], ['tasks', 'check', 'Tasks'], ['habits', 'flame', 'Habits']] },
+  { group: 'Journal', items: [['journal', 'calendar', 'Journal'], ['notes', 'note', 'Notes'], ['tasks', 'check', 'Tasks'], ['habits', 'flame', 'Habits']] },
   { group: 'Health', items: [['workouts', 'dumbbell', 'Workouts'], ['body', 'body', 'Body'], ['meals', 'meal', 'Meals'], ['records', 'trophy', 'Records']] },
   { group: 'Progress', items: [['wealth', 'wallet', 'Wealth'], ['statements', 'bank', 'Statements'], ['leveling', 'zap', 'Leveling']] },
 ];
@@ -161,7 +162,7 @@ function searchResults(query) {
   const push = (type, label, sub, page, id) => out.push({ type, label, sub, page, id });
   Object.entries(PAGES).forEach(([key, p]) => { if (matches(query, p.title)) push('Page', p.title, 'Go to page', key); });
   s.tasks.forEach(t => matches(query, t.title, t.project, t.notes) && push('Task', t.title, t.status === 'done' ? 'Done' : t.project || 'Task', 'tasks', t.id));
-  s.notes.forEach(n => matches(query, n.title, n.body, (n.tags || []).join(' ')) && push('Note', n.title || 'Untitled note', (n.tags || []).join(', '), 'notes', n.id));
+  s.notes.forEach(n => matches(query, n.title, n.body, (n.tags || []).join(' ')) && (n.journalDate ? push('Journal', String(n.body || n.title).replace(/[#*]/g, '').trim().slice(0, 60) || 'Mood', fmtDate(n.journalDate), 'journal', n.id) : push('Note', n.title || 'Untitled note', (n.tags || []).join(', '), 'notes', n.id)));
   s.books.forEach(b => matches(query, b.title, b.author) && push('Book', b.title, b.author, 'books', b.id));
   s.habits.forEach(h => matches(query, h.name, h.category) && push('Habit', h.name, h.category, 'habits', h.id));
   s.skills.forEach(k => matches(query, k.name, k.category) && push('Skill', k.name, k.category, 'skills', k.id));

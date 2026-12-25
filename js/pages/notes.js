@@ -1,7 +1,8 @@
 import { store } from '../store.js';
 import { html, raw, esc, icon, empty } from '../ui.js';
 import { matches, relDay, dateKey } from '../util.js';
-import { refresh, clearParams } from '../app.js';
+import { go, refresh, clearParams } from '../app.js';
+import { isEntry } from '../logic/journal.js';
 import { pageHeader, primaryButton, removeWithUndo } from './common.js';
 
 let selectedId = null;
@@ -53,7 +54,7 @@ function save(id, patch) {
   timer = setTimeout(flushSave, 400);
 }
 
-const isBlank = n => !String(n.title || '').trim() && !String(n.body || '').trim() && !(n.tags || []).length;
+const isBlank = n => !isEntry(n) && !String(n.title || '').trim() && !String(n.body || '').trim() && !(n.tags || []).length;
 
 /** Saves pending typing, then quietly deletes notes left with no title, text or tags (except `keepId`). */
 function dropBlankNotes(keepId = null) {
@@ -104,7 +105,7 @@ export default {
   leave() { dropBlankNotes(); },
   enter() { dropBlankNotes(); },
   render({ state }) {
-    const all = state.notes;
+    const all = state.notes.filter(n => !isEntry(n)); // the journal has its own page
     if (selectedId && !all.some(n => n.id === selectedId)) selectedId = null;
     const tags = [...new Set(all.flatMap(n => n.tags || []))].sort();
     const list = all
@@ -113,13 +114,12 @@ export default {
     const selected = all.find(n => n.id === selectedId);
 
     if (!all.length) {
-      return html`${pageHeader({ eyebrow: 'Journal', title: 'Notes', subtitle: 'Ideas, journal entries, meeting notes and anything worth keeping.' })}
-        ${empty({ iconName: 'note', title: 'Your notes live here', text: 'Write freely. Notes save as you type and support simple Markdown.', action: { id: 'new', label: 'Write your first note' } })}
-        <div class="center"><button class="btn" data-action="daily">${icon('calendar')} Start today's journal entry</button></div>`;
+      return html`${pageHeader({ eyebrow: 'Journal', title: 'Notes', subtitle: 'Ideas, lists, meeting notes and anything worth keeping.' })}
+        ${empty({ iconName: 'note', title: 'Your notes live here', text: 'Write freely. Notes save as you type and support simple Markdown.', action: { id: 'new', label: 'Write your first note' } })}`;
     }
 
     return html`
-      ${pageHeader({ eyebrow: 'Journal', title: 'Notes', subtitle: 'Ideas, journal entries, meeting notes and anything worth keeping.', actions: html`<button class="btn" data-action="daily">${icon('calendar')} Today's journal</button>${primaryButton('new', 'New note')}` })}
+      ${pageHeader({ eyebrow: 'Journal', title: 'Notes', subtitle: 'Ideas, lists, meeting notes and anything worth keeping.', actions: primaryButton('new', 'New note') })}
       <div class="notes-layout ${selected ? 'has-selection' : ''}">
         <aside class="notes-list panel">
           <label class="search-field">${icon('search')}<input type="search" placeholder="Search notes" value="${query}" data-input="search" data-focus-key="note-search" aria-label="Search notes"></label>
@@ -136,6 +136,7 @@ export default {
   },
   mount(root, { params }) {
     if (params.open) {
+      if (store.state.notes.some(n => n.id === params.open && isEntry(n))) { go('journal', { open: params.open }); return; }
       selectedId = params.open;
       clearParams();
       refresh();
@@ -143,13 +144,6 @@ export default {
   },
   actions: {
     new: () => newNote(),
-    daily: () => {
-      const today = dateKey();
-      const title = `Journal · ${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}`;
-      const existing = store.state.notes.find(n => n.journalDate === today);
-      if (existing) { dropBlankNotes(existing.id); selectedId = existing.id; refresh(); return; }
-      newNote({ title, journalDate: today, tags: ['journal'], body: '## Grateful for\n- \n\n## Today I will\n- [ ] \n\n## Notes\n' });
-    },
     select: el => { dropBlankNotes(el.dataset.id); selectedId = el.dataset.id; preview = false; refresh(); },
     back: () => { dropBlankNotes(); selectedId = null; refresh(); },
     search: el => { query = el.value; refresh(); },
