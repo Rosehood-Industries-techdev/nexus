@@ -588,6 +588,26 @@ dl.bills-sum dt { font-size: 14px; }
 .year-view i.now { box-shadow: 0 0 0 1.5px var(--text); }
 .habit-head h3 { flex: 1; min-width: 0; }
 
+/* ---------- Recipes and progress ---------- */
+.ri-rows { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.ri-row { display: grid; grid-template-columns: minmax(0, 1fr) 104px 34px; gap: 8px; align-items: center; }
+.ri-row input { width: 100%; min-width: 0; }
+.ri-grams { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.ri-grams input { color: var(--text); font-size: 14px; }
+.progress-view .stat-value { font-size: 18px; }
+.ri-known { grid-column: 1 / -1; margin: -4px 0 0; }
+.ri-values { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 8px; padding: 10px; border-radius: 10px; background: var(--surface-2); }
+.ri-values > .muted { grid-column: 1 / -1; }
+.ri-values label > span { display: block; margin-bottom: 4px; color: var(--muted); font-size: 12px; }
+.ri-row [hidden] { display: none; }
+.recipe-steps { margin: 0; white-space: pre-line; }
+.progress-view > .segmented { margin: 0 8px 12px 0; }
+.progress-view .line-chart { margin: 18px 0 8px; }
+.line-chart.scaled { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; }
+.line-scale { display: flex; flex-direction: column; justify-content: space-between; color: var(--faint); font-size: 11.5px; }
+.line-scale span:only-child { margin-block: auto; }
+.line-chart.scaled .line-axis { grid-column: 2; }
+
 /* ---------- Flashcards from a book ---------- */
 .book-cards { margin-top: 10px; }
 .made-card { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
@@ -984,6 +1004,7 @@ body:has(.training-head) .fab { display: none; }
   .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .area-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-2-1 { grid-template-columns: minmax(0, 1fr); }
+  .side-first > .stack { order: -1; }
 }
 @media (max-width: 860px) {
   .shell { grid-template-columns: minmax(0, 1fr); padding-left: var(--safe-left); }

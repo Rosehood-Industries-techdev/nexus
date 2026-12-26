@@ -91,6 +91,9 @@ export function musclesFor(name) {
   return [...known.get(text)];
 }
 
+/** The same for "Squat", "squats" and "Squat ", to follow one exercise over time. */
+export const exerciseKey = name => plain(name) || String(name || '').trim().toLowerCase();
+
 /** The name in what was typed or pasted: "Barbell Squat" from a link to its page, with or without [ ] around the name. */
 export function exerciseName(text) {
   const value = String(text || '').trim();

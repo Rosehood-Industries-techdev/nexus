@@ -96,6 +96,8 @@ export function sampleData(today = todayKey()) {
   for (let i = 0; i < 7; i += 1) s.waters.push({ date: day(-i), drinks: i ? Array.from({ length: 5 + ((i * 3) % 4) }, () => 250) : [250, 500] });
   for (let i = 0; i < 12; i += 1) s.weights.push({ date: day(-i * 5), weight: Math.round((78.6 - i * -0.25 - rnd() * 0.4) * 10) / 10 });
   s.weights.reverse();
+  s.foods = [['Chicken breast', 165, 31, 0, 3.6], ['Rice, dry', 360, 7, 79, 0.6], ['Coconut milk', 197, 2, 3, 20], ['Onion', 40, 1.1, 9, 0.1]].map(([name, calories, protein, carbs, fat]) => ({ name, per100: { calories, protein, carbs, fat } }));
+  s.recipes = [{ name: 'Chicken curry', servings: 4, cooked: null, steps: 'Fry the onion, brown the chicken, add the coconut milk and simmer for 20 minutes.\nServe with the rice.', items: [['Chicken breast', 600], ['Rice, dry', 300], ['Coconut milk', 400], ['Onion', 150]].map(([name, grams]) => ({ name, grams, per100: s.foods.find(f => f.name === name).per100 })) }];
   s.records = [
     { name: '5 km run', value: '24:10', unit: 'min', date: day(-20) },
     { name: 'Plank hold', value: '3:05', unit: 'min', date: day(-8) },

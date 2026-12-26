@@ -2,6 +2,7 @@ import { store } from '../store.js';
 import { html, icon, empty, openForm } from '../ui.js';
 import { todayKey, fmtDate } from '../util.js';
 import { MUSCLES, bestLifts } from '../logic/fitness.js';
+import { openProgress } from './progress.js';
 import { pageHeader, primaryButton, panel, removeWithUndo, openFromParams } from './common.js';
 
 const fields = [
@@ -38,12 +39,12 @@ export default {
       ${lifts.length ? panel('Best lifts', html`<div class="table-wrap"><table class="table">
         <thead><tr><th>Exercise</th><th>Best set</th><th title="Estimated one-rep max">Est. 1RM</th><th>Muscle</th><th>Date</th></tr></thead>
         <tbody>${lifts.map((l, i) => html`<tr>
-          <td>${i < 3 ? html`<span class="medal m${i + 1}">${icon('trophy')}</span>` : ''}${l.name}</td>
+          <td>${i < 3 ? html`<span class="medal m${i + 1}">${icon('trophy')}</span>` : ''}<button class="link" data-action="progress" data-name="${l.name}">${l.name}</button></td>
           <td>${l.weight} ${unit} × ${l.reps}</td>
           <td><strong>${l.e1rm} ${unit}</strong></td>
           <td class="muted">${l.muscles.map(m => MUSCLES[m]).filter(Boolean).join(', ') || '–'}</td>
           <td class="muted">${fmtDate(l.date)}</td></tr>`)}</tbody>
-      </table></div><p class="muted small">Estimated one-rep max uses the Epley formula: weight × (1 + reps ÷ 30).</p>`) : ''}
+      </table></div><p class="muted small">Estimated one-rep max uses the Epley formula: weight × (1 + reps ÷ 30). Tap an exercise for its chart.</p>`) : ''}
       ${panel('Other records', manual.length ? html`<div class="card-grid">${manual.map(r => html`<article class="card record">
           <div class="card-top"><h3><button class="link" data-action="edit" data-id="${r.id}">${r.name}</button></h3><button class="icon-btn" data-action="edit" data-id="${r.id}" aria-label="Edit ${r.name}">${icon('edit')}</button></div>
           <p class="record-value">${r.value}<span>${r.unit || ''}</span></p>
@@ -52,6 +53,7 @@ export default {
   },
   mount(root, { params }) { openFromParams(params, 'records', edit); },
   actions: {
+    progress: el => { openProgress(el.dataset.name); },
     add: () => edit(),
     edit: el => edit(store.find('records', el.dataset.id)),
   },

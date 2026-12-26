@@ -5,8 +5,12 @@ import { MUSCLES, workoutVolume, workoutSets } from '../logic/fitness.js';
 import { EXERCISE_NAMES, exerciseName, inRounds, musclesFor, musclesOf, ownChoices } from '../logic/exercises.js';
 import { DEFAULT_REST, planFrom, startTraining } from '../logic/training.js';
 import { openPlans } from './ideas.js';
+import { openProgress, progressPanel } from './progress.js';
 import { trainingActions, trainingView } from './training.js';
+import { refresh } from '../app.js';
 import { pageHeader, primaryButton, stat, panel, removeWithUndo, openFromParams } from './common.js';
+
+let allProgress = false;
 
 const baseFields = [
   { name: 'name', label: 'Workout name', required: true, placeholder: 'e.g. Upper body' },
@@ -150,6 +154,7 @@ const plansPanel = plans => panel('Plans', plans.length ? html`<ul class="plain-
 
 export default {
   title: 'Workouts',
+  enter() { allProgress = false; },
   render({ state }) {
     const unit = state.settings.weightUnit;
     if (state.training) return trainingView(state.training, unit);
@@ -176,14 +181,19 @@ export default {
         ${stat('Time this week', `${sum(thisWeek, w => w.duration)} min`)}
         ${stat('All workouts', workouts.length, workouts[0] ? `Last: ${relDay(workouts[0].date)}` : '')}
       </div>
-      <div class="grid-2-1">
+      <div class="grid-2-1 side-first">
         ${panel('History', html`<ul class="workout-list">${workouts.slice(0, 50).map(w => row(w, unit))}</ul>`)}
-        ${panel('Last 8 weeks', barChart(weeks, [{ key: 'sets', label: 'Sets', cls: 's1' }], { height: 160 }), { sub: 'Working sets per week' })}
+        <div class="stack">
+          ${progressPanel(state.workouts, unit, allProgress)}
+          ${panel('Last 8 weeks', barChart(weeks, [{ key: 'sets', label: 'Sets', cls: 's1' }], { height: 160 }), { sub: 'Working sets per week' })}
+        </div>
       </div>`;
   },
   mount(root, { params }) { if (!store.state.training) openFromParams(params, 'workouts', w => edit(w)); },
   actions: {
     ...trainingActions,
+    progress: el => { openProgress(el.dataset.name); },
+    'all-progress': () => { allProgress = !allProgress; refresh(); },
     'ready-plans': () => { openPlans(); },
     'plan-new': () => edit(null, null, true),
     'plan-edit': el => edit(store.find('plans', el.dataset.id), null, true),

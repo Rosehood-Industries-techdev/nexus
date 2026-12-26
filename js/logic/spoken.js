@@ -5,6 +5,7 @@ import { addDays, dateKey } from '../util.js';
 import { countOn, goalOf, isQuit, setCount, setDone } from './habits.js';
 import { entryFor, saveEntry } from './journal.js';
 import { foodNamed, portionOf } from './meals.js';
+import { recipePortion } from './recipes.js';
 import { categoryList } from './money.js';
 import { readWhen, taskFrom, taskLines } from './note-tasks.js';
 import { categoryFinder, SKIP } from './statement.js';
@@ -128,7 +129,7 @@ function water(text, glass) {
 }
 
 const MEALS = { breakfast: 'breakfast', brunch: 'breakfast', lunch: 'lunch', dinner: 'dinner', supper: 'dinner', 'a snack': 'snack', snack: 'snack' };
-function meal(text, foods, hour, after) {
+function meal(text, foods, hour, after, recipes = []) {
   let rest = text;
   let type = null;
   let calories = null;
@@ -140,14 +141,19 @@ function meal(text, foods, hour, after) {
   let name = rest.replace(LEAD, '').slice(verb ? verb[0].length : 0).trim();
   let grams = null;
   name = name.replace(new RegExp(`^${NUM} ?(?:g|grams?) (?:of )?`, 'i'), (_, n) => { grams = value(n); return ''; });
-  name = tidy(name.replace(/^(?:some|the|my|a|an)\s+/i, ''));
+  let servings = 1;
+  const counted = name.match(new RegExp(`^(?:${NUM}|an?) ?(?:servings?|portions?|plates?|bowls?|helpings?) of (?:the |my )?(.+)$`, 'i'));
+  const recipe = foodNamed(recipes, tidy(counted ? counted[2] : name.replace(/^(?:some|the|my|a|an)\s+/i, '')));
+  if (recipe && counted?.[1]) servings = value(counted[1]);
+  name = recipe ? recipe.name : tidy(name.replace(/^(?:some|the|my|a|an)\s+/i, ''));
   if (!name || name.length > 80) return null;
   const known = foodNamed(foods, name);
   // "I had a long day" is not food: "had" needs the meal, the calories or a food Nexus knows.
-  if (verb && /had/i.test(verb[1]) && !type && !calories && !known) return null;
+  if (verb && /had/i.test(verb[1]) && !type && !calories && !known && !recipe) return null;
   const said = !!type;
   type ||= hour < 11 ? 'breakfast' : hour < 15 ? 'lunch' : hour < 21 ? 'dinner' : 'snack';
-  const portion = known?.per100 && grams ? { ...portionOf(known.per100, grams), grams, per100: known.per100 } : { calories, protein: null, carbs: null, fat: null, grams: null, per100: null };
+  const portion = recipe && !calories && (!grams || recipe.cooked) ? recipePortion(recipe, foods, grams ? { grams } : { servings })
+    : known?.per100 && grams ? { ...portionOf(known.per100, grams), grams, per100: known.per100 } : { calories, protein: null, carbs: null, fat: null, grams: null, per100: null };
   return { kind: 'meal', name: known?.name || name, type, said, ...portion };
 }
 
@@ -214,7 +220,7 @@ function readPart(said, about, carried, after) {
   const { day, rest, night } = pastDay(digits(text), today);
   const s = state.settings;
   const found = sleep(rest) || weight(rest, s.weightUnit) || water(rest.replace(ME, m => (/had/i.test(m) ? 'had ' : '')), s.waterGlass) || money(rest)
-    || meal(rest, state.foods, now.getHours(), after) || habit(rest, state.habits) || workout(rest) || mood(said) || mood(rest);
+    || meal(rest, state.foods, now.getHours(), after, state.recipes) || habit(rest, state.habits) || workout(rest) || mood(said) || mood(rest);
   // A night belongs to the day you wake up.
   if (found) return { ...found, day: found.kind === 'sleep' && night ? today : day || carried || today, text: said, dayless: !day };
   return { ...(plainTask(text, now) || { kind: 'unknown' }), text: said };
@@ -297,7 +303,7 @@ export function saveSpoken(store, entries) {
     else if (e.kind === 'expense' || e.kind === 'income') store.add('transactions', { type: e.kind, amount: e.amount, category: e.category, note: e.note, date: e.day, photos: [] }, quiet);
     else if (e.kind === 'water') addWater(store, e.day, e.ml);
     else if (e.kind === 'weight') store.add('weights', { date: e.day, weight: e.weight, bodyFat: null, note: '' }, quiet);
-    else if (e.kind === 'meal') store.add('meals', { name: e.name, type: e.type, date: e.day, calories: e.calories, protein: e.protein, carbs: e.carbs, fat: e.fat, grams: e.grams, per100: e.per100 }, quiet);
+    else if (e.kind === 'meal') store.add('meals', { name: e.name, type: e.type, date: e.day, calories: e.calories, protein: e.protein, carbs: e.carbs, fat: e.fat, grams: e.grams, per100: e.per100, ...(e.servings && { servings: e.servings }) }, quiet);
     else if (e.kind === 'workout') store.add('workouts', { name: e.name, date: e.day, duration: e.duration, notes: e.notes, exercises: [] }, quiet);
     else if (e.kind === 'note') store.add('notes', { title: '', body: e.body, tags: [], pinned: false }, quiet);
     else if (e.kind === 'mood') saveEntry(store, e.day, { mood: e.mood }, quiet);

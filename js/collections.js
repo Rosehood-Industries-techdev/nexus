@@ -2,6 +2,6 @@
 export const COLLECTIONS = [
   'books', 'skills', 'languages', 'certificates',
   'cards', 'notes', 'tasks', 'habits',
-  'workouts', 'meals', 'foods', 'records', 'weights', 'sleeps', 'waters', 'plans',
+  'workouts', 'meals', 'foods', 'recipes', 'records', 'weights', 'sleeps', 'waters', 'plans',
   'transactions', 'budgets', 'bankRules', 'goals', 'sessions',
 ];

@@ -274,7 +274,7 @@ export function barChart(rows, series, { height = 180, format = v => v } = {}) {
 }
 
 /** Simple line chart for a single series of { label, value } points. */
-export function lineChart(points, { height = 160, format = v => v } = {}) {
+export function lineChart(points, { height = 160, format = v => v, scale = false, dots = true } = {}) {
   if (points.length < 2) return html`<p class="muted small">Add at least two entries to see a trend.</p>`;
   const w = 600;
   const values = points.map(p => p.value);
@@ -282,13 +282,14 @@ export function lineChart(points, { height = 160, format = v => v } = {}) {
   const max = Math.max(...values);
   const span = max - min || 1;
   const pad = 12;
-  const xy = points.map((p, i) => [pad + (i / (points.length - 1)) * (w - pad * 2), pad + (1 - (p.value - min) / span) * (height - pad * 2)]);
+  const xy = points.map((p, i) => [pad + (i / (points.length - 1)) * (w - pad * 2), pad + (max === min ? 0.5 : 1 - (p.value - min) / span) * (height - pad * 2)]);
   const d = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
-  return html`<div class="line-chart">
+  return html`<div class="line-chart ${scale ? 'scaled' : ''}">
+    ${scale ? html`<div class="line-scale" style="height:${height}px" aria-hidden="true"><span>${format(max)}</span>${max === min ? '' : html`<span>${format(min)}</span>`}</div>` : ''}
     <svg viewBox="0 0 ${w} ${height}" preserveAspectRatio="none" style="height:${height}px" role="img" aria-label="Trend from ${format(values[0])} to ${format(values.at(-1))}">
       <path d="${d} L${xy.at(-1)[0]},${height} L${xy[0][0]},${height} Z" class="line-area"/>
       <path d="${d}" class="line-path" vector-effect="non-scaling-stroke"/>
-      ${xy.map(([x, y], i) => html`<circle cx="${x}" cy="${y}" r="3.5" class="line-dot"><title>${points[i].label}: ${format(points[i].value)}</title></circle>`)}
+      ${!dots ? '' : xy.map(([x, y], i) => html`<circle cx="${x}" cy="${y}" r="3.5" class="line-dot"><title>${points[i].label}: ${format(points[i].value)}</title></circle>`)}
     </svg>
     <div class="line-axis"><span>${points[0].label}</span><span>${points.at(-1).label}</span></div>
   </div>`;

@@ -11,6 +11,9 @@ export const NEWS = [
     'Photos in your journal: take one or pick it from your gallery. They come back in "On this day" and are part of your backups.',
     'Flashcards from your book notes: Nexus suggests them, and you check each one before it is added.',
     'A whole year of a habit on one screen. Tap the calendar next to a habit.',
+    'Recipes, under Meals: add the ingredients once, and Nexus works out one serving. Log it with a tap, or say "I had a bowl of chicken curry".',
+    'Workout progress: tap an exercise under Workouts or Records to see its chart, your best and how far you have come.',
+    'Health week: sleep, workouts, food, water and weight of a week on one page, next to the week before.',
   ] },
   { version: '1.1.18', items: [
     'Say or write a whole plan in a note, like "Wednesday maths and a workout, Thursday a reading". Nexus splits it into small tasks on the right days.',

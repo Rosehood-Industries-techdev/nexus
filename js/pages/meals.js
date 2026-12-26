@@ -1,12 +1,13 @@
 import { store } from '../store.js';
 import { html, icon, openForm, readForm, fieldError, bar, barChart, toast } from '../ui.js';
-import { todayKey, addDays, parseKey, relDay, fmtNumber, pct } from '../util.js';
+import { todayKey, addDays, parseKey, relDay, fmtNumber, pct, plural } from '../util.js';
 import { mealTotals } from '../logic/fitness.js';
 import { NUTRIENTS, foodNamed, portionOf, rememberFood, shown, toPer100 } from '../logic/meals.js';
 import { MOST_AT_ONCE, addWater, fmtWater, undoWater, waterOn, waterWeek } from '../logic/water.js';
 import { canRemind, turnOnReminders } from '../reminders.js';
 import { refresh } from '../app.js';
-import { pageHeader, primaryButton, panel, removeWithUndo } from './common.js';
+import { pageHeader, primaryButton, panel, removeWithUndo, openFromParams } from './common.js';
+import { editRecipe, logRecipe, recipesPanel } from './recipes.js';
 
 const TYPES = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' };
 let day = null;
@@ -34,9 +35,9 @@ function guessType() {
 /** What is typed in the form as a meal: totals for the day, and the values per 100 g if they are known. */
 function readMeal({ mode, grams, per, energy, calories, protein, carbs, fat, ...rest }) {
   const typed = { calories, protein, carbs, fat };
-  if (mode === 'total') return { ...rest, ...portionOf(toPer100(typed, { energy }), 100), grams: null, per100: null };
+  if (mode === 'total') return { ...rest, ...portionOf(toPer100(typed, { energy }), 100), grams: null, per100: null, servings: null };
   const per100 = toPer100(typed, { per, energy });
-  return { ...rest, ...portionOf(per100, grams), grams, per100 };
+  return { ...rest, ...portionOf(per100, grams), grams, per100, servings: null };
 }
 
 function edit(meal, defaults = {}) {
@@ -162,6 +163,8 @@ const macro = (label, value, target, unit) => html`<div class="macro">
   ${target ? bar(pct(value, target), { tone: value > target * 1.1 ? 'warn' : '' }) : ''}
 </div>`;
 
+const eatRecipe = recipe => { logRecipe(recipe, { date: day || todayKey(), type: guessType(), types: TYPES }); };
+
 export default {
   title: 'Meals',
   // Coming back to Meals always starts on today, so a new meal is never logged on a day viewed earlier.
@@ -193,7 +196,7 @@ export default {
             if (!items.length) return '';
             return html`<h3 class="group-title">${label}</h3><ul class="plain-list">${items.map(m => html`<li>
               <button class="link" data-action="edit" data-id="${m.id}">${m.name}</button>
-              <span class="muted small">${m.grams ? `${fmtNumber(m.grams)} g · ` : ''}${m.calories ? `${fmtNumber(m.calories)} kcal` : ''}${m.protein ? ` · ${m.protein} g protein` : ''}</span></li>`)}</ul>`;
+              <span class="muted small">${m.grams ? `${fmtNumber(m.grams)} g · ` : m.servings ? `${plural(m.servings, 'serving')} · ` : ''}${m.calories ? `${fmtNumber(m.calories)} kcal` : ''}${m.protein ? ` · ${m.protein} g protein` : ''}</span></li>`)}</ul>`;
           })}`
           : html`<div class="empty compact"><div class="empty-icon">${icon('meal')}</div><p>Nothing logged ${current === today ? 'today' : 'this day'}.</p><button class="btn primary" data-action="add">${icon('plus')} Log a meal</button></div>`)}
         <div class="stack">
@@ -204,13 +207,18 @@ export default {
             ${macro('Carbs', totals.carbs, 0, 'g')}
             ${macro('Fat', totals.fat, 0, 'g')}
             <p class="muted small">Change your targets in Settings.</p>`)}
+          ${recipesPanel(state.recipes, state.foods)}
           ${recent.length ? panel('Log again', html`<div class="chips">${recent.map(m => html`<button class="chip btn-chip" data-action="again" data-id="${m.id}">${icon('plus')} ${m.name}</button>`)}</div>`) : ''}
           ${foods.length ? panel('Your foods', html`<ul class="plain-list compact">${(allFoods ? foods : foods.slice(0, 6)).map(f => html`<li><button class="link food" data-action="eat" data-id="${f.id}">${f.name}<span class="muted small">${[f.per100.calories !== null && `${fmtNumber(f.per100.calories)} kcal`, f.per100.protein !== null && `${shown(f.per100).protein} g protein`].filter(Boolean).join(' · ')}</span></button><button class="icon-btn" data-action="food" data-id="${f.id}" aria-label="Edit ${f.name}">${icon('edit')}</button></li>`)}</ul>${foods.length > 6 ? html`<button class="link small" data-action="all-foods">${allFoods ? 'Show fewer' : `Show all ${foods.length}`}</button>` : ''}`, { sub: 'Per 100 g. Tap one to log it.' }) : ''}
         </div>
       </div>
       ${panel('Last 7 days', barChart(week, [{ key: 'calories', label: 'Calories', cls: 's1' }], { height: 150, format: v => `${fmtNumber(v)} kcal` }), { sub: calorieTarget ? `Target ${fmtNumber(calorieTarget)} kcal a day` : '' })}`;
   },
+  mount(root, { params }) { openFromParams(params, 'recipes', eatRecipe); },
   actions: {
+    'recipe-new': () => { editRecipe(); },
+    'recipe-edit': el => { editRecipe(store.find('recipes', el.dataset.id)); },
+    'recipe-log': el => eatRecipe(store.find('recipes', el.dataset.id)),
     water: el => addWater(store, day || todayKey(), el.dataset.ml),
     'water-other': () => { logWater(day || todayKey()); },
     'water-remind': () => { store.setSettings({ waterReminders: true }); turnOnReminders(); toast('Nexus will only remind you when you are behind. You can change this in Settings.', { timeout: 7000 }); },

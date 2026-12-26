@@ -47,4 +47,11 @@ export function openFromParams(params, collection, fn) {
   if (item) setTimeout(() => fn(item), 0);
 }
 
+/** "0.4 more than the week before", or nothing if there is nothing to compare with. */
+export function weekChange(now, before, show, least) {
+  if (now === null || before === null) return '';
+  const d = now - before;
+  return Math.abs(d) < least ? 'same as the week before' : `${show(Math.abs(d))} ${d > 0 ? 'more' : 'less'} than the week before`;
+}
+
 export const stars = rating => html`<span class="stars" aria-label="${rating || 0} out of 5">${[1, 2, 3, 4, 5].map(i => icon('star', i <= (rating || 0) ? 'on' : ''))}</span>`;

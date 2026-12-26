@@ -70,6 +70,8 @@ export function fmtMoney(amount, currency = 'USD') {
   }
 }
 export const fmtNumber = n => new Intl.NumberFormat().format(Math.round(Number(n) || 0));
+/** The same with up to two decimals, for weights like 72.5. */
+export const fmtExact = n => new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(Number(n) || 0);
 export function fmtMinutes(minutes) {
   const m = Math.round(Number(minutes) || 0);
   if (m < 60) return `${m}m`;

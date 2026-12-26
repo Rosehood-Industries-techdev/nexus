@@ -5,19 +5,14 @@ import { hasAnything, patterns, reviewWeek, weekReview } from '../logic/review.j
 import { MOODS } from '../logic/journal.js';
 import { fmtHours } from '../logic/sleep.js';
 import { go, refresh } from '../app.js';
-import { pageHeader, panel, stat } from './common.js';
+import { pageHeader, panel, stat, weekChange as change } from './common.js';
+import { showHealthWeek } from './healthweek.js';
 
 let week = null; // Monday of the week shown; null = the one worth looking at now
 const thisWeek = () => weekStart(todayKey());
 const shownWeek = () => week || reviewWeek() || thisWeek();
 
 const score = v => v.toLocaleString(undefined, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
-/** "0.4 more than the week before", or nothing if there is nothing to compare with. */
-function change(now, before, show, least) {
-  if (now === null || before === null) return '';
-  const d = now - before;
-  return Math.abs(d) < least ? 'same as the week before' : `${show(Math.abs(d))} ${d > 0 ? 'more' : 'less'} than the week before`;
-}
 
 const PATTERNS = {
   'sleep-mood': p => ['moon', `After ${fmtHours(p.split)} of sleep or more, your mood is ${score(p.a)} out of 5 on average. After shorter nights it is ${score(p.b)}.`],
@@ -66,7 +61,7 @@ export default {
         </div>
         ${panel('Day by day', html`<div class="table-wrap"><table class="week-grid">
           <thead><tr><td></td>${r.days.map(d => html`<th scope="col" class="${d.date === today ? 'today' : ''}">${parseKey(d.date).toLocaleDateString(undefined, { weekday: 'narrow' })}<small>${Number(d.date.slice(8))}</small></th>`)}</tr></thead>
-          <tbody>${ROWS.map(([label, cell]) => html`<tr><th scope="row">${label}</th>${r.days.map(d => html`<td class="${d.date === today ? 'today' : ''}">${d.ahead ? '' : cell(d) || html`<span class="none">·</span>`}</td>`)}</tr>`)}</tbody></table></div>`)}`
+          <tbody>${ROWS.map(([label, cell]) => html`<tr><th scope="row">${label}</th>${r.days.map(d => html`<td class="${d.date === today ? 'today' : ''}">${d.ahead ? '' : cell(d) || html`<span class="none">·</span>`}</td>`)}</tr>`)}</tbody></table></div>`, { foot: html`<button class="btn sm ideas-link" data-action="health">${icon('heart')} Sleep, food and training in this week</button>` })}`
     : panel('', html`<p class="muted">Nothing was logged ${running ? 'this week yet' : 'in this week'}. Tap a mood, log your sleep or tick off a habit, and it shows here.</p>`)}
       ${panel('What goes together', found.length ? html`<ul class="pattern-list">${found.map(p => { const [name, text] = PATTERNS[p.id](p); return html`<li>${icon(name)}<div>${text}<span class="muted small goal-sub">From ${p.days} days</span></div></li>`; })}</ul>
           <p class="muted small">These happened together in the last 90 days. That does not have to mean one causes the other.</p>`
@@ -82,6 +77,7 @@ export default {
     prev: () => { week = addDays(shownWeek(), -7); refresh(); },
     next: () => { week = addDays(shownWeek(), 7); refresh(); },
     now: () => { week = thisWeek(); refresh(); },
+    health: () => showHealthWeek(shownWeek()),
     write: () => { go('journal'); setTimeout(() => document.getElementById('journal-body')?.focus(), 50); },
   },
 };
