@@ -1,5 +1,7 @@
+import { musclesOf } from './exercises.js';
+
 // Workout plans and the workout that is going on now.
-// `state.training`: { planId, name, startedAt, rest, restUntil, exercises: [{ name, muscle, last, sets: [{ weight, reps, done }] }] }
+// `state.training`: { planId, name, startedAt, rest, restUntil, exercises: [{ name, muscle, muscles, last, sets: [{ weight, reps, done }] }] }
 const n = v => Number(v) || 0;
 const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 export const DEFAULT_REST = 90; // seconds
@@ -19,7 +21,7 @@ export function startTraining(plan, workouts, now = Date.now()) {
     exercises: (plan.exercises || []).map(e => {
       const last = lastTime(workouts, e.name);
       const before = (last?.groups || []).flatMap(g => Array.from({ length: g.sets }, () => ({ weight: g.weight, reps: g.reps })));
-      return { name: e.name, muscle: e.muscle, last,
+      return { name: e.name, muscle: e.muscle, muscles: musclesOf(e), last,
         sets: Array.from({ length: Math.max(1, n(e.sets)) }, (_, i) => ({ ...(before[i] || before.at(-1) || { weight: n(e.weight), reps: n(e.reps) }), done: false })) };
     }),
   };
@@ -49,7 +51,7 @@ export function toWorkout(training, date, now = Date.now()) {
     for (const s of e.sets.filter(x => x.done)) {
       const last = groups.at(-1);
       if (last && last.reps === n(s.reps) && last.weight === n(s.weight)) last.sets += 1;
-      else groups.push({ name: e.name, muscle: e.muscle, sets: 1, reps: n(s.reps), weight: n(s.weight) });
+      else groups.push({ name: e.name, muscle: e.muscle, muscles: musclesOf(e), sets: 1, reps: n(s.reps), weight: n(s.weight) });
     }
     return groups;
   });
@@ -63,7 +65,7 @@ export function planFrom(workout) {
   for (const e of workout.exercises || []) {
     const known = lines.find(l => same(l.name, e.name));
     if (known) known.sets += n(e.sets);
-    else lines.push({ name: e.name, muscle: e.muscle, sets: n(e.sets), reps: n(e.reps), weight: n(e.weight) });
+    else lines.push({ name: e.name, muscle: e.muscle, muscles: musclesOf(e), sets: n(e.sets), reps: n(e.reps), weight: n(e.weight) });
   }
   return { name: workout.name, rest: DEFAULT_REST, exercises: lines };
 }

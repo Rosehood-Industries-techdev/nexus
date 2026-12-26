@@ -2,6 +2,7 @@ import { store } from '../store.js';
 import { html, icon, openForm, lineChart } from '../ui.js';
 import { todayKey, addDays, fmtDate, relDay } from '../util.js';
 import { MUSCLES, muscleLoad } from '../logic/fitness.js';
+import { musclesOf } from '../logic/exercises.js';
 import { bodyMap } from '../bodymap.js';
 import { refresh } from '../app.js';
 import { pageHeader, primaryButton, stat, panel, segmented, removeWithUndo } from './common.js';
@@ -32,7 +33,7 @@ function muscleDetail(state, days) {
   const from = addDays(todayKey(), -(days - 1));
   const hits = state.workouts
     .filter(w => w.date >= from)
-    .flatMap(w => (w.exercises || []).filter(e => e.muscle === selected).map(e => ({ ...e, date: w.date })))
+    .flatMap(w => (w.exercises || []).filter(e => musclesOf(e).includes(selected)).map(e => ({ ...e, date: w.date })))
     .sort((a, b) => b.date.localeCompare(a.date));
   return html`<h3 class="detail-title">${MUSCLES[selected]}</h3>
     ${hits.length ? html`<ul class="plain-list">${hits.map(e => html`<li><span>${e.name}</span><span class="muted small">${e.sets}×${e.reps}${e.weight ? ` @ ${e.weight}` : ''} · ${relDay(e.date)}</span></li>`)}</ul>`

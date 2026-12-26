@@ -732,6 +732,9 @@ body:has(.round) .fab { display: none; }
 .ex-head { margin: 18px 0 6px; color: var(--faint); font-size: 12px; font-weight: 600; }
 .ex-rows { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
 .ex-row input, .ex-row select { width: 100%; min-width: 0; }
+.ex-muscles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.ex-muscles select { flex: 1 1 110px; width: auto; height: 34px; min-height: 0; padding-top: 0; padding-bottom: 0; font-size: 13px; }
+.ex-hint { margin: 16px 0 0; }
 .ex-field { display: block; min-width: 0; }
 .ex-field span { display: none; }
 .tx-cat { display: none; }
@@ -951,7 +954,8 @@ body:has(.training-head) .fab { display: none; }
   .st-months :is(th, td) { padding-inline: 4px; }
   .st-months :is(th, td):nth-child(2) { display: none; }
   .ex-row { grid-template-columns: 1fr 1fr 1fr 34px; padding: 10px; border-radius: 10px; background: var(--surface-2); }
-  .ex-row [name="ex-name"], .ex-row [name="ex-muscle"] { grid-column: span 2; }
+  .ex-row [name="ex-name"], .ex-muscles { grid-column: 1 / -1; }
+  .ex-muscles .btn-chip { height: 36px; }
   .level-hero { flex-direction: column; text-align: center; }
   .level-hero .bar { margin: 0 auto; width: 100%; }
   .setting input:not([type=file]), .setting select { width: 100%; }

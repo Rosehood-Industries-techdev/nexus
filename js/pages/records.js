@@ -41,7 +41,7 @@ export default {
           <td>${i < 3 ? html`<span class="medal m${i + 1}">${icon('trophy')}</span>` : ''}${l.name}</td>
           <td>${l.weight} ${unit} × ${l.reps}</td>
           <td><strong>${l.e1rm} ${unit}</strong></td>
-          <td class="muted">${MUSCLES[l.muscle] || '–'}</td>
+          <td class="muted">${l.muscles.map(m => MUSCLES[m]).filter(Boolean).join(', ') || '–'}</td>
           <td class="muted">${fmtDate(l.date)}</td></tr>`)}</tbody>
       </table></div><p class="muted small">Estimated one-rep max uses the Epley formula: weight × (1 + reps ÷ 30).</p>`) : ''}
       ${panel('Other records', manual.length ? html`<div class="card-grid">${manual.map(r => html`<article class="card record">

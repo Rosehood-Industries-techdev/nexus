@@ -1,22 +1,11 @@
 // Training rules: volume, muscle load for the body map, and personal bests found in workouts.
 import { addDays, todayKey } from '../util.js';
+import { musclesOf } from './exercises.js';
 
 export const MUSCLES = {
   chest: 'Chest', shoulders: 'Shoulders', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms',
   abs: 'Abs', obliques: 'Obliques', traps: 'Traps', lats: 'Lats', lowerBack: 'Lower back',
   glutes: 'Glutes', quads: 'Quads', hamstrings: 'Hamstrings', calves: 'Calves', cardio: 'Cardio',
-};
-
-/** Common exercises and the muscle they mainly train, used to prefill the workout form. */
-export const EXERCISES = {
-  'Bench press': 'chest', 'Incline dumbbell press': 'chest', 'Push-up': 'chest', 'Chest fly': 'chest',
-  'Overhead press': 'shoulders', 'Lateral raise': 'shoulders', 'Face pull': 'shoulders',
-  'Barbell curl': 'biceps', 'Hammer curl': 'biceps', 'Triceps pushdown': 'triceps', 'Dips': 'triceps', 'Skull crusher': 'triceps',
-  'Wrist curl': 'forearms', 'Plank': 'abs', 'Crunch': 'abs', 'Hanging leg raise': 'abs', 'Russian twist': 'obliques',
-  'Shrug': 'traps', 'Pull-up': 'lats', 'Lat pulldown': 'lats', 'Barbell row': 'lats', 'Seated row': 'lats',
-  'Deadlift': 'lowerBack', 'Back extension': 'lowerBack', 'Hip thrust': 'glutes', 'Squat': 'quads', 'Leg press': 'quads',
-  'Lunge': 'quads', 'Leg extension': 'quads', 'Romanian deadlift': 'hamstrings', 'Leg curl': 'hamstrings',
-  'Calf raise': 'calves', 'Running': 'cardio', 'Cycling': 'cardio', 'Rowing': 'cardio',
 };
 
 const n = v => Number(v) || 0;
@@ -55,7 +44,7 @@ export function muscleLoad(workouts, days = 7, today = todayKey()) {
   const sets = Object.fromEntries(Object.keys(MUSCLES).map(m => [m, 0]));
   for (const w of workouts) {
     if (!w.date || w.date < from || w.date > today) continue;
-    for (const ex of w.exercises || []) if (ex.muscle in sets) sets[ex.muscle] += n(ex.sets);
+    for (const ex of w.exercises || []) for (const m of musclesOf(ex)) if (m in sets) sets[m] += n(ex.sets);
   }
   // About 10–20 weekly sets per muscle is a typical productive range; scale to the period.
   const full = 16 * (days / 7);
@@ -70,7 +59,7 @@ export function bestLifts(workouts) {
       if (!ex.name || n(ex.weight) <= 0) continue;
       const e1rm = estimate1RM(ex.weight, ex.reps);
       const key = ex.name.trim().toLowerCase();
-      if (!best[key] || e1rm > best[key].e1rm) best[key] = { name: ex.name.trim(), weight: n(ex.weight), reps: n(ex.reps), e1rm, date: w.date, muscle: ex.muscle };
+      if (!best[key] || e1rm > best[key].e1rm) best[key] = { name: ex.name.trim(), weight: n(ex.weight), reps: n(ex.reps), e1rm, date: w.date, muscles: musclesOf(ex) };
     }
   }
   return Object.values(best).sort((a, b) => b.e1rm - a.e1rm);

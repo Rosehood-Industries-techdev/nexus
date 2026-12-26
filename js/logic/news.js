@@ -4,6 +4,7 @@ import { isNewer } from './updates.js';
 
 export const NEWS = [
   { version: '1.1.14', items: [
+    'Workouts: type an exercise or paste a link to one, and Nexus fills in the muscles. An exercise can now train more than one.',
     'Photos of slips are now part of the automatic backups.',
     'Fixed: importing a backup could do nothing after you chose the file.',
     'After an update, Home shows what is new. You can read it again in Settings, under Updates.',

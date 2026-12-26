@@ -1,7 +1,8 @@
 import { store } from '../store.js';
 import { html, icon, empty, openDialog, formFields, readForm, barChart, toast } from '../ui.js';
 import { todayKey, addDays, weekStart, fmtDate, relDay, fmtNumber, sum, plural } from '../util.js';
-import { MUSCLES, EXERCISES, workoutVolume, workoutSets } from '../logic/fitness.js';
+import { MUSCLES, workoutVolume, workoutSets } from '../logic/fitness.js';
+import { EXERCISE_NAMES, exerciseName, musclesFor, musclesOf, ownChoices } from '../logic/exercises.js';
 import { DEFAULT_REST, planFrom, startTraining } from '../logic/training.js';
 import { trainingActions, trainingView } from './training.js';
 import { pageHeader, primaryButton, stat, panel, removeWithUndo, openFromParams } from './common.js';
@@ -19,11 +20,14 @@ const planFields = [
   { name: 'rest', label: 'Rest between sets (seconds)', type: 'number', min: 0, max: 900, half: true, hint: '0 for no rest timer.' },
 ];
 
-const muscleOptions = selected => Object.entries(MUSCLES).map(([k, v]) => html`<option value="${k}" ${k === selected ? 'selected' : ''}>${v}</option>`);
+/** The muscles of one exercise: tap one to remove it, or add one from the list. */
+const musclePicker = muscles => html`${muscles.map(m => html`<button type="button" class="chip btn-chip" data-muscle="${m}" aria-label="Remove ${MUSCLES[m]}">${MUSCLES[m]} ${icon('x')}</button>`)}
+  <select name="ex-add" aria-label="Add a muscle"><option value="">${muscles.length ? '+ Muscle' : 'Choose muscles'}</option>${Object.entries(MUSCLES).filter(([k]) => !muscles.includes(k)).map(([k, v]) => html`<option value="${k}">${v}</option>`)}</select>`;
+const pickedMuscles = row => [...row.querySelectorAll('[data-muscle]')].map(b => b.dataset.muscle);
 
 const exerciseRow = (ex = {}, unit = 'kg') => html`<div class="ex-row">
   <input name="ex-name" placeholder="Exercise" value="${ex.name || ''}" list="exercise-list" aria-label="Exercise name" required>
-  <select name="ex-muscle" aria-label="Main muscle">${muscleOptions(ex.muscle || 'chest')}</select>
+  <div class="ex-muscles" role="group" aria-label="Muscles">${musclePicker(musclesOf(ex).filter(m => MUSCLES[m]))}</div>
   <label class="ex-field"><span>Sets</span><input name="ex-sets" type="number" min="0" placeholder="Sets" value="${ex.sets ?? 3}" aria-label="Sets"></label>
   <label class="ex-field"><span>Reps</span><input name="ex-reps" type="number" min="0" placeholder="Reps" value="${ex.reps ?? 10}" aria-label="Reps"></label>
   <label class="ex-field"><span>${unit}</span><input name="ex-weight" type="number" min="0" step="any" placeholder="${unit}" value="${ex.weight ?? ''}" aria-label="Weight in ${unit}"></label>
@@ -44,10 +48,11 @@ function edit(workout, template, plan = false) {
     submitLabel: workout ? 'Save changes' : plan ? 'Save plan' : 'Save workout',
     body: html`
       ${formFields(formOf.filter(f => !f.more), values)}
-      <div class="ex-head"><span>Exercise</span><span>Muscle</span><span>Sets</span><span>Reps</span><span>${unit}</span><span></span></div>
+      <p class="muted small ex-hint">Type an exercise or paste a link to one. Nexus fills in the muscles.</p>
+      <div class="ex-head"><span>Exercise</span><span>Muscles</span><span>Sets</span><span>Reps</span><span>${unit}</span><span></span></div>
       <div class="ex-rows">${exercises.map(ex => exerciseRow(ex, unit))}</div>
       <button type="button" class="btn sm" data-add-row>${icon('plus')} Add exercise</button>
-      <datalist id="exercise-list">${Object.keys(EXERCISES).map(name => html`<option value="${name}"></option>`)}</datalist>
+      <datalist id="exercise-list">${EXERCISE_NAMES.map(name => html`<option value="${name}"></option>`)}</datalist>
       ${formFields(formOf.filter(f => f.more), values, { openMore: !!workout })}
       ${workout && !plan ? html`<button type="button" class="btn sm make-plan" data-close data-plan>${icon('pin')} Make a plan from this</button>` : ''}`,
     onOpen: dialog => {
@@ -60,13 +65,36 @@ function edit(workout, template, plan = false) {
       rows.addEventListener('click', event => {
         if (!event.target.closest('[data-remove-row]')) return;
         if (rows.children.length > 1) event.target.closest('.ex-row').remove();
-        else rows.querySelectorAll('input').forEach(i => { i.value = ''; });
+        else { rows.querySelectorAll('input').forEach(i => { i.value = ''; }); setMuscles(rows.firstElementChild, []); delete rows.firstElementChild.dataset.own; }
       });
-      // Picking a known exercise fills in its muscle.
+      // The name fills in the muscles, unless the user changed them on this line.
+      const own = ownChoices([...store.state.workouts, ...store.state.plans]);
+      const setMuscles = (line, muscles) => { line.querySelector('.ex-muscles').innerHTML = String(musclePicker(muscles)); };
+      const fill = (input, done) => {
+        const line = input.closest('.ex-row');
+        const pasted = input.value.length - (Number(input.dataset.length) || 0) > 8;
+        if ((done || pasted) && /https?:/i.test(input.value)) input.value = exerciseName(input.value);
+        input.dataset.length = input.value.length;
+        if (line.dataset.own) return;
+        const muscles = own.get(input.value.trim().toLowerCase()) || musclesFor(input.value);
+        if (muscles.join() !== pickedMuscles(line).join()) setMuscles(line, muscles);
+      };
+      rows.addEventListener('input', event => { if (event.target.name === 'ex-name') fill(event.target); });
       rows.addEventListener('change', event => {
-        if (event.target.name !== 'ex-name') return;
-        const muscle = EXERCISES[Object.keys(EXERCISES).find(k => k.toLowerCase() === event.target.value.trim().toLowerCase())];
-        if (muscle) event.target.closest('.ex-row').querySelector('[name="ex-muscle"]').value = muscle;
+        if (event.target.name === 'ex-name') fill(event.target, true);
+        if (event.target.name !== 'ex-add' || !event.target.value) return;
+        const line = event.target.closest('.ex-row');
+        line.dataset.own = 'yes';
+        setMuscles(line, [...pickedMuscles(line), event.target.value]);
+        line.querySelector('[name="ex-add"]').focus();
+      });
+      rows.addEventListener('click', event => {
+        const chip = event.target.closest('[data-muscle]');
+        if (!chip) return;
+        const line = chip.closest('.ex-row');
+        line.dataset.own = 'yes';
+        setMuscles(line, pickedMuscles(line).filter(m => m !== chip.dataset.muscle));
+        line.querySelector('[name="ex-add"]').focus();
       });
     },
     onSubmit: form => {
@@ -74,7 +102,8 @@ function edit(workout, template, plan = false) {
       if (plan) data.rest = data.rest ?? DEFAULT_REST;
       data.exercises = [...form.querySelectorAll('.ex-row')].map(row => {
         const get = n => row.querySelector(`[name="ex-${n}"]`).value;
-        return { name: get('name').trim(), muscle: get('muscle'), sets: Number(get('sets')) || 0, reps: Number(get('reps')) || 0, weight: Number(get('weight')) || 0 };
+        const muscles = pickedMuscles(row);
+        return { name: exerciseName(get('name')), muscle: muscles[0] || '', muscles, sets: Number(get('sets')) || 0, reps: Number(get('reps')) || 0, weight: Number(get('weight')) || 0 };
       }).filter(ex => ex.name);
       workout ? store.update(name, workout.id, data) : store.add(name, data);
       if (plan && !workout) toast('Plan saved. Tap Start when you train.');
@@ -86,7 +115,7 @@ function edit(workout, template, plan = false) {
 export const addWorkout = () => edit();
 
 function row(w, unit) {
-  const muscles = [...new Set((w.exercises || []).map(e => MUSCLES[e.muscle]).filter(Boolean))];
+  const muscles = [...new Set((w.exercises || []).flatMap(musclesOf).map(m => MUSCLES[m]).filter(Boolean))];
   return html`<li class="workout">
     <div class="workout-date"><strong>${new Date(`${w.date}T00:00`).getDate()}</strong><span>${new Date(`${w.date}T00:00`).toLocaleDateString(undefined, { month: 'short' })}</span></div>
     <div class="workout-main">
@@ -123,7 +152,7 @@ export default {
 
     if (!workouts.length) {
       return html`${pageHeader({ eyebrow: 'Health', title: 'Workouts', subtitle: 'Log sessions, track volume and see which muscles you are training.' })}
-        ${empty({ iconName: 'dumbbell', title: 'Log your first workout', text: 'Add the exercises, sets, reps and weight. Nexus fills in the muscle for common lifts.', action: { id: 'add', label: 'Log a workout' } })}${plansPanel(state.plans)}`;
+        ${empty({ iconName: 'dumbbell', title: 'Log your first workout', text: 'Add the exercises, sets, reps and weight. Nexus fills in the muscles for you.', action: { id: 'add', label: 'Log a workout' } })}${plansPanel(state.plans)}`;
     }
 
     return html`
