@@ -105,6 +105,14 @@ The debug build is signed with a different key. When moving from it to a release
 | `js/sample.js` | Example data (Settings → Load example data) |
 | `css/app.css` | The whole design system: tokens, layout, components, responsive rules |
 
+## Legal
+
+- [Terms of Use](TERMS.md)
+- [Privacy Policy](PRIVACY.md)
+- [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+The first two are drafts until `[DEVELOPER NAME]`, `[CONTACT EMAIL]` and `[DATE]` are filled in. Update the privacy policy whenever Nexus gets a new permission or goes online for anything new, and the notices when a library is added or updated.
+
 ## Credits
 
 The muscle map's outlines come from [MuscleMap](https://github.com/melihcolpan/MuscleMap) by Melih Colpan, under the MIT License. Its copyright and licence notice are kept at the top of `js/bodymap-data.js`; keep them there if you change or regenerate that file.
