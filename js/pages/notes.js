@@ -1,9 +1,12 @@
 import { store } from '../store.js';
-import { html, raw, esc, icon, empty } from '../ui.js';
-import { matches, relDay, dateKey } from '../util.js';
+import { html, raw, esc, icon, empty, toast } from '../ui.js';
+import { matches, relDay, dateKey, daysBetween, todayKey, fmtDate, fmtTime } from '../util.js';
 import { go, refresh, clearParams } from '../app.js';
 import { canSpeak, endVoice, toggleVoice } from '../voice.js';
 import { isEntry } from '../logic/journal.js';
+import { compareNote, oldLinks, tickLines } from '../logic/note-tasks.js';
+import { completeTask, reopenTask } from '../logic/tasks.js';
+import { canRemind, reminderSaved } from '../reminders.js';
 import { pageHeader, primaryButton, removeWithUndo } from './common.js';
 
 let selectedId = null;
@@ -64,14 +67,79 @@ function dropBlankNotes(keepId = null) {
   store.state.notes.filter(n => n.id !== keepId && isBlank(n)).forEach(n => store.remove('notes', n.id, { silent: true }));
 }
 
+// Task lines in the open note as last compared with the task list (see logic/note-tasks.js).
+let links = [];
+
+/** Opens a note, with its checklist ticked as in the task list. */
+function openNote(id) {
+  selectedId = id;
+  const n = store.find('notes', id);
+  if (!n) return;
+  links = n.taskLinks || oldLinks(n.body);
+  const ticked = tickLines(n.body, links, store.state.tasks);
+  if (ticked.body === n.body) return;
+  links = ticked.links;
+  store.update('notes', id, { body: ticked.body, taskLinks: links }, { silent: true });
+}
+
+/** Adds the tasks written in the open note to the task list. Done when the user leaves the note, so half a line never becomes a task. */
+function takeTasks() {
+  flushSave();
+  const n = store.find('notes', selectedId);
+  if (!n) return;
+  const found = compareNote(links, n.body);
+  if (JSON.stringify(found.links) === JSON.stringify(links)) return;
+  const quiet = { silent: true };
+  const open = id => store.find('tasks', id)?.status === 'todo';
+  for (const { link, task } of found.add) link.id = store.add('tasks', { ...task, priority: 'medium', status: 'todo', subtasks: [], notes: '' }, quiet).id;
+  for (const { id, patch } of found.change) if (open(id)) store.update('tasks', id, patch, quiet);
+  for (const id of found.finish) if (open(id)) completeTask(store, id);
+  for (const id of found.reopen) if (store.find('tasks', id)?.status === 'done') reopenTask(store, id);
+  links = found.links;
+  store.update('notes', n.id, { taskLinks: links });
+  tellAdded(found.add.map(a => a.task), found.change.map(c => c.patch).filter(p => p.remindAt));
+}
+
+function tellAdded(added, changed) {
+  const [first] = [...added, ...changed];
+  if (!first || document.hidden) return;
+  const away = daysBetween(todayKey(), first.due);
+  const day = away === 0 ? '' : away < 7 ? `${relDay(first.due).toLowerCase()} ` : `${fmtDate(first.due)} `;
+  const when = canRemind ? ` Reminder ${day}at ${fmtTime(first.remindAt)}.` : '';
+  if (added.length) toast(added.length === 1 ? `Added to Tasks: ${first.title}.${when}` : `Added ${added.length} tasks from your note${canRemind ? ', each with a reminder' : ''}.`, { timeout: 6000, actionLabel: 'View', onAction: () => go('tasks') });
+  reminderSaved(first.remindAt, first.due);
+}
+
+document.addEventListener('visibilitychange', () => { if (document.hidden && document.querySelector('.note-editor')) takeTasks(); });
+
 const speak = () => toggleVoice('.note-body');
+/** Leaves the open note: takes its tasks, then tidies up. */
+function closeNote(keepId) {
+  endVoice();
+  takeTasks();
+  dropBlankNotes(keepId);
+}
+
+/** Makes the line with the cursor a checklist line, or starts a new one below it if it is one already. */
+function startTaskLine(box) {
+  const text = box.value;
+  const start = text.lastIndexOf('\n', box.selectionStart - 1) + 1;
+  const end = text.indexOf('\n', start) < 0 ? text.length : text.indexOf('\n', start);
+  const line = text.slice(start, end);
+  const isTask = /^\s*-\s\[[ x]\]/i.test(line);
+  const next = isTask ? `${line}\n- [ ] ` : `- [ ] ${line.replace(/^\s*(?:[-*]\s+)?/, '')}`;
+  box.setRangeText(next, start, end, 'end');
+  box.focus();
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
 /** A new note that starts by listening. */
 export const voiceNote = () => { newNote(); setTimeout(speak, 100); };
 
 export function newNote(template = {}) {
-  dropBlankNotes();
-  const note = store.add('notes', { title: '', body: '', tags: [], pinned: false, ...template });
-  selectedId = note.id;
+  closeNote();
+  const note = store.add('notes', { title: '', body: '', tags: [], pinned: false, taskLinks: [], ...template });
+  openNote(note.id);
   preview = false;
   refresh();
   setTimeout(() => document.getElementById('note-title')?.focus(), 0);
@@ -100,6 +168,7 @@ function editor(n) {
     </div>
     <input id="note-title" class="note-title" placeholder="Untitled note" value="${n.title}" data-input="edit" data-field="title" aria-label="Note title">
     <input class="note-tags" placeholder="Add tags, separated by commas" value="${(n.tags || []).join(', ')}" data-change="tags" aria-label="Tags">
+    ${preview ? '' : html`<div class="note-task"><button class="btn sm" data-action="task">${icon('check')} Add a task</button><span class="muted small">Goes to Tasks${canRemind ? ', with a reminder' : ''}</span></div>`}
     ${preview
       ? html`<div class="note-preview prose">${raw(renderMarkdown(n.body) || '<p class="muted">Nothing to preview yet.</p>')}</div>`
       : html`<textarea class="note-body" placeholder="Start writing… Markdown works: # heading, **bold**, - list, - [ ] checklist" data-input="edit" data-field="body" aria-label="Note text">${n.body}</textarea>`}
@@ -108,9 +177,10 @@ function editor(n) {
 
 export default {
   title: 'Notes',
+  // Saved tasks redraw the page, so on the way out they wait until the next page is there.
   // A note started but never written in is not kept: tidy up on the way out and on the way back in.
-  leave() { dropBlankNotes(); },
-  enter() { dropBlankNotes(); },
+  leave() { dropBlankNotes(); setTimeout(takeTasks, 0); },
+  enter() { dropBlankNotes(); if (selectedId) openNote(selectedId); },
   render({ state }) {
     const all = state.notes.filter(n => !isEntry(n)); // the journal has its own page
     if (selectedId && !all.some(n => n.id === selectedId)) selectedId = null;
@@ -144,21 +214,23 @@ export default {
   mount(root, { params }) {
     if (params.open) {
       if (store.state.notes.some(n => n.id === params.open && isEntry(n))) { go('journal', { open: params.open }); return; }
-      selectedId = params.open;
+      if (selectedId) closeNote(params.open);
+      openNote(params.open);
       clearParams();
       refresh();
     }
   },
   actions: {
     new: () => newNote(),
-    select: el => { dropBlankNotes(el.dataset.id); selectedId = el.dataset.id; preview = false; refresh(); },
-    back: () => { dropBlankNotes(); selectedId = null; refresh(); },
+    select: el => { closeNote(el.dataset.id); openNote(el.dataset.id); preview = false; refresh(); },
+    back: () => { closeNote(); selectedId = null; refresh(); },
     search: el => { query = el.value; refresh(); },
     tag: el => { tagFilter = el.dataset.value; refresh(); },
     voice: () => { speak(); },
+    task: () => startTaskLine(document.querySelector('.note-body')),
     preview: () => {
       endVoice();
-      flushSave();
+      takeTasks();
       preview = !preview;
       refresh();
     },

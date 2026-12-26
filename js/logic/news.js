@@ -5,6 +5,7 @@ import { isNewer } from './updates.js';
 export const NEWS = [
   { version: '1.1.15', items: [
     'Voice typing: tap Speak in a note or your journal. Your phone turns it into text itself, so nothing you say goes online.',
+    'Tasks in notes: tap "Add a task", or write "Remind me to call Sam at 5pm". It lands in Tasks, with a reminder.',
     'Water: add a glass with one tap on Home or under Meals, and see how close you are to your goal.',
     'Boxing: punches, bag work, pads and sparring, in rounds. Start a round and Nexus times it, then your rest.',
     'Ready-made plans: a directory by workout and sport, from home and gym to boxing, running, soccer and rugby.',
