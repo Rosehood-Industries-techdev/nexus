@@ -15,7 +15,7 @@ export async function showPhoto(url) {
 }
 export async function openSlip(tx) {
   const urls = (await Promise.all((tx.photos || []).map(photoUrl))).filter(Boolean);
-  if (!urls.length) { toast('This photo is not on this device. A backup from "Save backup" or "Share backup" has it.', { timeout: 7000 }); return; }
+  if (!urls.length) { toast('This photo is not on this device. A backup file that was made with it can bring it back.', { timeout: 7000 }); return; }
   for (const url of urls) await showPhoto(url);
 }
 

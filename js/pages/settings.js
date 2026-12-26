@@ -54,6 +54,18 @@ function showNews() {
     onOpen: dialog => { dialog.querySelector('.btn[data-close]').textContent = 'Close'; dialog.querySelector('.dialog-body').scrollTop = 0; } });
 }
 
+/**
+ * Asks for a file. The input is not part of the page: choosing a file means leaving Nexus, which can start a backup or
+ * an update check, and those draw this page again. An input on the page would be gone by the time the file is chosen.
+ */
+let picker = null;
+const pickFile = () => new Promise(resolve => {
+  picker = Object.assign(document.createElement('input'), { type: 'file', accept: 'application/json,.json' });
+  picker.addEventListener('change', () => resolve(picker.files[0]));
+  picker.addEventListener('cancel', () => resolve(null));
+  picker.click();
+});
+
 const isEmpty = state => COLLECTIONS.every(k => !state[k].length);
 
 export default {
@@ -186,7 +198,8 @@ export default {
           ${isNative ? html`
           <p class="muted small">Nexus keeps everything on this phone, in the app's private storage. It works without internet, and none of your data is sent anywhere unless you choose a place for a copy below. Uninstalling the app deletes the data, so keep a copy outside this phone.</p>
           ${autoPanel(state)}
-          ${photoNote ? html`<p class="small st-warn">Photos of slips are not in the automatic backups, to keep those small. "Save backup" and "Share backup" do include them.</p>` : ''}
+          ${photoNote ? html`<p class="muted small">Your photos of slips are in the newest automatic backup, and in the copy outside this phone. With many photos, that copy is updated once a day to save mobile data.</p>` : ''}
+          ${s.autoBackup && Math.max(state.backup?.auto?.left || 0, state.backup?.copy?.left || 0) ? html`<p class="small st-warn">Your ${plural(Math.max(state.backup.auto?.left || 0, state.backup.copy?.left || 0), 'oldest photo', 'oldest photos')} of slips no longer fit in a backup. They are still on this phone.</p>` : ''}
           <div class="setting">
             <div><strong>Back up</strong><span class="muted small">Save an extra file in Documents/Nexus on this phone now${photoNote}.</span></div>
             <button class="btn" data-action="export">${icon('down')} Save backup</button>
@@ -206,7 +219,7 @@ export default {
           </div>` : ''}
           <div class="setting">
             <div><strong>Restore</strong><span class="muted small">Replace everything here with a Nexus backup file.</span></div>
-            <label class="btn file-btn">${icon('up')} Import backup<input type="file" accept="application/json,.json" data-change="import" hidden></label>
+            <button class="btn" data-action="import">${icon('up')} Import backup</button>
           </div>
           <div class="setting">
             <div><strong>Try it out</strong><span class="muted small">Fill Nexus with example books, habits, workouts and money so you can explore.</span></div>
@@ -277,9 +290,8 @@ export default {
     'lock-now': () => lockNow({ ask: false }),
     'scan-toggle': () => toggleScan(),
     'lock-after': el => store.setLock({ ...store.state.lock, after: Number(el.dataset.value) }),
-    import: async el => {
-      const file = el.files?.[0];
-      el.value = '';
+    import: async () => {
+      const file = await pickFile();
       if (!file) return;
       try {
         const data = JSON.parse(await file.text());

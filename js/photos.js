@@ -93,7 +93,7 @@ export async function deleteAllPhotos() {
   for (const id of await stored().catch(() => [])) await remove(id).catch(() => {});
 }
 
-/** The photos for a backup file, newest payments first: { photoFiles, left }, `left` being how many did not fit. */
+/** The photos for a backup file, newest payments first: { photoFiles, size, left }, `left` being how many did not fit. */
 export async function photosForBackup() {
   const ids = [...usedPhotos([...store.state.transactions].sort((a, b) => String(b.date).localeCompare(String(a.date))))];
   const photoFiles = {};
@@ -106,7 +106,7 @@ export async function photosForBackup() {
     size += data.length;
     photoFiles[id] = data;
   }
-  return { photoFiles, left };
+  return { photoFiles, size, left };
 }
 /** Puts the photos of a backup file back. */
 export async function restorePhotos(photoFiles) {

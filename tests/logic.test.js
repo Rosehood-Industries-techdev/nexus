@@ -13,7 +13,7 @@ import { createLock, pinMatches, waitAfter, secondsLeft, shouldLock } from '../j
 import { widgetData, applyTicks } from '../js/logic/widget.js';
 import { finishTimer } from '../js/logic/timer.js';
 import { isNewer, checkDue, updateToShow } from '../js/logic/updates.js';
-import { backupNudge, isDue, lostMuch, markOf, sortFiles } from '../js/logic/backup.js';
+import { backupNudge, copyWait, isDue, lostMuch, markOf, sortFiles } from '../js/logic/backup.js';
 import { sampleData } from '../js/sample.js';
 
 const T = '2026-12-16'; // a Wednesday
@@ -372,6 +372,9 @@ test('automatic backups: when, what to keep, and not replacing a good copy with 
   assert.equal(isDue(state(0), undefined, 'a', now), false, 'an empty app never replaces a backup');
   assert.equal(isDue(state(5, { examples: true }), undefined, 'a', now), false);
   assert.equal(isDue({ ...state(5), settings: { autoBackup: false } }, undefined, 'a', now), false);
+  const copy = photoBytes => ({ at: new Date(now - 5 * 3600000).toISOString(), mark: 'b', photoBytes });
+  const due = c => isDue(state(5), c, 'a', now, copyWait(c));
+  assert.deepEqual([due(copy()), due(copy(1e6)), due(copy(5e6))], [true, true, false], 'a big copy is not uploaded every hour');
   assert.equal(isDue(state(5), { at: ago(5), mark: 'a' }, 'a', now), false, 'nothing changed');
   assert.equal(isDue(state(5), { at: ago(0.5), mark: 'b' }, 'a', now), false, 'less than an hour ago');
   assert.equal(isDue(state(5), { at: ago(2), mark: 'b' }, 'a', now), true);

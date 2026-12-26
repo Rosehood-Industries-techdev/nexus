@@ -4,6 +4,8 @@ import { isNewer } from './updates.js';
 
 export const NEWS = [
   { version: '1.1.14', items: [
+    'Photos of slips are now part of the automatic backups.',
+    'Fixed: importing a backup could do nothing after you chose the file.',
     'After an update, Home shows what is new. You can read it again in Settings, under Updates.',
     'From the next update on, you can also see what a new version brings before you install it.',
   ] },

@@ -22,11 +22,14 @@ export function markOf({ exportedAt, ...data }) {
   return `${text.length}-${(hash >>> 0).toString(36)}`;
 }
 
-/** Is `last` ({ at, mark }) out of date? At most once an hour, and never for an empty app or the example data. */
-export function isDue(state, last, mark, now = Date.now()) {
+/** How long to wait before replacing the copy in the user's own place: with many photos it is a big upload each time. */
+export const copyWait = copy => (copy?.photoBytes > 2e6 ? DAY : HOUR);
+
+/** Is `last` ({ at, mark }) out of date? At most once per `wait`, and never for an empty app or the example data. */
+export function isDue(state, last, mark, now = Date.now(), wait = HOUR) {
   if (!state.settings.autoBackup || state.backup?.examples || !itemCount(state)) return false;
   const since = now - time(last?.at);
-  return mark !== last?.mark && (since >= HOUR || since < 0 || !!last?.error);
+  return mark !== last?.mark && (since >= wait || since < 0 || !!last?.error);
 }
 
 /** Has so much gone since the last copy that replacing it could lose data? Then the user decides. */

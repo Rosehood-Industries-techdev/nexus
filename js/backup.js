@@ -4,10 +4,10 @@ import { toast } from './ui.js';
 import { todayKey } from './util.js';
 import { photosForBackup, restorePhotos } from './photos.js';
 import { isNative, saveBackupToDevice, shareBackup, writeBackup, readBackup, deleteBackup, pickBackupPlace, writeBackupPlace, releaseBackupPlace, onLeaveApp } from './native.js';
-import { isDue, itemCount, lostMuch, markOf, sortFiles } from './logic/backup.js';
+import { usedPhotos } from './logic/photos.js';
+import { copyWait, isDue, itemCount, lostMuch, markOf, sortFiles } from './logic/backup.js';
 
 const backupName = () => `nexus-backup-${todayKey()}.json`;
-/** A backup made by hand also holds the photos of slips. The automatic ones do not, as they would grow by the day. */
 async function backupText() {
   const { photoFiles, left } = await photosForBackup();
   if (left) toast(`Your ${left} oldest photos of slips did not fit in this backup. Everything else is in it.`, { timeout: 9000 });
@@ -56,8 +56,25 @@ export async function shareBackupFile() {
 /* ---------- Automatic backups (phone app) ---------- */
 let running = null;
 let onChange = () => {};
+const withPhotos = (data, photoFiles) => JSON.stringify({ ...data, ...(Object.keys(photoFiles).length && { photoFiles }) }, null, 2);
+/** Data with photos counts as changed if its last backup was made without them. */
+const markWith = data => markOf(data) + (usedPhotos(data.transactions).size ? '-photos' : '');
 // Silent: the page is not redrawn, because someone may be typing in it.
 const note = patch => { store.setBackup(patch, { silent: true }); onChange(); };
+
+/**
+ * Only the newest daily file holds the photos, or seven days of them would fill the phone. Going back to an earlier day
+ * still works: photos stay in Nexus's own storage for longer than that, and openBackup() looks in the newest file.
+ */
+async function slimOlder(newest) {
+  for (const f of store.state.backup.files.filter(x => x.photos && x.path !== newest)) {
+    try {
+      const { photoFiles, ...data } = JSON.parse(await readBackup(f.path));
+      const path = await writeBackup(f.path, JSON.stringify(data, null, 2));
+      if (path) note({ files: store.state.backup.files.map(x => (x.path === f.path ? { ...x, path, photos: false } : x)) });
+    } catch { /* it stays as it is, and is tried again next time */ }
+  }
+}
 
 async function saveOnPhone(data, mark, { before = false } = {}) {
   const day = todayKey();
@@ -65,19 +82,23 @@ async function saveOnPhone(data, mark, { before = false } = {}) {
   const today = !before && files.find(f => f.day === day && !f.before);
   const wanted = today?.path || (before ? `Nexus/nexus-before-restore-${day}-${Date.now().toString(36)}.json` : `Nexus/nexus-auto-${day}.json`);
   const at = new Date().toISOString();
-  const path = await writeBackup(wanted, JSON.stringify(data, null, 2)).catch(() => null);
+  const { photoFiles, left } = before ? { photoFiles: {}, left: 0 } : await photosForBackup();
+  const photos = Object.keys(photoFiles).length > 0;
+  const path = await writeBackup(wanted, withPhotos(data, photoFiles)).catch(() => null);
   if (!path) { note({ auto: { ...store.state.backup?.auto, at, error: true } }); return false; }
-  const { keep, remove } = sortFiles([{ path, day, at, count: itemCount(data), ...(before ? { before } : {}) }, ...files.filter(f => f !== today)]);
-  note({ files: keep, ...(before ? {} : { auto: { at, mark } }) });
+  const { keep, remove } = sortFiles([{ path, day, at, count: itemCount(data), photos, ...(before ? { before } : {}) }, ...files.filter(f => f !== today)]);
+  note({ files: keep, ...(before ? {} : { auto: { at, mark, left } }) });
   for (const f of remove) await deleteBackup(f.path).catch(() => {}); // already gone
+  if (photos) await slimOlder(path);
   return true;
 }
 
 async function saveInPlace(data, mark) {
   const { copy } = store.state.backup;
   const at = new Date().toISOString();
-  let done = { at, mark, count: itemCount(data), error: null, paused: false };
-  try { await writeBackupPlace(copy.uri, JSON.stringify(data, null, 2)); } catch (error) { done = { error: error.message || 'The file could not be saved.' }; }
+  const { photoFiles, size, left } = await photosForBackup();
+  let done = { at, mark, count: itemCount(data), photoBytes: size, left, error: null, paused: false };
+  try { await writeBackupPlace(copy.uri, withPhotos(data, photoFiles)); } catch (error) { done = { error: error.message || 'The file could not be saved.' }; }
   if (store.state.backup?.copy?.uri === copy.uri) note({ copy: { ...copy, ...done } });
   return !done.error;
 }
@@ -88,10 +109,10 @@ function autoBackup({ force = false } = {}) {
   const now = force ? Infinity : Date.now(); // forced: do not wait for the hour to pass
   running = (async () => {
     const data = store.exportData();
-    const mark = markOf(data);
+    const mark = markWith(data);
     if (isDue(store.state, store.state.backup?.auto, mark, now)) await saveOnPhone(data, mark);
     const { copy } = store.state.backup || {};
-    if (!copy || !isDue(store.state, copy, mark, now)) return;
+    if (!copy || !isDue(store.state, copy, mark, now, copyWait(copy))) return;
     if (lostMuch(store.state, copy)) { if (!copy.paused) note({ copy: { ...copy, paused: true, error: `Nexus now holds much less than the copy in ${placeName(copy)}, so it was not replaced.` } }); return; }
     await saveInPlace(data, mark);
   })().catch(error => console.warn('Automatic backup failed:', error?.message || error)).finally(() => { running = null; });
@@ -130,7 +151,7 @@ export async function updatePlace() {
   const data = store.exportData();
   const { copy } = store.state.backup;
   store.setBackup({ copy: { ...copy, paused: false } });
-  const ok = await saveInPlace(data, markOf(data));
+  const ok = await saveInPlace(data, markWith(data));
   toast(ok ? `Copy saved in ${placeName(copy)}.` : store.state.backup.copy.error, { timeout: 6000 });
 }
 export async function forgetPlace() {
@@ -152,5 +173,11 @@ export async function restoreBackup(data) {
 export const openBackup = async file => {
   let text;
   try { text = await readBackup(file.path); } catch { throw new Error('That file is no longer on the phone.'); }
-  return JSON.parse(text);
+  const data = JSON.parse(text);
+  const newest = store.state.backup?.files?.find(f => f.photos && f.path !== file.path);
+  if (data.photoFiles || !newest || !Array.isArray(data.transactions)) return data;
+  const wanted = usedPhotos(data.transactions);
+  if (!wanted.size) return data;
+  const { photoFiles = {} } = await readBackup(newest.path).then(JSON.parse).catch(() => ({}));
+  return { ...data, photoFiles: Object.fromEntries(Object.entries(photoFiles).filter(([id]) => wanted.has(id))) };
 };
