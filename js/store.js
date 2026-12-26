@@ -27,6 +27,12 @@ export const DEFAULT_SETTINGS = {
   sleepTarget: 8,         // hours
   waterTarget: 2000,      // ml a day; 0 = no goal
   waterGlass: 250,        // ml, for the button that adds one glass
+  waterReminders: false,  // phone app: only when less was drunk than fits the time of day
+  waterFrom: '08:00',
+  waterUntil: '20:00',
+  checkIn: 'home',        // off | home (a card on Home) | remind (a notification too)
+  checkInAt: '20:00',
+  checkInDone: null,      // the last day that was closed or skipped
   reviewSeen: null,       // Monday of the last week looked back on
   readingGoal: null,      // { books, year }: books a year, starting that year
   billReminder: 2,        // days before a regular payment; 0 = off

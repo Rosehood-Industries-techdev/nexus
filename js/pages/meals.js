@@ -1,9 +1,10 @@
 import { store } from '../store.js';
-import { html, icon, openForm, readForm, fieldError, bar, barChart } from '../ui.js';
+import { html, icon, openForm, readForm, fieldError, bar, barChart, toast } from '../ui.js';
 import { todayKey, addDays, parseKey, relDay, fmtNumber, pct } from '../util.js';
 import { mealTotals } from '../logic/fitness.js';
 import { NUTRIENTS, foodNamed, portionOf, rememberFood, shown, toPer100 } from '../logic/meals.js';
 import { MOST_AT_ONCE, addWater, fmtWater, undoWater, waterOn, waterWeek } from '../logic/water.js';
+import { canRemind, turnOnReminders } from '../reminders.js';
 import { refresh } from '../app.js';
 import { pageHeader, primaryButton, panel, removeWithUndo } from './common.js';
 
@@ -149,6 +150,7 @@ function waterPanel(state, date) {
     ${goal ? bar(pct(ml, goal), { label: `${fmtWater(ml)} of ${fmtWater(goal)}` }) : ''}
     <div class="water-add"><button class="btn primary" data-action="water" data-ml="${glass}">${icon('drop')} ${fmtWater(glass)}</button>${glass === 500 ? '' : html`<button class="btn" data-action="water" data-ml="500">${icon('plus')} 500 ml</button>`}<button class="btn" data-action="water-other">Other</button></div>
     ${ml ? html`<button class="link small" data-action="water-undo">Take the last one off</button>` : ''}
+    ${canRemind && goal && !state.settings.waterReminders ? html`<button class="link small water-remind" data-action="water-remind">${icon('bell')} Remind me when I am behind</button>` : ''}
     ${week.some(d => d.ml) ? html`<h3 class="group-title">Last 7 days</h3>${barChart(week.map(d => ({ label: parseKey(d.date).toLocaleDateString(undefined, { weekday: 'short' }), ml: d.ml })), [{ key: 'ml', label: 'Water', cls: 's1' }], { height: 110, format: fmtWater })}` : ''}`,
   { sub: goal ? `Goal ${fmtWater(goal)} a day. Change it in Settings.` : '' });
 }
@@ -211,6 +213,7 @@ export default {
   actions: {
     water: el => addWater(store, day || todayKey(), el.dataset.ml),
     'water-other': () => { logWater(day || todayKey()); },
+    'water-remind': () => { store.setSettings({ waterReminders: true }); turnOnReminders(); toast('Nexus will only remind you when you are behind. You can change this in Settings.', { timeout: 7000 }); },
     'water-undo': () => undoWater(store, day || todayKey()),
     add: () => edit(),
     edit: el => edit(store.find('meals', el.dataset.id)),

@@ -89,7 +89,7 @@ export function alertText(a, money) {
   return `${money(a.left)} of ${money(a.limit)} left. ${a.perDay ? `That is ${money(a.perDay)} a day until the end of the month.` : ''}`;
 }
 /** Says so when the payment that was just saved uses up most of a budget. */
-function warn(before, category) {
+export function warnBudget(before, category) {
   const alert = crossed(before, store.state, category, todayKey());
   if (alert) toast(`${category}: ${alertText(alert, v => fmtMoney(v, store.state.settings.currency))}`, { timeout: 8000 });
 }
@@ -116,7 +116,7 @@ export function editTx(tx, defaults = {}) {
       const before = store.state;
       if (tx) store.update('transactions', tx.id, { ...data, photos });
       else store.add('transactions', { ...data, photos });
-      if (data.type === 'expense') warn(before, data.category);
+      if (data.type === 'expense') warnBudget(before, data.category);
       return undefined;
     },
     onDelete: tx ? () => removeWithUndo('transactions', tx.id, 'Transaction') : null,

@@ -3,6 +3,12 @@
 import { isNewer } from './updates.js';
 
 export const NEWS = [
+  { version: '1.1.19', items: [
+    'Tell Nexus: tap + on any page and say "I spent 50 on bread and slept seven hours". Nexus makes separate entries, and you check them before they are saved.',
+    'It works for money, meals, water, sleep, weight, workouts, habits, your mood, tasks, notes and your journal. You can type it too.',
+    'Evening check-in: close your day in about a minute with your mood, habits, tasks and a few words. Unfinished tasks move to tomorrow with one tap.',
+    'Water reminders that stay quiet while you keep up. Turn them on under Meals or in Settings.',
+  ] },
   { version: '1.1.18', items: [
     'Say or write a whole plan in a note, like "Wednesday maths and a workout, Thursday a reading". Nexus splits it into small tasks on the right days.',
     'You see the list first, and can change the words, the day and the reminder time before anything is added.',

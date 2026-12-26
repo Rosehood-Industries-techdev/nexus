@@ -26,3 +26,38 @@ export function undoWater(store, date) {
 }
 
 export const waterWeek = (waters, today) => Array.from({ length: 7 }, (_, i) => { const date = addDays(today, i - 6); return { date, ml: waterOn(waters, date) }; });
+
+/* ---------- Reminders ---------- */
+const CHECKS = [0.25, 0.5, 0.75, 0.9]; // parts of the waking day: spread out, and none right before bed
+const QUIET = 60; // minutes after a drink
+export const LEAST_DAY = 120; // minutes between the first and the last time
+const DAYS_AHEAD = 3; // then the phone goes quiet if Nexus is not used any more
+export const minutesOf = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+
+/**
+ * Reminders for the moments when less was drunk than fits the time of day: [{ day, time, ml, goal }].
+ * It is worked out again after every drink, so keeping up means hearing nothing.
+ */
+export function waterChecks({ waters, settings }, today, now = new Date()) {
+  const { waterTarget: goal, waterGlass: glass, waterFrom: from, waterUntil: until } = settings;
+  if (!settings.waterReminders || !goal || !(minutesOf(until) - minutesOf(from) >= LEAST_DAY)) return [];
+  const record = waters.find(w => w.date === today);
+  const last = record && (record.updatedAt || record.createdAt);
+  const list = [];
+  for (let i = 0; i < DAYS_AHEAD; i += 1) {
+    const day = addDays(today, i);
+    const ml = waterOn(waters, day);
+    for (const part of CHECKS) {
+      const at = Math.round((minutesOf(from) + part * (minutesOf(until) - minutesOf(from))) / 5) * 5;
+      if (ml > goal * part - glass / 2) continue;
+      const time = `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`;
+      if (!i && last) {
+        const moment = new Date(now);
+        moment.setHours(Math.floor(at / 60), at % 60, 0, 0);
+        if (moment - new Date(last) < QUIET * 60_000) continue; // also clears one that was answered with a drink
+      }
+      list.push({ day, time, ml, goal });
+    }
+  }
+  return list;
+}

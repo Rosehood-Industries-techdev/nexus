@@ -22,6 +22,7 @@ import certificates from './pages/certificates.js';
 import cards from './pages/cards.js';
 import journal from './pages/journal.js';
 import review from './pages/review.js';
+import checkin from './pages/checkin.js';
 import notes from './pages/notes.js';
 import tasks from './pages/tasks.js';
 import habits from './pages/habits.js';
@@ -38,12 +39,12 @@ import month from './pages/month.js';
 import leveling from './pages/leveling.js';
 import settings from './pages/settings.js';
 
-export const PAGES = { dashboard, books, skills, languages, certificates, cards, journal, review, notes, tasks, habits, workouts, body, meals, records, sleep, wealth, goals, payday, month, statements, leveling, settings };
+export const PAGES = { dashboard, books, skills, languages, certificates, cards, journal, review, checkin, notes, tasks, habits, workouts, body, meals, records, sleep, wealth, goals, payday, month, statements, leveling, settings };
 
 const NAV = [
   { page: 'dashboard', icon: 'home', label: 'Dashboard' },
   { group: 'Mind', items: [['books', 'book', 'Books'], ['skills', 'spark', 'Skills'], ['languages', 'globe', 'Languages'], ['cards', 'cards', 'Flashcards'], ['certificates', 'award', 'Certificates']] },
-  { group: 'Journal', items: [['journal', 'calendar', 'Journal'], ['notes', 'note', 'Notes'], ['tasks', 'check', 'Tasks'], ['habits', 'flame', 'Habits'], ['review', 'chart', 'Review']] },
+  { group: 'Journal', items: [['journal', 'calendar', 'Journal'], ['notes', 'note', 'Notes'], ['tasks', 'check', 'Tasks'], ['habits', 'flame', 'Habits'], ['review', 'chart', 'Review'], ['checkin', 'moon', 'Check-in']] },
   { group: 'Health', items: [['workouts', 'dumbbell', 'Workouts'], ['body', 'body', 'Body'], ['meals', 'meal', 'Meals'], ['sleep', 'moon', 'Sleep'], ['records', 'trophy', 'Records']] },
   { group: 'Progress', items: [['wealth', 'wallet', 'Wealth'], ['payday', 'calendar', 'Payday'], ['goals', 'target', 'Goals'], ['month', 'chart', 'Month'], ['statements', 'bank', 'Statements'], ['leveling', 'zap', 'Leveling']] },
 ];
@@ -322,7 +323,7 @@ function boot() {
   tick();
 
   handleBackButton({ closeDrawer });
-  startReminders({ go, statusChanged: () => { if (['settings', 'wealth'].includes(route.page) && !document.querySelector('dialog[open]')) render(); } });
+  startReminders({ go, statusChanged: () => { if (['settings', 'wealth', 'meals'].includes(route.page) && !document.querySelector('dialog[open]')) render(); } });
   startWidget();
   startShared(go);
   setTimeout(tidyPhotos, 8000);

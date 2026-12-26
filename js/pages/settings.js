@@ -4,6 +4,8 @@ import { newsBetween } from '../logic/news.js';
 import { todayKey, dateKey, relDay, plural } from '../util.js';
 import { backUp, shareBackupFile, saveFile, choosePlace, updatePlace, forgetPlace, placeName, restoreBackup, openBackup } from '../backup.js';
 import { canLock, canScan, toggleScan, choosePin, removePin, lockNow } from '../lock.js';
+import { LEAST_DAY, minutesOf } from '../logic/water.js';
+import { refresh } from '../app.js';
 import { LOCK_AFTER } from '../logic/lock.js';
 import { checkNow, checkedAt, installUpdate, newVersion, update } from '../updates.js';
 import { snoozeUntil } from '../logic/backup.js';
@@ -67,6 +69,12 @@ const pickFile = () => new Promise(resolve => {
 });
 
 const isEmpty = state => COLLECTIONS.every(k => !state[k].length);
+
+function waterDay(patch) {
+  const { waterFrom, waterUntil } = { ...store.state.settings, ...patch };
+  if (minutesOf(waterUntil) - minutesOf(waterFrom) < LEAST_DAY) { toast('Leave at least two hours between the two times.'); refresh(); return; }
+  store.setSettings(patch);
+}
 
 export default {
   title: 'Settings',
@@ -135,6 +143,16 @@ export default {
             <div class="panel-actions">${state.money.categories[type].map(c => html`<button class="btn sm" data-action="category-edit" data-type="${type}" data-name="${c}">${c}</button>`)}<button class="btn sm" data-action="category-add" data-type="${type}" aria-label="Add a category for ${label.toLowerCase()}">${icon('plus')} Add</button></div>
           </div>`)}`, { sub: 'Used next to the ones Nexus already has.' })}
 
+        ${panel('Evening check-in', html`
+          <div class="setting">
+            <div><strong>Ask how my day was</strong><span class="muted small">One short page for your mood, habits, tasks and a few words.</span></div>
+            ${segmented('check-in', { off: 'Off', home: 'On Home', ...(canRemind && { remind: 'Remind me' }) }, s.checkIn, 'Evening check-in')}
+          </div>
+          ${s.checkIn === 'off' ? '' : html`<div class="setting">
+            <label for="s-checkin"><strong>From</strong></label>
+            <input id="s-checkin" type="time" value="${s.checkInAt}" data-change="checkInAt">
+          </div>`}`)}
+
         ${canRemind ? panel('Reminders', html`
           <div class="setting">
             <div><strong>Notifications</strong><span class="muted small">For tasks and habits with a reminder time, and the money reminders below. Your phone shows them, with no internet needed.</span></div>
@@ -156,6 +174,14 @@ export default {
             <label for="s-money-time"><strong>Time for money reminders</strong><span class="muted small">For regular payments and new statements.</span></label>
             <input id="s-money-time" type="time" value="${s.moneyRemindAt}" data-change="moneyRemindAt">
           </div>
+          <div class="setting">
+            <div><strong>Water</strong><span class="muted small">${s.waterTarget ? 'Up to four a day, and only when you are behind on your goal.' : 'Set a water goal above first.'}</span></div>
+            ${segmented('water-reminders', { off: 'Off', on: 'When behind' }, s.waterReminders ? 'on' : 'off', 'Remind me to drink water')}
+          </div>
+          ${s.waterReminders ? html`<div class="setting">
+            <div><strong>Your day</strong><span class="muted small">Water reminders stay between these times.</span></div>
+            <div class="time-pair"><input type="time" value="${s.waterFrom}" data-change="waterFrom" aria-label="Water reminders from"><span>to</span><input type="time" value="${s.waterUntil}" data-change="waterUntil" aria-label="Water reminders until"></div>
+          </div>` : ''}
           <p class="muted small">Reminders are set 30 days ahead each time you open Nexus.</p>`) : ''}
 
         ${isNative ? panel('Home screen widgets', html`
@@ -264,6 +290,11 @@ export default {
     'bill-reminder': el => store.setSettings({ billReminder: Number(el.dataset.value) }),
     'statement-reminder': el => store.setSettings({ statementReminder: el.dataset.value === 'on' }),
     moneyRemindAt: el => store.setSettings({ moneyRemindAt: el.value || '09:00' }),
+    'water-reminders': el => { const on = el.dataset.value === 'on'; store.setSettings({ waterReminders: on }); if (on) turnOnReminders(); },
+    waterFrom: el => waterDay({ waterFrom: el.value || '08:00' }),
+    waterUntil: el => waterDay({ waterUntil: el.value || '20:00' }),
+    'check-in': el => { store.setSettings({ checkIn: el.dataset.value }); if (el.dataset.value === 'remind') turnOnReminders(); },
+    checkInAt: el => store.setSettings({ checkInAt: el.value || '20:00' }),
     'category-add': el => askCategory(el.dataset.type),
     'category-edit': el => editCategory(el.dataset.type, el.dataset.name),
     'reminders-exact': () => allowExactReminders(),

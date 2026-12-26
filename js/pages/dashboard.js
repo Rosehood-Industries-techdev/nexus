@@ -15,6 +15,8 @@ import { logSleep } from './sleep.js';
 import { RESTED, fmtHours } from '../logic/sleep.js';
 import { addWater, fmtWater, waterOn } from '../logic/water.js';
 import { ideaActions, taskSuggestions } from './ideas.js';
+import { openSay } from './say.js';
+import { canSpeak } from '../voice.js';
 import { backUp } from '../backup.js';
 import { freshNews, installUpdate, newsSeen, update, updateLater, updateNotice } from '../updates.js';
 import { isNative } from '../native.js';
@@ -24,6 +26,7 @@ import { setsDone, setsLeft } from '../logic/training.js';
 import { alertMark, newAlerts, paydayNudge } from '../logic/budgets.js';
 import { monthNudge } from '../logic/month.js';
 import { alertText } from './wealth.js';
+import { checkinDue } from '../logic/checkin.js';
 import { reviewNudge } from '../logic/review.js';
 import { dueCards } from '../logic/cards.js';
 import { stat, panel, segmented } from './common.js';
@@ -182,6 +185,7 @@ export default {
       ${updatePanel()}${newsPanel()}${backupPanel(state)}
       ${statementPanel(state)}
       ${moneyPanels(state)}
+      ${checkinDue(state) ? html`<section class="panel nudge">${icon('moon')}<div><strong>How was your day?</strong><p class="muted small">Mood, habits, tasks and a few words. It takes about a minute.</p></div><div class="panel-actions"><button class="btn primary sm" data-action="go" data-page="checkin">Check in</button><button class="btn sm" data-action="checkin-skip">Not today</button></div></section>` : ''}
       ${reviewNudge(state) ? html`<section class="panel nudge">${icon('chart')}<div><strong>Look back on your week</strong><p class="muted small">Mood, sleep, habits, workouts and focus on one page.</p></div><button class="btn primary sm" data-action="go" data-page="review">Open</button></section>` : ''}
       ${state.training ? html`<section class="panel nudge">${icon('dumbbell')}<div><strong>${state.training.name} is going on</strong><p class="muted small">${setsDone(state.training)} of ${plural(setsDone(state.training) + setsLeft(state.training), 'set')} done.</p></div><button class="btn primary sm" data-action="go" data-page="workouts">Continue</button></section>` : ''}
       ${gettingStarted(state)}
@@ -195,7 +199,7 @@ export default {
 
       <div class="dash-grid">
         ${panel('Today', html`
-          <div class="quick-add"><button class="icon-btn" data-action="quick" aria-label="Add this task">${icon('plus')}</button><input type="text" enterkeyhint="done" placeholder="Add a task for today" data-enter="quick" data-focus-key="dash-task" aria-label="Add a task for today"></div>
+          <div class="quick-add"><button class="icon-btn" data-action="quick" aria-label="Add this task">${icon('plus')}</button><input type="text" enterkeyhint="done" placeholder="Add a task for today" data-enter="quick" data-focus-key="dash-task" aria-label="Add a task for today">${canSpeak ? html`<button class="icon-btn say" data-action="say" aria-label="Tell Nexus what you did">${icon('mic')}</button>` : ''}</div>
           ${dueTasks.length ? html`<ul class="task-list">${dueTasks.slice(0, 6).map(t => taskRow(t, { compact: true }))}</ul>` : doneToday ? html`<p class="muted small pad">Everything for today is done.</p>` : taskSuggestions(state)}
           ${dueTasks.length > 6 ? html`<button class="link small" data-action="go" data-page="tasks">See all ${dueTasks.length} tasks</button>` : ''}`,
           { cls: 'span-2', action: html`<button class="btn sm" data-action="go" data-page="tasks">Open tasks</button>` })}
@@ -237,6 +241,8 @@ export default {
   },
   actions: {
     go: el => go(el.dataset.page),
+    'checkin-skip': () => { store.setSettings({ checkInDone: todayKey() }); },
+    say: () => { openSay(); },
     quick: el => {
       const input = el.closest('.quick-add').querySelector('input');
       input.focus(); // keeps the keyboard up for the next one

@@ -10,10 +10,12 @@ export const canSpeak = isNative;
 let now = null; // { box, partial, at }: the text box being filled, by its selector
 let starting = false;
 let waiting = null;
+const done = []; // who waits for the last words
 
 const bar = () => document.getElementById('voice');
 function paint(text, ending = false) {
-  if (!bar()) document.body.insertAdjacentHTML('beforeend', String(html`<div id="voice" class="voice" role="status"><span class="voice-dot" aria-hidden="true"></span><p></p><button class="btn sm danger">${icon('stop')} Stop</button></div>`));
+  // An open dialog covers the page, so it has a place of its own for the bar.
+  if (!bar()) (document.querySelector('dialog[open] [data-voice-place]') || document.body).insertAdjacentHTML('beforeend', String(html`<div id="voice" class="voice" role="status"><span class="voice-dot" aria-hidden="true"></span><p></p><button class="btn sm danger">${icon('stop')} Stop</button></div>`));
   bar().querySelector('p').textContent = text || 'Listening…';
   bar().querySelector('button').disabled = ending;
   bar().querySelector('button').onclick = stopVoice;
@@ -36,6 +38,7 @@ function finish() {
   if (now?.partial) write(now.partial); // words Android had heard but not yet confirmed
   now = null;
   bar()?.remove();
+  done.splice(0).forEach(tell => tell());
 }
 
 /** Stops, and waits a moment for the last words. */
@@ -46,6 +49,8 @@ export function stopVoice() {
   clearTimeout(waiting);
   waiting = setTimeout(() => { Voice.cancel().catch(() => {}); finish(); }, 6000); // Android gives up after four
 }
+/** Stops, and resolves once the last words are written. */
+export const voiceDone = () => (now ? new Promise(tell => { done.push(tell); stopVoice(); }) : Promise.resolve());
 /** Stops at once, before another note or page is shown, so nothing lands in the wrong place. */
 export function endVoice() {
   if (!now) return;

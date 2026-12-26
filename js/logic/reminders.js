@@ -6,6 +6,8 @@ import { regularPayments } from './insights.js';
 import { nextStatement } from './bills.js';
 import { isDone, isDueToday } from './habits.js';
 import { endRound } from './training.js';
+import { fmtWater, waterChecks } from './water.js';
+import { checkinDays } from './checkin.js';
 
 export const REMINDER_DAYS = 30;
 export const REMINDER_LIMIT = 300; // Android allows an app 500 waiting alarms
@@ -62,6 +64,13 @@ function roundNotices(training) {
   return [{ id: reminderId('round', until), page: 'workouts', title: 'Time is up', body: after.restUntil ? 'Time to rest' : training.name, at: new Date(until) }, ...restNotice({ training: after })];
 }
 
+const waterNotices = (state, today, now) => waterChecks(state, today, now).map(c => ({
+  id: reminderId('water', `${c.day} ${c.time}`), day: c.day, time: c.time, page: 'meals', title: 'Time for some water',
+  body: c.ml ? `You are at ${fmtWater(c.ml)} of ${fmtWater(c.goal)}. A glass now helps you catch up.` : 'A glass now is a good start.',
+}));
+const checkinNotices = (state, today) => checkinDays(state, today).map(day => ({ id: reminderId('checkin', day), day, time: state.settings.checkInAt, page: 'checkin', title: 'How was your day?', body: 'Your evening check-in takes about a minute.' }));
+const timedNotices = (state, today, now) => [...waterNotices(state, today, now), ...checkinNotices(state, today)].filter(n => isTime(n.time));
+
 /** Reminders still to come, soonest first. */
 export function upcomingReminders(state, now = new Date()) {
   const list = [];
@@ -82,6 +91,10 @@ export function upcomingReminders(state, now = new Date()) {
     const at = momentOf(day, moneyTime(state.settings));
     if (at > now) list.push({ id, page, title, body, at });
   }
+  for (const { id, day, time, page, title, body } of timedNotices(state, today, now)) {
+    const at = momentOf(day, time);
+    if (at > now) list.push({ id, page, title, body, at });
+  }
   list.push(...restNotice(state).filter(r => r.at > now));
   return list.sort((a, b) => a.at - b.at).slice(0, REMINDER_LIMIT);
 }
@@ -95,6 +108,9 @@ export function currentReminderIds(state, now = new Date()) {
     ...(state.training?.roundedAt ? [reminderId('round', state.training.roundedAt)] : []),
     ...state.tasks.filter(t => taskReminds(t) && t.due <= today).map(t => reminderId(t.id, t.due)),
     ...state.habits.filter(h => isTime(h.remindAt) && isDueToday(h, today) && !isDone(h, today)).map(h => reminderId(h.id, today)),
+    // Only the latest one about water: an older one says nothing new.
+    ...waterNotices(state, today, now).filter(n => n.day === today && momentOf(n.day, n.time) <= now).slice(-1).map(n => n.id),
+    ...checkinNotices(state, today).filter(n => n.day === today).map(n => n.id),
     ...moneyNotices(state, today).filter(n => n.day <= today && n.due >= today).map(n => n.id),
   ]);
 }
