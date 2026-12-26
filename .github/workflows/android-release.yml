@@ -8,7 +8,7 @@ name: Android release
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md']
+    paths-ignore: ['README.md']
   workflow_dispatch:
 
 permissions:
@@ -39,6 +39,14 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
+
+      # The terms and the privacy policy are part of the app, so nothing in them may be left open.
+      - name: Check that the legal documents are complete
+        run: |
+          if grep -nE '\[(DEVELOPER NAME|CONTACT EMAIL|DATE)\]' TERMS.md PRIVACY.md; then
+            echo "::error::Fill in what is still open in TERMS.md and PRIVACY.md first."
+            exit 1
+          fi
 
       - name: Write what is new
         env:

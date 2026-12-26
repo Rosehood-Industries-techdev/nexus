@@ -561,6 +561,11 @@ dl.bills-sum dt { font-size: 14px; }
 .news-more { margin-top: 8px; }
 .news-more summary { padding: 4px 0; color: var(--accent-text); font-weight: 600; cursor: pointer; }
 
+.legal { overflow-wrap: anywhere; }
+.legal h3 { margin-top: 24px; }
+.legal li + li { margin-top: 6px; }
+.legal pre { white-space: pre-wrap; font: 12.5px/1.55 var(--mono); color: var(--muted); }
+
 /* ---------- Debts, finding payments and the year ---------- */
 .debt-extra { display: block; margin-bottom: 10px; }
 .debt-extra span { display: block; margin-bottom: 6px; font-weight: 600; }

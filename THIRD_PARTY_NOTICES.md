@@ -2,24 +2,22 @@
 
 Nexus contains work by others, used under the licences below. Thank you to everyone who made it.
 
-| Component | Used for | Copyright | Licence |
-| --- | --- | --- | --- |
-| [MuscleMap](https://github.com/melihcolpan/MuscleMap) | Outlines of the muscle map | © 2026 Melih Colpan | MIT |
-| [PDF.js](https://github.com/mozilla/pdf.js) 6.5.438 | Reading PDF statements | © 2024 Mozilla Foundation | Apache 2.0 |
-| [core-js](https://github.com/zloirock/core-js) 3.51.0 | Part of PDF.js | © 2013–2025 Denis Pushkarev, © 2025–2026 CoreJS Company | MIT |
-| [Capacitor](https://capacitorjs.com) (core, android) | The Android app | © 2017-present Drifty Co. | MIT |
-| Capacitor plugins (app, filesystem, local-notifications, share, status-bar) | The Android app | © 2020-present Ionic, © 2025 Ionic | MIT |
-| [ion-android-filesystem](https://github.com/ionic-team/ion-android-filesystem) 2.0.0 | Files in the Android app | © 2025 Ionic | MIT |
-| [AndroidX](https://developer.android.com/jetpack/androidx) | The Android app | The Android Open Source Project | Apache 2.0 |
-| [Kotlin](https://kotlinlang.org) libraries and JetBrains annotations | The Android app | JetBrains s.r.o. and contributors | Apache 2.0 |
-| Guava ListenableFuture | The Android app | The Guava Authors | Apache 2.0 |
-| [JSpecify](https://jspecify.dev) | The Android app | The JSpecify Authors | Apache 2.0 |
+- **[MuscleMap](https://github.com/melihcolpan/MuscleMap):** Outlines of the muscle map. © 2026 Melih Colpan. Licence: MIT.
+- **[PDF.js](https://github.com/mozilla/pdf.js) 6.5.438:** Reading PDF statements. © 2024 Mozilla Foundation. Licence: Apache 2.0.
+- **[core-js](https://github.com/zloirock/core-js) 3.51.0:** Part of PDF.js. © 2013–2025 Denis Pushkarev, © 2025–2026 CoreJS Company. Licence: MIT.
+- **[Capacitor](https://capacitorjs.com) (core, android):** The Android app. © 2017-present Drifty Co. Licence: MIT.
+- **Capacitor plugins (app, filesystem, local-notifications, share, status-bar):** The Android app. © 2020-present Ionic, © 2025 Ionic. Licence: MIT.
+- **[ion-android-filesystem](https://github.com/ionic-team/ion-android-filesystem) 2.0.0:** Files in the Android app. © 2025 Ionic. Licence: MIT.
+- **[AndroidX](https://developer.android.com/jetpack/androidx):** The Android app. The Android Open Source Project. Licence: Apache 2.0.
+- **[Kotlin](https://kotlinlang.org) libraries and JetBrains annotations:** The Android app. JetBrains s.r.o. and contributors. Licence: Apache 2.0.
+- **Guava ListenableFuture:** The Android app. The Guava Authors. Licence: Apache 2.0.
+- **[JSpecify](https://jspecify.dev):** The Android app. The JSpecify Authors. Licence: Apache 2.0.
 
 Android and Google Drive are trademarks of Google LLC. Other names belong to their owners. Mentioning them does not mean they approve of Nexus.
 
 ## MIT License
 
-For the components marked MIT, each with its copyright notice from the table:
+For the components marked MIT, each with its copyright notice from the list:
 
 ```
 Permission is hereby granted, free of charge, to any person obtaining a copy

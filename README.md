@@ -29,7 +29,7 @@ Every push to `main` that changes the web app publishes it on GitHub Pages (`.gi
 To host it elsewhere: Nexus is a static site. Upload these to any web host (it must be served over HTTPS for offline mode and installing):
 
 ```
-index.html  manifest.webmanifest  icon.svg  sw.js  css/  js/
+index.html  manifest.webmanifest  icon.svg  sw.js  css/  js/  TERMS.md  PRIVACY.md  THIRD_PARTY_NOTICES.md
 ```
 
 Leave out `tests/`, `server.js`, `package.json`, this README and the phone app's files (`android/`, `www/`, `node_modules/`, `scripts/`, `capacitor.config.json`, `Nexus-debug.apk`).
@@ -111,7 +111,7 @@ The debug build is signed with a different key. When moving from it to a release
 - [Privacy Policy](PRIVACY.md)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-The first two are drafts until `[DEVELOPER NAME]`, `[CONTACT EMAIL]` and `[DATE]` are filled in. Update the privacy policy whenever Nexus gets a new permission or goes online for anything new, and the notices when a library is added or updated.
+Nexus shows these same files under **Settings → Terms and privacy**. A release stops while `[CONTACT EMAIL]` or another open spot is left in them. Update the privacy policy whenever Nexus gets a new permission or goes online for anything new, and the notices when a library is added or updated.
 
 ## Credits
 

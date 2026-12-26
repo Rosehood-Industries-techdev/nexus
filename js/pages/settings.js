@@ -264,7 +264,19 @@ export default {
             <div><strong>Support the developer</strong><span class="muted small">Nexus is free. If it helps you, you can leave a tip.</span></div>
             <button class="btn" data-action="support">${icon('heart')} Support the developer</button>
           </div>`) : ''}
-        <p class="muted small center">Nexus · works offline · version ${update.current}</p>
+        ${panel('Terms and privacy', html`<div class="setting">
+            <div><strong>Terms of Use</strong><span class="muted small">What you can expect from Nexus, and what not.</span></div>
+            <a class="btn" href="#/legal?doc=terms">Read</a>
+          </div>
+          <div class="setting">
+            <div><strong>Privacy Policy</strong><span class="muted small">What stays on your device, and when something goes online.</span></div>
+            <a class="btn" href="#/legal?doc=privacy">Read</a>
+          </div>
+          <div class="setting">
+            <div><strong>Third-party notices</strong><span class="muted small">Work by others that Nexus uses, and its licences.</span></div>
+            <a class="btn" href="#/legal?doc=notices">Read</a>
+          </div>`)}
+        <p class="muted small center">Nexus · works offline · version ${update.current}<br>© 2026 Rosehood Industries – Tech Development Sector</p>
       </div>`;
   },
   actions: {

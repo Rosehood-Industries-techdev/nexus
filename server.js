@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT) || 5173;
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.md': 'text/markdown', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 const blocked = /^\/(node_modules|tests|android|ios|www|scripts)(\/|$)|^\/(server\.js|package(-lock)?\.json|capacitor\.config\.json)$|\/\./;
 
 http.createServer((req, res) => {

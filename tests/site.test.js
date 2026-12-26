@@ -14,5 +14,5 @@ test('the offline file list matches the files on disk', () => {
     .filter(file => fs.statSync(path.join(root, file)).isFile())
     .map(file => file.replaceAll('\\', '/')));
   // One missing file stops offline mode from installing; one unlisted file breaks the app offline.
-  assert.deepEqual(listed.sort(), ['index.html', 'manifest.webmanifest', 'icon.svg', ...onDisk].sort());
+  assert.deepEqual(listed.sort(), ['index.html', 'manifest.webmanifest', 'icon.svg', 'TERMS.md', 'PRIVACY.md', 'THIRD_PARTY_NOTICES.md', ...onDisk].sort());
 });

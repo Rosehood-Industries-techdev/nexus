@@ -59,6 +59,7 @@ function gettingStarted(state) {
       ${s.done ? '' : html`<button class="btn sm" data-action="go" data-page="${s.page}">Start</button>`}
     </li>`)}</ol>
     <p class="muted small">Want to look around first? <button class="link" data-action="go" data-page="settings">Load example data in Settings</button>.</p>
+    <p class="muted small">By using Nexus you agree to the <a href="#/legal?doc=terms">Terms of Use</a>. The <a href="#/legal?doc=privacy">Privacy Policy</a> says what happens to your data. Nexus does not give financial or medical advice.</p>
   </section>`;
 }
 

@@ -3,6 +3,10 @@
 import { isNewer } from './updates.js';
 
 export const NEWS = [
+  { version: '1.1.21', items: [
+    'Nexus now has Terms of Use and a Privacy Policy. Please read them in Settings: by using Nexus you agree to the terms.',
+    'In short: your data stays on your device, keep your own backups, and Nexus does not give financial or medical advice.',
+  ] },
   { version: '1.1.20', items: [
     'Debts, under Wealth: see what is left of a loan or a store card, and when it will be paid off. Payments from your statements can count by themselves.',
     'Compare ways to pay debts off: smallest first or highest interest first, and what a little extra each month does.',

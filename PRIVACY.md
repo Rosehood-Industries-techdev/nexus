@@ -1,14 +1,12 @@
 # Nexus Privacy Policy
 
-**DRAFT. Not in force until the developer's name, contact address and date are filled in.**
+Last updated: 26 December 2026
 
-Last updated: [DATE]
-
-Nexus is made by **[DEVELOPER NAME]** in South Africa ("I", "me"). Contact: **[CONTACT EMAIL]**.
+Nexus is made by **Rosehood Industries – Tech Development Sector** in South Africa ("we", "us"). Contact: **[CONTACT EMAIL]**.
 
 ## In short
 
-- What you put into Nexus stays on your device. I do not receive it and cannot see it.
+- What you put into Nexus stays on your device. We do not receive it and cannot see it.
 - There is no account, no advertising and no tracking or analytics.
 - The Android app goes online by itself for one thing only: updates of Nexus, from GitHub.
 - Your data leaves your device only when you send it somewhere yourself, for example a backup copy to a cloud folder you choose.
@@ -26,26 +24,24 @@ Some of this is sensitive. Nexus uses it only to show it back to you and to work
 
 ## When something goes online
 
-| What | When | What is involved |
-| --- | --- | --- |
-| Looking for a new version (Android app) | Once a day, or when you tap the button. You can switch the daily check off in Settings. | The app asks GitHub for the latest version. Like any website, GitHub sees your internet (IP) address and the time, and that the request comes from Nexus. Nothing you entered is sent. |
-| Downloading an update (Android app) | When you choose to update | The same, for the download from GitHub. |
-| Backup copy | Only if you choose a place, or share a backup | The file goes to the app or cloud service you chose, such as Google Drive. That service's own policy applies. |
-| Links, such as a donation page | Only when you tap one | The page opens in your browser, and that website's own policy applies. |
-| Voice language | Only if your phone lacks the language and you agree | Android downloads the language itself. |
-| Nexus as a website | When you open it in a browser | The company that hosts the site sees your IP address, as with any website. What you enter stays in your browser. |
+- **Looking for a new version (Android app):** once a day, or when you tap the button. You can switch the daily check off in Settings. The app asks GitHub for the latest version. Like any website, GitHub sees your internet (IP) address and the time, and that the request comes from Nexus. Nothing you entered is sent.
+- **Downloading an update (Android app):** only when you choose to update. GitHub sees the same as above.
+- **Backup copy:** only if you choose a place for it, or share a backup. The file goes to the app or cloud service you chose, such as Google Drive, and that service's own policy applies.
+- **Links, such as a donation page:** only when you tap one. The page opens in your browser, and that website's own policy applies.
+- **Voice language:** only if your phone lacks the language and you agree. Android downloads the language itself.
+- **Nexus as a website:** if you open Nexus in a browser, the company that hosts the site sees your IP address, as with any website. What you enter stays in your browser.
 
-GitHub shows me how many times a version was downloaded, but not by whom. GitHub's handling of data is described in the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+GitHub shows us how many times a version was downloaded, but not by whom. GitHub's handling of data is described in the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
-**Donations** are optional and are handled by the payment service whose page you open, such as Paystack or Ko-fi. Nexus never sees your card or bank details. The service may show me details of your donation, such as your name, email address, amount and message. I use these only to handle the donation, thank you, answer you, and keep the records the law requires.
+**Donations** are optional and are handled by the payment service whose page you open, such as Paystack or Ko-fi. Nexus never sees your card or bank details. The service may show us details of your donation, such as your name, email address, amount and message. We use these only to handle the donation, to thank and answer you, and to keep the records the law requires.
 
-**If you write to me** or post on the project's GitHub page, I receive what you send and use it to answer you and fix problems. Posts on GitHub are public, so do not put personal data, bank statements or backups there.
+**If you write to us** or post on the project's GitHub page, we receive what you send and use it to answer you and fix problems. Posts on GitHub are public, so do not put personal data, bank statements or backups there.
 
 ## Permissions of the Android app
 
 - **Internet:** only for updates of Nexus.
 - **Install apps:** to install an update you chose. Android asks you to confirm.
-- **Microphone:** only for voice typing, while it is on. Nexus uses only Android's speech recognition that runs on the phone. Sound is not kept by Nexus or sent to me.
+- **Microphone:** only for voice typing, while it is on. Nexus uses only Android's speech recognition that runs on the phone. Sound is not kept by Nexus or sent to us.
 - **Notifications, alarms and starting with the phone:** for the reminders you set.
 - **Fingerprint or face:** only if you switch it on for the app lock. Android does the check and tells Nexus yes or no. Nexus never gets your fingerprint or face.
 - **Storage:** only on Android 8 to 10, to save backups.
@@ -65,13 +61,13 @@ No storage is perfectly safe. Use a screen lock on your device and keep Android 
 
 Your data stays until you delete it. You can change or delete single items in Nexus, or everything under **Settings → Delete all data**. Uninstalling the app also deletes its data on the phone.
 
-Backup files are separate: delete those yourself, in `Documents/Nexus` and wherever you put copies. I have no copy, so I cannot restore or delete your data for you.
+Backup files are separate: delete those yourself, in `Documents/Nexus` and wherever you put copies. We have no copy, so we cannot restore or delete your data for you.
 
-Messages you sent me are kept only as long as needed to help you or as the law requires. You can ask me to delete them.
+Messages you sent us are kept only as long as needed to help you or as the law requires. You can ask us to delete them.
 
 ## Your rights
 
-Under South Africa's Protection of Personal Information Act (POPIA) you may ask what personal information I hold about you, have it corrected or deleted, and object to its use. As I do not receive what you put into Nexus, this mostly concerns messages and donations. Write to **[CONTACT EMAIL]**.
+Under South Africa's Protection of Personal Information Act (POPIA) you may ask what personal information we hold about you, have it corrected or deleted, and object to its use. As we do not receive what you put into Nexus, this mostly concerns messages and donations. Write to **[CONTACT EMAIL]**.
 
 You can also complain to the [Information Regulator (South Africa)](https://inforegulator.org.za/complaints/). If you live elsewhere, your local law may give you other rights.
 

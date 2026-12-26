@@ -38,11 +38,12 @@ import goals from './pages/goals.js';
 import payday from './pages/payday.js';
 import month from './pages/month.js';
 import debts from './pages/debts.js';
+import legal from './pages/legal.js';
 import payments from './pages/payments.js';
 import leveling from './pages/leveling.js';
 import settings from './pages/settings.js';
 
-export const PAGES = { dashboard, books, skills, languages, certificates, cards, journal, review, checkin, notes, tasks, habits, workouts, body, meals, records, healthweek, sleep, wealth, goals, payday, month, debts, payments, statements, leveling, settings };
+export const PAGES = { dashboard, books, skills, languages, certificates, cards, journal, review, checkin, notes, tasks, habits, workouts, body, meals, records, healthweek, sleep, wealth, goals, payday, month, debts, payments, legal, statements, leveling, settings };
 
 const NAV = [
   { page: 'dashboard', icon: 'home', label: 'Dashboard' },
