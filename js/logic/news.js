@@ -3,6 +3,14 @@
 import { isNewer } from './updates.js';
 
 export const NEWS = [
+  { version: '1.1.20', items: [
+    'Debts, under Wealth: see what is left of a loan or a store card, and when it will be paid off. Payments from your statements can count by themselves.',
+    'Compare ways to pay debts off: smallest first or highest interest first, and what a little extra each month does.',
+    'Keep track of people who owe you money too.',
+    'Find payments: search everything you ever logged by shop, category, amount or date, and see what it adds up to.',
+    'Your year in review: every month, where your money went, and how it compares with last year. Under Wealth, Overview, Year.',
+    'The What is new card is shorter and easier to read.',
+  ] },
   { version: '1.1.19', items: [
     'Tell Nexus: tap + on any page and say "I spent 50 on bread and slept seven hours". Nexus makes separate entries, and you check them before they are saved.',
     'It works for money, meals, water, sleep, weight, workouts, habits, your mood, tasks, notes and your journal. You can type it too.',

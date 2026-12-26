@@ -62,14 +62,18 @@ function gettingStarted(state) {
   </section>`;
 }
 
+/** The first few points; the rest opens with a tap, so the card never fills the screen. */
+const newsList = items => html`<ul class="small news-list">${items.slice(0, 3).map(item => html`<li>${item}</li>`)}</ul>
+    ${items.length > 3 ? html`<details class="small news-more"><summary>${items.length - 3} more</summary><ul class="news-list">${items.slice(3).map(item => html`<li>${item}</li>`)}</ul></details>` : ''}`;
+
 function updatePanel() {
   const latest = isNative && updateNotice();
   if (!latest) return '';
-  return html`<section class="panel nudge">
-    ${icon('down')}
-    <div><strong>Nexus ${latest.version} is out</strong>
+  return html`<section class="panel nudge news-card">
+    <h2>${icon('down')} Nexus ${latest.version} is out</h2>
+    <div>
     <p class="muted small">You have ${update.current}. Your data stays as it is, and Nexus makes a backup first.</p>
-    ${latest.items?.length ? html`<p class="small news-title">What is new:</p><ul class="small news-list">${latest.items.map(item => html`<li>${item}</li>`)}</ul>` : ''}</div>
+    ${latest.items?.length ? html`<p class="small news-title">What is new:</p>${newsList(latest.items)}` : ''}</div>
     <div class="panel-actions"><button class="btn primary sm" data-action="update" ${update.busy ? 'disabled' : ''}>${update.busy || 'Update'}</button>${update.busy ? '' : html`<button class="btn sm" data-action="update-later">Later</button>`}</div>
   </section>`;
 }
@@ -77,10 +81,9 @@ function updatePanel() {
 function newsPanel() {
   const news = freshNews();
   if (!news.length) return '';
-  return html`<section class="panel nudge">
-    ${icon('spark')}
-    <div><strong>What is new in Nexus ${update.current}</strong>
-    <ul class="small news-list">${news.flatMap(n => n.items).map(item => html`<li>${item}</li>`)}</ul></div>
+  return html`<section class="panel nudge news-card">
+    <h2>${icon('spark')} What is new in Nexus ${update.current}</h2>
+    ${newsList(news.flatMap(n => n.items))}
     <button class="btn primary sm" data-action="news-seen">Got it</button>
   </section>`;
 }

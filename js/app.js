@@ -37,17 +37,19 @@ import statements from './pages/statements.js';
 import goals from './pages/goals.js';
 import payday from './pages/payday.js';
 import month from './pages/month.js';
+import debts from './pages/debts.js';
+import payments from './pages/payments.js';
 import leveling from './pages/leveling.js';
 import settings from './pages/settings.js';
 
-export const PAGES = { dashboard, books, skills, languages, certificates, cards, journal, review, checkin, notes, tasks, habits, workouts, body, meals, records, healthweek, sleep, wealth, goals, payday, month, statements, leveling, settings };
+export const PAGES = { dashboard, books, skills, languages, certificates, cards, journal, review, checkin, notes, tasks, habits, workouts, body, meals, records, healthweek, sleep, wealth, goals, payday, month, debts, payments, statements, leveling, settings };
 
 const NAV = [
   { page: 'dashboard', icon: 'home', label: 'Dashboard' },
   { group: 'Mind', items: [['books', 'book', 'Books'], ['skills', 'spark', 'Skills'], ['languages', 'globe', 'Languages'], ['cards', 'cards', 'Flashcards'], ['certificates', 'award', 'Certificates']] },
   { group: 'Journal', items: [['journal', 'calendar', 'Journal'], ['notes', 'note', 'Notes'], ['tasks', 'check', 'Tasks'], ['habits', 'flame', 'Habits'], ['review', 'chart', 'Review'], ['checkin', 'moon', 'Check-in']] },
   { group: 'Health', items: [['workouts', 'dumbbell', 'Workouts'], ['body', 'body', 'Body'], ['meals', 'meal', 'Meals'], ['sleep', 'moon', 'Sleep'], ['records', 'trophy', 'Records'], ['healthweek', 'chart', 'Week']] },
-  { group: 'Progress', items: [['wealth', 'wallet', 'Wealth'], ['payday', 'calendar', 'Payday'], ['goals', 'target', 'Goals'], ['month', 'chart', 'Month'], ['statements', 'bank', 'Statements'], ['leveling', 'zap', 'Leveling']] },
+  { group: 'Progress', items: [['wealth', 'wallet', 'Wealth'], ['payments', 'search', 'Find'], ['payday', 'calendar', 'Payday'], ['goals', 'target', 'Goals'], ['debts', 'down', 'Debts'], ['month', 'chart', 'Overview'], ['statements', 'bank', 'Statements'], ['leveling', 'zap', 'Leveling']] },
 ];
 // Bottom bar on phones: [first page to open, icon, label, group in NAV]. The group's other pages are tabs at the top of the page.
 // Without a group, the button is for that page alone, which is then left out of its group's tabs.
@@ -182,6 +184,7 @@ function searchResults(query) {
   s.workouts.forEach(w => matches(query, w.name, (w.exercises || []).map(e => e.name).join(' ')) && push('Workout', w.name, w.date, 'workouts', w.id));
   s.recipes.forEach(r => matches(query, r.name, (r.items || []).map(i => i.name).join(' ')) && push('Recipe', r.name, (r.items || []).map(i => i.name).join(', '), 'meals', r.id));
   s.goals.forEach(g => matches(query, g.name) && push('Goal', g.name, 'Savings goal', 'goals', g.id));
+  s.debts.forEach(d => matches(query, d.name) && push('Debt', d.name, d.way === 'owed' ? 'Owed to you' : 'You owe', 'debts', d.id));
   s.transactions.forEach(t => matches(query, t.note, t.category) && push('Money', t.note || t.category, t.date, 'wealth', t.id));
   return out.slice(0, 12);
 }

@@ -18,13 +18,8 @@ import { photoHolders } from '../logic/photos.js';
 import { deleteAllPhotos } from '../photos.js';
 import { addWidget } from '../widget.js';
 import { askCategory, editCategory } from './categories.js';
-
-// Your donation pages. A link left empty is hidden; with both empty, the whole Support section is hidden.
-// They open in the normal browser, not inside Nexus.
-const SUPPORT_LINKS = [
-  { label: 'Tip in rand', note: 'South African cards and bank payments, through Paystack.', url: '' },
-  { label: 'Tip from overseas', note: 'PayPal, through Ko-fi.', url: '' },
-].filter(link => link.url);
+import { links } from '../logic/support.js';
+import { openSupport } from './support.js';
 
 const ACCENTS = { violet: 'Violet', blue: 'Blue', emerald: 'Emerald', rose: 'Rose', amber: 'Amber' };
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'NZD', 'JPY', 'CHF', 'INR', 'ZAR', 'BRL', 'MXN', 'SGD', 'PHP', 'NGN', 'KES'];
@@ -265,13 +260,10 @@ export default {
             <button class="btn danger" data-action="reset">${icon('trash')} Delete all data</button>
           </div>`)}
 
-        ${SUPPORT_LINKS.length ? panel('Support Nexus', html`
-          <p class="muted small">Nexus is free. If it helps you, you can support its development. These open a donation page in your browser; none of your Nexus data is shared.</p>
-          ${SUPPORT_LINKS.map(link => html`
-          <div class="setting">
-            <div><strong>${link.label}</strong><span class="muted small">${link.note}</span></div>
-            <a class="btn" href="${link.url}" target="_blank" rel="noopener noreferrer" aria-label="${link.label}">${icon('heart')} Leave a tip</a>
-          </div>`)}`) : ''}
+        ${links().length ? panel('Support Nexus', html`<div class="setting">
+            <div><strong>Support the developer</strong><span class="muted small">Nexus is free. If it helps you, you can leave a tip.</span></div>
+            <button class="btn" data-action="support">${icon('heart')} Support the developer</button>
+          </div>`) : ''}
         <p class="muted small center">Nexus · works offline · version ${update.current}</p>
       </div>`;
   },
@@ -310,6 +302,7 @@ export default {
     waterGlass: el => store.setSettings({ waterGlass: Math.min(2000, Math.max(10, Math.round(Number(el.value) || 250))) }),
     proteinTarget: el => store.setSettings({ proteinTarget: Math.max(0, Number(el.value) || 0) }),
     update: () => installUpdate(),
+    support: () => { openSupport(); },
     news: () => showNews(),
     'widget-add': () => addWidget(),
     'widget-timer': () => addWidget({ timer: true }),

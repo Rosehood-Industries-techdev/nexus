@@ -5,7 +5,7 @@ Your private, offline home for learning, habits, health and money.
 - **Mind:** books with a yearly reading goal, flashcards that come back just before you forget them, skills, languages (CEFR levels), certificates with expiry warnings
 - **Journal:** a daily journal with moods, a calendar and "On this day"; notes with Markdown and autosave, whose checklist lines and "Remind me to …" sentences become tasks with a reminder, and whole plans split into tasks by day; tasks with checklists and repeats; habits with streaks, days off, daily amounts and habits to break; an evening check-in; a weekly review that also shows what tends to go together
 - **Health:** workouts with exercises, sets and weights; plans you start with one tap, with last time's lifts and a rest timer; boxing in timed rounds; a directory of ready-made plans by workout and sport; a sleep log; water with a daily goal; a muscle map with a male or female figure; meals by weight from the values per 100 g on the label, with calorie and protein targets; recipes worked out per serving; personal records (best lifts are detected automatically) and a progress chart for each exercise; weight tracking; a weekly health summary
-- **Wealth:** income and spending by month, savings goals, a payday plan, a month in review, photos of slips, budget warnings, cash-flow chart, category budgets, your own categories, and a 50/30/20 check
+- **Wealth:** income and spending by month, savings goals, debts with a payoff estimate, a search through all payments, a payday plan, a month and a year in review, photos of slips, budget warnings, cash-flow chart, category budgets, your own categories, and a 50/30/20 check
 - **Leveling:** everything you record earns XP in four areas, with levels and achievements
 - **Everywhere:** search (Ctrl K or /), focus timer, dark and light themes, five accent colours, undo after deleting, works offline, installable as an app
 
@@ -24,7 +24,7 @@ npm test       # logic and data tests
 
 Every push to `main` that changes the web app publishes it on GitHub Pages (`.github/workflows/website.yml`). Turn this on once under **Settings → Pages → Source → GitHub Actions**. Each visitor's data stays in their own browser and is tied to the site's address, so if the address ever changes, people need to export a backup first and import it at the new one.
 
-**Donations:** fill in the links in `SUPPORT_LINKS` at the top of `js/pages/settings.js`. A link left empty is hidden.
+**Donations:** fill in the links in `SUPPORT` in `js/logic/support.js`. A link left empty is hidden. With at least one, Settings gets a button, and the Wealth page asks at most once every two months.
 
 To host it elsewhere: Nexus is a static site. Upload these to any web host (it must be served over HTTPS for offline mode and installing):
 

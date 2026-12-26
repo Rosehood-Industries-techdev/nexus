@@ -9,11 +9,13 @@ import { goalProgress } from '../logic/goals.js';
 import { goalRow } from './goals.js';
 import { budgetAlerts, crossed } from '../logic/budgets.js';
 import { planSummary } from './payday.js';
+import { debtsPanel } from './debts.js';
+import { askForSupport } from './support.js';
 import { openSlip, slipField } from './slips.js';
 import { turnOnReminders } from '../reminders.js';
 import { categoryOptions, optionTags, watchCategory } from './categories.js';
 import { SKIP, betterCategories, misfiledMoves, moveRuleKey, shopKey } from '../logic/statement.js';
-import { refresh } from '../app.js';
+import { go, refresh } from '../app.js';
 import { pageHeader, primaryButton, stat, panel, removeWithUndo, openFromParams } from './common.js';
 
 let month = null;
@@ -235,6 +237,7 @@ export default {
           : html`<p class="muted small">No spending this month.</p>`)}
       </div>
       ${m === monthKey() && state.goals.length ? panel('Savings goals', html`<ul class="budget-list">${state.goals.slice(0, 4).map(g => html`<li>${goalRow(g, goalProgress(g, state.goals, state.transactions, todayKey()))}</li>`)}</ul>`, { action: html`<a class="btn sm" href="#/goals">Open</a>` }) : ''}
+      ${m === monthKey() ? debtsPanel(state) : ''}
       ${m === monthKey() ? comingUp(state, money) : ''}
       ${insightPanels(state.transactions, m, money, state.money.hidden)}
       <div class="grid-2-1">
@@ -257,6 +260,7 @@ export default {
       <div id="transactions"></div>
       ${panel(`Transactions · ${fmtMonth(m)}`, html`
         <label class="search-field">${icon('search')}<input type="search" placeholder="Search transactions" value="${query}" data-input="search" data-focus-key="tx-search" aria-label="Search transactions"></label>
+        <button class="link small find-all" data-action="find-all">${query ? `Search all months for “${query}”` : 'Search all months'}</button>
         ${shop ? html`<p class="shop-filter">Only ${shop.name} <button class="btn sm" data-action="all-shops">Show all</button></p>` : ''}
         ${txs.length ? html`<div class="table-wrap"><table class="table tx-table">
           <thead><tr><th>Date</th><th>Description</th><th>Category</th><th class="num">Amount</th><th><span class="sr-only">Actions</span></th></tr></thead>
@@ -270,6 +274,7 @@ export default {
           : html`<p class="muted small pad">No transactions${query ? ' match your search' : shop ? ' at this shop this month' : ' this month'}.</p>`}`)}`;
   },
   mount(root, { params }) {
+    if (!params.open) askForSupport();
     openFromParams(params, 'transactions', tx => { month = monthKey(tx.date); refresh(); editTx(tx); });
   },
   actions: {
@@ -304,6 +309,7 @@ export default {
     'show-bills': () => { store.setMoney({ hidden: [] }); },
     search: el => { query = el.value; refresh(); },
     shop: el => { shop = { key: el.dataset.key, name: el.dataset.name }; query = ''; refresh(); document.getElementById('transactions').scrollIntoView({ block: 'start' }); },
+    'find-all': () => go('payments', query ? { q: query } : {}),
     'all-shops': () => { shop = null; refresh(); },
     prev: () => goTo(addMonths(month || monthKey(), -1)),
     next: () => { const n = addMonths(month || monthKey(), 1); goTo(n >= monthKey() ? null : n); },

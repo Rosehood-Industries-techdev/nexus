@@ -41,6 +41,7 @@ export const DEFAULT_SETTINGS = {
   widgetWhenLocked: false, // phone app: show names on the home screen widget while the app lock is on
   statementReminder: true,
   budgetWarnAt: 80,       // percent of a budget; 0 = no warnings
+  supportAsked: null,     // the day Nexus last asked for support, or 'never'
   monthSeen: null,        // last month looked back on
   moneyRemindAt: '09:00', // for both of these
 };

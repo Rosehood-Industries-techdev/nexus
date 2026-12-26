@@ -121,6 +121,10 @@ export function sampleData(today = todayKey()) {
       if (rnd() < 0.6) s.transactions.push({ type: 'expense', amount: Math.round((12 + rnd() * 30) * 100) / 100, category: rnd() < 0.5 ? 'Dining' : 'Transport', date: at(d + 1), note: rnd() < 0.5 ? 'Lunch out' : 'Train ticket' });
     }
   }
+  s.debts = [
+    { name: 'Car loan', way: 'owe', balance: 6400, first: 9000, from: day(-40), at: `${day(-40)}T08:00:00Z`, rate: 9.5, payment: 280, match: null, matchName: null, adds: [{ id: 'carpay1', date: day(-12), amount: 280, at: `${day(-12)}T08:00:00Z` }] },
+    { name: 'Store card', way: 'owe', balance: 750, first: 1100, from: day(-20), at: `${day(-20)}T08:00:00Z`, rate: 19, payment: 60, match: null, matchName: null, adds: [] },
+  ];
   s.budgets = [
     { category: 'Groceries', limit: 450, kind: 'need' },
     { category: 'Dining', limit: 120, kind: 'want' },

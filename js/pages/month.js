@@ -3,9 +3,11 @@ import { html, icon, bar } from '../ui.js';
 import { addMonths, dateKey, fmtDate, fmtMoney, fmtMonth, monthKey, plural, sum, todayKey } from '../util.js';
 import { monthReview } from '../logic/month.js';
 import { refresh } from '../app.js';
-import { pageHeader, panel, stat } from './common.js';
+import { pageHeader, panel, segmented, stat } from './common.js';
+import { yearView } from './year.js';
 import { editTx } from './wealth.js';
 
+let year = null; // set while a whole year is shown
 let month = null; // null = the one worth looking at now
 const usual = () => (new Date().getDate() <= 7 ? addMonths(monthKey(), -1) : monthKey());
 const shown = () => month || usual();
@@ -20,11 +22,13 @@ function headline(r) {
 }
 
 export default {
-  title: 'Month in review',
-  leave() { month = null; },
+  title: 'Overview',
+  leave() { month = null; year = null; },
   render({ state }) {
     const m = shown();
     const today = todayKey();
+    const views = segmented('view', { month: 'Month', year: 'Year' }, year ? 'year' : 'month', 'Show');
+    if (year) return html`${pageHeader({ eyebrow: 'Progress', title: 'Year in review', subtitle: 'Your money this year, on one page.', actions: views })}${yearView(state, year, today, money)}`;
     const running = m === monthKey();
     const r = monthReview(state, m, today);
     const nav = html`<div class="day-nav">
@@ -32,7 +36,7 @@ export default {
         <strong>${fmtMonth(m)}</strong>
         <button class="icon-btn" data-action="next" aria-label="Next month" ${running ? 'disabled' : ''}>${icon('right')}</button>
       </div>`;
-    const header = pageHeader({ eyebrow: 'Progress', title: 'Month in review', subtitle: 'Your money this month, on one page.' });
+    const header = pageHeader({ eyebrow: 'Progress', title: 'Month in review', subtitle: 'Your money this month, on one page.', actions: views });
     if (!r.count) return html`${header}${nav}${panel('', html`<p class="muted">Nothing was logged in ${fmtMonth(m)}. Add a payment under Wealth, or import a statement.</p>`)}`;
     const top = r.categories[0]?.amount || 1;
     const up = r.categories.filter(c => c.change > 0).sort((a, b) => b.change - a.change)[0];
@@ -68,9 +72,13 @@ export default {
   },
   mount() {
     const seen = addMonths(monthKey(dateKey(new Date())), -1);
-    if (shown() === seen && store.state.settings.monthSeen !== seen) setTimeout(() => store.setSettings({ monthSeen: seen }), 0);
+    if (!year && shown() === seen && store.state.settings.monthSeen !== seen) setTimeout(() => store.setSettings({ monthSeen: seen }), 0);
   },
   actions: {
+    view: el => { year = el.dataset.value === 'year' ? Number(shown().slice(0, 4)) : null; refresh(); },
+    'year-prev': () => { year -= 1; refresh(); },
+    'year-next': () => { year += 1; refresh(); },
+    'open-month': el => { month = el.dataset.month; year = null; refresh(); window.scrollTo(0, 0); },
     prev: () => { month = addMonths(shown(), -1); refresh(); },
     next: () => { month = addMonths(shown(), 1); refresh(); },
     edit: el => editTx(store.find('transactions', el.dataset.id)),

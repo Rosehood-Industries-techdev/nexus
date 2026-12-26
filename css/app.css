@@ -554,6 +554,36 @@ dl.bills-sum dt { font-size: 14px; }
 .news-list { margin: 6px 0 0; padding-left: 18px; line-height: 1.5; overflow-wrap: anywhere; }
 .news-list li + li { margin-top: 4px; }
 .news-title { margin: 10px 0 0; font-weight: 600; }
+.news-card { display: block; }
+.news-card h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.news-card h2 .icon { flex: none; width: 22px; height: 22px; color: var(--accent-text); }
+.news-card > .btn, .news-card > .panel-actions { margin-top: 14px; }
+.news-more { margin-top: 8px; }
+.news-more summary { padding: 4px 0; color: var(--accent-text); font-weight: 600; cursor: pointer; }
+
+/* ---------- Debts, finding payments and the year ---------- */
+.debt-extra { display: block; margin-bottom: 10px; }
+.debt-extra span { display: block; margin-bottom: 6px; font-weight: 600; }
+.debt-extra input { width: 100%; max-width: 180px; }
+.debt-end { flex: none; text-align: right; }
+.debt-group { margin-top: 24px; }
+.debt-more { margin-top: 18px; }
+.goal-list + .panel { margin-top: 18px; }
+.find-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.find-row label { color: var(--muted); font-size: 12.5px; }
+.find-row :is(input, select) { width: 100%; min-width: 0; }
+.find-row label > * { margin-top: 4px; }
+.find .panel-actions { margin-top: 12px; }
+.find-stats { margin-top: 18px; }
+.find-more { margin-top: 12px; }
+.find-all { display: inline-block; padding: 6px 0; color: var(--accent-text); }
+.year-chart .chart-plot { gap: 3px; }
+.year-chart .chart-bars { gap: 1px; }
+.year-table .link { text-decoration: underline; text-underline-offset: 3px; }
+.support-links { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.support-links a { justify-content: flex-start; height: auto; padding: 12px 14px; text-align: left; white-space: normal; }
+.support-links a span { display: flex; flex-direction: column; }
+.support-never { margin-top: 16px; color: var(--muted); }
 
 /* ---------- Payday plan, month in review ---------- */
 .plan-sum { margin-bottom: 12px; }
