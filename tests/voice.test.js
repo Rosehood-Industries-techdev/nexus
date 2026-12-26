@@ -9,6 +9,9 @@ test('spoken words fit into the text around them', () => {
   assert.equal(add('Today was good.', 'then I slept'), 'Today was good. Then I slept');
   assert.equal(add('- ', 'milk'), '- Milk');
   assert.equal(add('Buy bread', 'new line buy milk new paragraph done'), 'Buy bread\nBuy milk\n\nDone');
+  assert.equal(add('Buy milk.', 'New line! Call Sam.'), 'Buy milk.\nCall Sam.');
+  assert.equal(add('', 'Done for today. New paragraph. Tomorrow'), 'Done for today.\n\nTomorrow');
+  assert.equal(add('', 'they sell a new line of shoes'), 'They sell a new line of shoes');
   assert.equal(add('One three', 'two', 4), 'One two three');
   assert.equal(add('One', ', two'), 'One, two');
   assert.equal(add('Same', '  '), 'Same');

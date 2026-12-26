@@ -53,18 +53,30 @@ export function endVoice() {
   finish();
 }
 
-Voice?.addListener('voice', ({ type, text }) => {
+Voice?.addListener('voice', ({ type, text, language, name }) => {
   if (!now) return;
-  if (type === 'partial') { now.partial = text; paint(text, bar()?.querySelector('button').disabled); }
+  if (type === 'ready') paint('');
+  else if (type === 'partial') { now.partial = text; paint(text, bar()?.querySelector('button').disabled); }
   else if (type === 'final') { now.partial = ''; write(text); paint('', bar()?.querySelector('button').disabled); }
   else {
     finish();
+    if (type === 'language') offerLanguage(language, name).catch(() => toast('The download could not start.'));
     if (type === 'error') toast('Voice typing stopped. Tap the microphone to try again.');
   }
 });
 document.addEventListener('input', event => { if (now && event.isTrusted && event.target.matches?.(now.box)) now.at = event.target.selectionStart; });
 
 const SORRY = 'This phone cannot turn speech into text without the internet, so Nexus leaves it off to keep your words private.';
+
+async function fetchLanguage(language) {
+  await Voice.download({ language });
+  // Some phones show a screen of their own first, with the size.
+  toast('If Android asks, tap Download there too. Then try the microphone again in a few minutes.', { timeout: 9000 });
+}
+
+async function offerLanguage(language, name) {
+  if (await confirmDialog(`Android first needs to download ${name} for speech, once. After that it works without the internet. Android does the download itself, and nothing you say or write is sent.`, { title: 'Download the language?', confirmLabel: 'Download', danger: false })) await fetchLanguage(language);
+}
 
 /** Starts writing down what is said into the text box `box` (a selector), or stops if it was already listening. */
 export async function toggleVoice(box) {
@@ -80,13 +92,10 @@ export async function toggleVoice(box) {
     if (status === 'listening') {
       if (location.hash !== page || !document.querySelector(box)) { Voice.cancel(); return; }
       now = { box, partial: '', at };
-      paint('');
-    } else if (status === 'download') {
-      if (await confirmDialog(`Android first needs to download ${name} for speech, once. After that it works without the internet. Android does the download itself, and nothing you say or write is sent.`, { title: 'Download the language?', confirmLabel: 'Download', danger: false })) {
-        await Voice.download({ language });
-        toast('Android is getting the language. Try the microphone again in a few minutes.', { timeout: 8000 });
-      }
-    } else if (status === 'denied') toast('Nexus may not use the microphone. You can allow it in Android’s settings, under Apps, Nexus, Permissions.', { timeout: 8000 });
+      paint('Getting ready…');
+    } else if (status === 'download') await offerLanguage(language, name);
+    else if (status === 'downloading') toast(`Android is still getting ${name}. Try again in a few minutes. If it stays like this, check that you are on Wi-Fi.`, { timeout: 9000, actionLabel: 'Download again', onAction: () => fetchLanguage(language).catch(() => toast('The download could not start.')) });
+    else if (status === 'denied') toast('Nexus may not use the microphone. You can allow it in Android’s settings, under Apps, Nexus, Permissions.', { timeout: 8000 });
     else if (status === 'no-language') toast('This phone does not have your language for speech without the internet.', { timeout: 8000 });
     else if (status === 'unavailable') toast(SORRY, { timeout: 9000 });
   } catch {

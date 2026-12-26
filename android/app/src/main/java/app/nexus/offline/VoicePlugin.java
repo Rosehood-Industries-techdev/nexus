@@ -4,6 +4,8 @@ import android.Manifest;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.speech.RecognitionListener;
 import android.speech.RecognitionSupport;
 import android.speech.RecognitionSupportCallback;
@@ -32,9 +34,19 @@ public class VoicePlugin extends Plugin {
 
     private static final long QUIET_LIMIT = 20_000; // stop by itself after this long without a word
 
+    private static final long READY_LIMIT = 6_000; // give up if the recognizer has not started by then
+
+    private static final long CHECK_LIMIT = 3_000;
+    private static final long RECONNECT_WAIT = 400;
+
+    private final Handler main = new Handler(Looper.getMainLooper());
     private SpeechRecognizer recognizer;
     private Intent request;
     private boolean listening;
+    private boolean ready;
+    private String language;
+    private int retries;
+    private int attempt; // goes up each time the person taps the microphone
     private long lastHeard;
     private int session; // answers of an earlier recognizer are ignored
 
@@ -48,7 +60,7 @@ public class VoicePlugin extends Plugin {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext());
     }
 
-    /** Resolves { status }: "listening", "denied", "unavailable", "no-language" or "download" (with `language`). */
+    /** Resolves { status }: "listening", "denied", "unavailable", "no-language", or with `language`: "download" or "downloading". */
     @PluginMethod
     public void start(PluginCall call) {
         if (!canOffline()) answer(call, "unavailable", null);
@@ -81,23 +93,34 @@ public class VoicePlugin extends Plugin {
             return;
         }
         final int mine = session;
+        // While a language is being fetched, the answer may never come. Then trying is the way to find out.
+        final boolean[] answered = { false }; // every start gets one answer, also when it was stopped meanwhile
+        final Runnable tryIt = () -> {
+            if (answered[0]) return;
+            answered[0] = true;
+            if (mine == session) listen(call, wanted);
+            else answer(call, "stopped", null);
+        };
+        main.postDelayed(tryIt, CHECK_LIMIT);
         recognizer.checkRecognitionSupport(requestFor(wanted), getContext().getMainExecutor(), new RecognitionSupportCallback() {
             @Override
             public void onSupportResult(@NonNull RecognitionSupport support) {
-                if (mine != session) { answer(call, "stopped", null); return; }
+                if (answered[0]) return;
+                if (mine != session) { tryIt.run(); return; }
+                answered[0] = true;
                 String installed = closest(wanted, support.getInstalledOnDeviceLanguages());
                 if (installed != null) { listen(call, installed); return; }
-                String possible = closest(wanted, support.getPendingOnDeviceLanguages());
-                if (possible == null) possible = closest(wanted, support.getSupportedOnDeviceLanguages());
+                String coming = closest(wanted, support.getPendingOnDeviceLanguages());
+                String possible = closest(wanted, support.getSupportedOnDeviceLanguages());
                 close();
-                answer(call, possible == null ? "no-language" : "download", possible);
+                if (coming != null) answer(call, "downloading", coming);
+                else answer(call, possible == null ? "no-language" : "download", possible);
             }
 
             @Override
             public void onError(int error) {
                 // Some phones cannot say which languages they have. Then trying is the way to find out.
-                if (mine != session) answer(call, "stopped", null);
-                else listen(call, wanted);
+                tryIt.run();
             }
         });
     }
@@ -124,13 +147,38 @@ public class VoicePlugin extends Plugin {
         return intent;
     }
 
+    @RequiresApi(Build.VERSION_CODES.S)
     private void listen(PluginCall call, String language) {
+        this.language = language;
         request = requestFor(language);
-        listening = true;
-        lastHeard = System.currentTimeMillis();
-        recognizer.setRecognitionListener(new Listener(session));
-        recognizer.startListening(request);
+        retries = 0;
+        connect(RECONNECT_WAIT);
         answer(call, "listening", language);
+        final int mine = attempt += 1;
+        main.postDelayed(() -> {
+            if (attempt != mine || ready || !listening) return;
+            close();
+            send("error", "not ready");
+        }, READY_LIMIT);
+    }
+
+    /**
+     * Listens with a new recognizer, after a short wait. Closing the one before it takes Android a moment,
+     * and until then it would cut off the new one too.
+     */
+    @RequiresApi(Build.VERSION_CODES.S)
+    private void connect(long wait) {
+        close();
+        listening = true;
+        ready = false;
+        final int mine = session;
+        main.postDelayed(() -> {
+            if (mine != session) return;
+            lastHeard = System.currentTimeMillis();
+            recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
+            recognizer.setRecognitionListener(new Listener(mine));
+            recognizer.startListening(request);
+        }, wait);
     }
 
     /** Asks Android to fetch a language for its offline recognizer. Android does this itself; Nexus sends nothing. */
@@ -153,6 +201,9 @@ public class VoicePlugin extends Plugin {
             if (listening && recognizer != null) {
                 listening = false;
                 recognizer.stopListening();
+            } else if (listening) { // still connecting
+                close();
+                send("end", "");
             }
             call.resolve();
         });
@@ -179,7 +230,7 @@ public class VoicePlugin extends Plugin {
     @Override
     protected void handleOnPause() {
         super.handleOnPause();
-        if (recognizer == null || !listening) return;
+        if (!listening && recognizer == null) return;
         close();
         send("end", "");
     }
@@ -190,6 +241,7 @@ public class VoicePlugin extends Plugin {
         super.handleOnDestroy();
     }
 
+    @RequiresApi(Build.VERSION_CODES.S)
     private class Listener implements RecognitionListener {
 
         private final int mine;
@@ -236,11 +288,28 @@ public class VoicePlugin extends Plugin {
             if (mine != session) return;
             if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) { next(); return; }
             boolean stopped = !listening;
+            if (!stopped && error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED && retries < 3) {
+                retries += 1;
+                connect(RECONNECT_WAIT * retries);
+                return;
+            }
             close();
+            if (error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE && !stopped) {
+                notifyListeners("voice", new JSObject().put("type", "language").put("text", "").put("language", language).put("name", Locale.forLanguageTag(language).getDisplayName()));
+                return;
+            }
             send(stopped ? "end" : "error", String.valueOf(error));
         }
 
-        @Override public void onReadyForSpeech(Bundle params) {}
+        @Override
+        public void onReadyForSpeech(Bundle params) {
+            if (mine != session || ready) return;
+            ready = true;
+            retries = 0;
+            lastHeard = System.currentTimeMillis();
+            send("ready", "");
+        }
+
         @Override public void onBeginningOfSpeech() {}
         @Override public void onRmsChanged(float level) {}
         @Override public void onBufferReceived(byte[] buffer) {}

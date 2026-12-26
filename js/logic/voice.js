@@ -1,9 +1,8 @@
 // Putting spoken words into written text.
 
-/** "new line" and "new paragraph" are instructions, not words to write down. */
+/** "New line" and "new paragraph" are instructions, not words to write down. "A new line of shoes" is not one. */
 const spoken = text => String(text || '').trim()
-  .replace(/[,.]?\s*\bnew paragraph\b[,.]?\s*/gi, '\n\n')
-  .replace(/[,.]?\s*\bnew line\b[,.]?\s*/gi, '\n');
+  .replace(/,?\s*(?<!\b(?:a|the|this|that|another|my|your|our|their|its|one)\s+)\bnew (line|paragraph)\b(?!\s+of\b)[,.!?;:]*\s*/gi, (_, kind) => (kind.toLowerCase() === 'line' ? '\n' : '\n\n'));
 
 /** Adds what was said to `text` at `at`, with a space and a capital where they belong. Returns { text, at } with the place after it. */
 export function insertSpoken(text, said, at = text.length) {
