@@ -93,6 +93,7 @@ export function sampleData(today = todayKey()) {
       s.meals.push({ name, type, date: day(-d), calories: calories + Math.round((rnd() - 0.5) * 80), protein, carbs, fat });
     }
   });
+  for (let i = 0; i < 7; i += 1) s.waters.push({ date: day(-i), drinks: i ? Array.from({ length: 5 + ((i * 3) % 4) }, () => 250) : [250, 500] });
   for (let i = 0; i < 12; i += 1) s.weights.push({ date: day(-i * 5), weight: Math.round((78.6 - i * -0.25 - rnd() * 0.4) * 10) / 10 });
   s.weights.reverse();
   s.records = [

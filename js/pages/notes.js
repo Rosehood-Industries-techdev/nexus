@@ -2,6 +2,7 @@ import { store } from '../store.js';
 import { html, raw, esc, icon, empty } from '../ui.js';
 import { matches, relDay, dateKey } from '../util.js';
 import { go, refresh, clearParams } from '../app.js';
+import { canSpeak, endVoice, toggleVoice } from '../voice.js';
 import { isEntry } from '../logic/journal.js';
 import { pageHeader, primaryButton, removeWithUndo } from './common.js';
 
@@ -58,9 +59,14 @@ const isBlank = n => !isEntry(n) && !String(n.title || '').trim() && !String(n.b
 
 /** Saves pending typing, then quietly deletes notes left with no title, text or tags (except `keepId`). */
 function dropBlankNotes(keepId = null) {
+  endVoice();
   flushSave();
   store.state.notes.filter(n => n.id !== keepId && isBlank(n)).forEach(n => store.remove('notes', n.id, { silent: true }));
 }
+
+const speak = () => toggleVoice('.note-body');
+/** A new note that starts by listening. */
+export const voiceNote = () => { newNote(); setTimeout(speak, 100); };
 
 export function newNote(template = {}) {
   dropBlankNotes();
@@ -87,6 +93,7 @@ function editor(n) {
       <button class="icon-btn mobile-only" data-action="back" aria-label="Back to notes">${icon('left')}</button>
       <span class="small muted" id="note-status" aria-live="polite">${n.updatedAt ? 'Saved' : ''}</span>
       <span class="spacer"></span>
+      ${canSpeak && !preview ? html`<button class="btn sm" data-action="voice">${icon('mic')} Speak</button>` : ''}
       <button class="btn sm ${preview ? 'on' : ''}" data-action="preview" aria-pressed="${preview}">${preview ? 'Edit' : 'Preview'}</button>
       <button class="icon-btn ${n.pinned ? 'on' : ''}" data-action="pin" aria-pressed="${!!n.pinned}" aria-label="${n.pinned ? 'Unpin note' : 'Pin note'}" title="${n.pinned ? 'Unpin' : 'Pin to top'}">${icon('pin')}</button>
       <button class="icon-btn" data-action="delete" aria-label="Delete note" title="Delete">${icon('trash')}</button>
@@ -148,13 +155,16 @@ export default {
     back: () => { dropBlankNotes(); selectedId = null; refresh(); },
     search: el => { query = el.value; refresh(); },
     tag: el => { tagFilter = el.dataset.value; refresh(); },
+    voice: () => { speak(); },
     preview: () => {
+      endVoice();
       flushSave();
       preview = !preview;
       refresh();
     },
     pin: () => { flushSave(); const n = store.find('notes', selectedId); store.update('notes', n.id, { pinned: !n.pinned }); },
     delete: () => {
+      endVoice();
       flushSave();
       const n = store.find('notes', selectedId);
       selectedId = null;

@@ -5,6 +5,7 @@ import { addDays, dateKey, fmtDate, parseKey } from '../util.js';
 import { regularPayments } from './insights.js';
 import { nextStatement } from './bills.js';
 import { isDone, isDueToday } from './habits.js';
+import { endRound } from './training.js';
 
 export const REMINDER_DAYS = 30;
 export const REMINDER_LIMIT = 300; // Android allows an app 500 waiting alarms
@@ -49,9 +50,16 @@ const moneyNotices = (state, today) => [...billNotices(state, today), ...stateme
 
 /** The end of a rest between sets, so it is heard with the phone locked too. */
 function restNotice({ training }) {
-  if (!training?.restUntil) return null;
+  if (training?.round) return roundNotices(training);
+  if (!training?.restUntil) return [];
   const next = training.exercises.find(e => e.sets.some(s => !s.done));
-  return { id: reminderId('rest', training.restUntil), page: 'workouts', title: 'Rest is over', body: next ? `Next: ${next.name}` : training.name, at: new Date(training.restUntil) };
+  return [{ id: reminderId('rest', training.restUntil), page: 'workouts', title: 'Rest is over', body: next ? `Next: ${next.name}` : training.name, at: new Date(training.restUntil) }];
+}
+/** The end of a round, and of the rest after it: with the phone locked, Nexus cannot plan that one later. */
+function roundNotices(training) {
+  const { until } = training.round;
+  const after = endRound(training);
+  return [{ id: reminderId('round', until), page: 'workouts', title: 'Time is up', body: after.restUntil ? 'Time to rest' : training.name, at: new Date(until) }, ...restNotice({ training: after })];
 }
 
 /** Reminders still to come, soonest first. */
@@ -74,8 +82,7 @@ export function upcomingReminders(state, now = new Date()) {
     const at = momentOf(day, moneyTime(state.settings));
     if (at > now) list.push({ id, page, title, body, at });
   }
-  const rest = restNotice(state);
-  if (rest && rest.at > now) list.push(rest);
+  list.push(...restNotice(state).filter(r => r.at > now));
   return list.sort((a, b) => a.at - b.at).slice(0, REMINDER_LIMIT);
 }
 
@@ -85,6 +92,7 @@ export function currentReminderIds(state, now = new Date()) {
   const rest = state.training?.restedAt || state.training?.restUntil;
   return new Set([
     ...(rest ? [reminderId('rest', rest)] : []),
+    ...(state.training?.roundedAt ? [reminderId('round', state.training.roundedAt)] : []),
     ...state.tasks.filter(t => taskReminds(t) && t.due <= today).map(t => reminderId(t.id, t.due)),
     ...state.habits.filter(h => isTime(h.remindAt) && isDueToday(h, today) && !isDone(h, today)).map(h => reminderId(h.id, today)),
     ...moneyNotices(state, today).filter(n => n.day <= today && n.due >= today).map(n => n.id),

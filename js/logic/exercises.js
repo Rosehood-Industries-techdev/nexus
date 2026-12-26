@@ -4,6 +4,19 @@
 
 const RULES = [
   [/stretch|foam roll|mobility|yoga|adduct/, []], // no muscle of the body map, or no training
+  // Boxing
+  [/jab cross|one two/, ['shoulders', 'triceps', 'obliques']],
+  [/\bjab\b/, ['shoulders', 'triceps']],
+  [/^(rear |power |straight )?cross$|^(straight|cross) (right|left|punch)$|^(right|left) straight$/, ['shoulders', 'triceps', 'obliques']],
+  [/upper ?cut/, ['shoulders', 'biceps', 'obliques']],
+  [/\bhook\b(?! grip)|haymaker/, ['shoulders', 'obliques', 'chest']],
+  [/body shot/, ['obliques', 'shoulders']],
+  [/heavy bag(?! (carry|squat|clean|lunge))|punch(ing)? bag|bag work/, ['shoulders', 'cardio', 'obliques']],
+  [/speed bag|speed ball|double end bag/, ['shoulders', 'forearms']],
+  [/(focus?|boxing) (mitt|pad)|(mitt|pad) work|thai pad/, ['cardio', 'shoulders', 'triceps']],
+  [/bob and weave|^slip\b|slip(ping)? (rope|and)|(boxing|defen[cs]e) (roll|slip|drill)|^(head movement|duck)/, ['obliques', 'quads']],
+  [/box(ing|er) (footwork|shuffle|step)|^footwork/, ['cardio', 'calves']],
+  [/shadow ?box|sparring|\bspar\b|kick ?boxing|muay thai|\bboxing\b|\bpunch(e|ing)?\b/, ['cardio', 'shoulders']],
   [/jump(ing)? (rope|jack)|skipping|burpee|elliptical|cross trainer|treadmill|stair|stepper|swim|\bhik(e|ing)\b/, ['cardio']],
   [/mountain climber/, ['abs', 'cardio']],
   [/battle rope/, ['shoulders', 'cardio']],
@@ -61,6 +74,10 @@ const RULES = [
   [/quad/, ['quads']], [/hamstring/, ['hamstrings']], [/glute/, ['glutes']], [/\blat\b/, ['lats']], [/\btrap\b/, ['traps']], [/forearm/, ['forearms']], [/bicep/, ['biceps']], [/lower back/, ['lowerBack']],
 ];
 
+/** Done in rounds of some minutes instead of sets of reps: boxing and jumping rope. Punches with a weight are ordinary sets. */
+const IN_ROUNDS = /box(ing|er) (?!squat|jump)|boxing$|shadow ?box|sparring|\bspar\b|muay thai|\bjab\b|upper ?cut|\bhook\b(?! grip)|^(rear |power |straight )?cross$|^(straight|cross) (right|left|punch)$|body shot|heavy bag$|heavy bag work|punch(ing)? bag|bag work|speed bag|speed ball|double end bag|focus? mitt|(mitt|pad) work|thai pad|bob and weave|^slip\b|^head movement|^footwork|jump(ing)? rope|skipping|\bpunch(e|ing)?\b/;
+export const inRounds = name => { const text = plain(name); return IN_ROUNDS.test(text) && !/dumbbell|cable|landmine|band|medicine|kettlebell|stretch/.test(text); };
+
 /** Lower case, no punctuation, and "Curls" the same as "curl". */
 const plain = name => String(name || '').toLowerCase().replace(/[^a-z]+/g, ' ').trim().split(' ')
   .map(w => (/(ch|ss)es$/.test(w) ? w.slice(0, -2) : /[^s]s$/.test(w) && (w.length > 3 || w === 'ups') ? w.slice(0, -1) : w)).join(' ');
@@ -103,6 +120,7 @@ export const EXERCISE_NAMES = [
   'Hip thrust', 'Glute bridge', 'Cable glute kickback', 'Hip abduction', 'Kettlebell swing', 'Leg curl', 'Calf raise', 'Seated calf raise',
   'Plank', 'Crunch', 'Sit-up', 'Hanging leg raise', 'Ab wheel rollout', 'Dead bug', 'Mountain climber', 'Russian twist', 'Side plank', 'Bicycle crunch', 'Woodchopper',
   'Clean and press', 'Power clean', 'Snatch', 'Thruster', 'Burpee', 'Running', 'Cycling', 'Rowing', 'Walking', 'Swimming', 'Jump rope', 'Stair climber', 'Elliptical',
+  'Shadow boxing', 'Heavy bag', 'Speed bag', 'Double-end bag', 'Focus mitts', 'Pad work', 'Sparring', 'Jab', 'Cross', 'Jab-cross', 'Lead hook', 'Rear hook', 'Uppercut', 'Hooks and uppercuts', 'Body shots', 'Slips and rolls', 'Bob and weave', 'Boxing footwork', 'Kickboxing',
 ];
 
 /** The muscles of a logged exercise. Before 1.1.14 only one was kept; if that one fits the name, the others count too. */

@@ -2,8 +2,9 @@ import { store } from '../store.js';
 import { html, icon, empty, openDialog, formFields, readForm, barChart, toast } from '../ui.js';
 import { todayKey, addDays, weekStart, fmtDate, relDay, fmtNumber, sum, plural } from '../util.js';
 import { MUSCLES, workoutVolume, workoutSets } from '../logic/fitness.js';
-import { EXERCISE_NAMES, exerciseName, musclesFor, musclesOf, ownChoices } from '../logic/exercises.js';
+import { EXERCISE_NAMES, exerciseName, inRounds, musclesFor, musclesOf, ownChoices } from '../logic/exercises.js';
 import { DEFAULT_REST, planFrom, startTraining } from '../logic/training.js';
+import { openPlans } from './ideas.js';
 import { trainingActions, trainingView } from './training.js';
 import { pageHeader, primaryButton, stat, panel, removeWithUndo, openFromParams } from './common.js';
 
@@ -25,12 +26,12 @@ const musclePicker = muscles => html`${muscles.map(m => html`<button type="butto
   <select name="ex-add" aria-label="Add a muscle"><option value="">${muscles.length ? '+ Muscle' : 'Choose muscles'}</option>${Object.entries(MUSCLES).filter(([k]) => !muscles.includes(k)).map(([k, v]) => html`<option value="${k}">${v}</option>`)}</select>`;
 const pickedMuscles = row => [...row.querySelectorAll('[data-muscle]')].map(b => b.dataset.muscle);
 
-const exerciseRow = (ex = {}, unit = 'kg') => html`<div class="ex-row">
+const exerciseRow = (ex = {}, unit = 'kg') => html`<div class="ex-row" ${ex.rounds ? 'data-rounds' : ''}>
   <input name="ex-name" placeholder="Exercise" value="${ex.name || ''}" list="exercise-list" aria-label="Exercise name" required>
   <div class="ex-muscles" role="group" aria-label="Muscles">${musclePicker(musclesOf(ex).filter(m => MUSCLES[m]))}</div>
-  <label class="ex-field"><span>Sets</span><input name="ex-sets" type="number" min="0" placeholder="Sets" value="${ex.sets ?? 3}" aria-label="Sets"></label>
-  <label class="ex-field"><span>Reps</span><input name="ex-reps" type="number" min="0" placeholder="Reps" value="${ex.reps ?? 10}" aria-label="Reps"></label>
-  <label class="ex-field"><span>${unit}</span><input name="ex-weight" type="number" min="0" step="any" placeholder="${unit}" value="${ex.weight ?? ''}" aria-label="Weight in ${unit}"></label>
+  <label class="ex-field"><span>${ex.rounds ? 'Rounds' : 'Sets'}</span><input name="ex-sets" type="number" min="0" placeholder="Sets" value="${ex.sets ?? 3}" aria-label="Sets"></label>
+  <label class="ex-field"><span>${ex.rounds ? 'Minutes' : 'Reps'}</span><input name="ex-reps" type="number" min="0" step="any" placeholder="Reps" value="${ex.reps ?? 10}" aria-label="Reps"></label>
+  <label class="ex-field ex-weight"><span>${unit}</span><input name="ex-weight" type="number" min="0" step="any" placeholder="${unit}" value="${ex.weight ?? ''}" aria-label="Weight in ${unit}"></label>
   <button type="button" class="icon-btn" data-remove-row aria-label="Remove exercise">${icon('x')}</button>
 </div>`;
 
@@ -75,6 +76,17 @@ function edit(workout, template, plan = false) {
         const pasted = input.value.length - (Number(input.dataset.length) || 0) > 8;
         if ((done || pasted) && /https?:/i.test(input.value)) input.value = exerciseName(input.value);
         input.dataset.length = input.value.length;
+        const rounds = inRounds(input.value);
+        if (rounds !== 'rounds' in line.dataset) {
+          line.toggleAttribute('data-rounds', rounds);
+          const [sets, reps] = line.querySelectorAll('.ex-field');
+          sets.querySelector('span').textContent = rounds ? 'Rounds' : 'Sets';
+          reps.querySelector('span').textContent = rounds ? 'Minutes' : 'Reps';
+          const count = reps.querySelector('input');
+          if (count.value === (rounds ? '10' : '3')) count.value = rounds ? '3' : '10'; // only the number Nexus filled in
+          sets.querySelector('input').ariaLabel = rounds ? 'Rounds' : 'Sets';
+          count.ariaLabel = rounds ? 'Minutes a round' : 'Reps';
+        }
         if (line.dataset.own) return;
         const muscles = own.get(input.value.trim().toLowerCase()) || musclesFor(input.value);
         if (muscles.join() !== pickedMuscles(line).join()) setMuscles(line, muscles);
@@ -103,7 +115,7 @@ function edit(workout, template, plan = false) {
       data.exercises = [...form.querySelectorAll('.ex-row')].map(row => {
         const get = n => row.querySelector(`[name="ex-${n}"]`).value;
         const muscles = pickedMuscles(row);
-        return { name: exerciseName(get('name')), muscle: muscles[0] || '', muscles, sets: Number(get('sets')) || 0, reps: Number(get('reps')) || 0, weight: Number(get('weight')) || 0 };
+        return { name: exerciseName(get('name')), muscle: muscles[0] || '', muscles, ...('rounds' in row.dataset && { rounds: true }), sets: Number(get('sets')) || 0, reps: Number(get('reps')) || 0, weight: 'rounds' in row.dataset ? 0 : Number(get('weight')) || 0 };
       }).filter(ex => ex.name);
       workout ? store.update(name, workout.id, data) : store.add(name, data);
       if (plan && !workout) toast('Plan saved. Tap Start when you train.');
@@ -134,7 +146,7 @@ const plansPanel = plans => panel('Plans', plans.length ? html`<ul class="plain-
     <button class="link food" data-action="plan-edit" data-id="${p.id}">${p.name}<span class="muted small">${(p.exercises || []).map(e => e.name).join(', ')}</span></button>
     <button class="btn sm primary" data-action="plan-start" data-id="${p.id}">${icon('play')} Start</button></li>`)}</ul>`
   : html`<p class="muted small">Save a routine once, then start it with one tap. Nexus fills in what you lifted last time and times your rest.</p>`,
-  { action: html`<button class="btn sm" data-action="plan-new">${icon('plus')} Plan</button>` });
+  { action: html`<button class="btn sm" data-action="plan-new">${icon('plus')} Plan</button>`, foot: html`<button class="btn sm ideas-link" data-action="ready-plans">${icon('spark')} Ready-made plans</button>` });
 
 export default {
   title: 'Workouts',
@@ -172,6 +184,7 @@ export default {
   mount(root, { params }) { if (!store.state.training) openFromParams(params, 'workouts', w => edit(w)); },
   actions: {
     ...trainingActions,
+    'ready-plans': () => { openPlans(); },
     'plan-new': () => edit(null, null, true),
     'plan-edit': el => edit(store.find('plans', el.dataset.id), null, true),
     'plan-start': el => { const plan = store.find('plans', el.dataset.id); store.setTraining(startTraining(plan, store.state.workouts)); window.scrollTo(0, 0); },

@@ -114,6 +114,14 @@ export default {
           <div class="setting">
             <label for="s-sleep"><strong>Sleep goal (hours a night)</strong><span class="muted small">Set to 0 for no goal.</span></label>
             <input id="s-sleep" type="number" min="0" max="14" step="0.25" value="${s.sleepTarget}" data-change="sleepTarget">
+          </div>
+          <div class="setting">
+            <label for="s-water"><strong>Water goal (ml a day)</strong><span class="muted small">Set to 0 for no goal. If a doctor told you how much to drink, use that.</span></label>
+            <input id="s-water" type="number" min="0" max="10000" step="50" value="${s.waterTarget}" data-change="waterTarget">
+          </div>
+          <div class="setting">
+            <label for="s-glass"><strong>Your glass (ml)</strong><span class="muted small">What one tap on the water button adds.</span></label>
+            <input id="s-glass" type="number" min="10" max="2000" step="10" value="${s.waterGlass}" data-change="waterGlass">
           </div>`)}
 
         ${panel('Budget warnings', html`<div class="setting">
@@ -266,6 +274,8 @@ export default {
     currency: el => store.setSettings({ currency: el.value }),
     calorieTarget: el => store.setSettings({ calorieTarget: Math.max(0, Number(el.value) || 0) }),
     sleepTarget: el => store.setSettings({ sleepTarget: Math.min(14, Math.max(0, Number(el.value) || 0)) }),
+    waterTarget: el => store.setSettings({ waterTarget: Math.min(10000, Math.max(0, Math.round(Number(el.value) || 0))) }),
+    waterGlass: el => store.setSettings({ waterGlass: Math.min(2000, Math.max(10, Math.round(Number(el.value) || 250))) }),
     proteinTarget: el => store.setSettings({ proteinTarget: Math.max(0, Number(el.value) || 0) }),
     update: () => installUpdate(),
     news: () => showNews(),

@@ -36,7 +36,7 @@ function muscleDetail(state, days) {
     .flatMap(w => (w.exercises || []).filter(e => musclesOf(e).includes(selected)).map(e => ({ ...e, date: w.date })))
     .sort((a, b) => b.date.localeCompare(a.date));
   return html`<h3 class="detail-title">${MUSCLES[selected]}</h3>
-    ${hits.length ? html`<ul class="plain-list">${hits.map(e => html`<li><span>${e.name}</span><span class="muted small">${e.sets}×${e.reps}${e.weight ? ` @ ${e.weight}` : ''} · ${relDay(e.date)}</span></li>`)}</ul>`
+    ${hits.length ? html`<ul class="plain-list">${hits.map(e => html`<li><span>${e.name}</span><span class="muted small">${e.sets}×${e.reps}${e.rounds ? ' min' : ''}${e.weight ? ` @ ${e.weight}` : ''} · ${relDay(e.date)}</span></li>`)}</ul>`
       : html`<p class="muted small">Not trained in this period.</p>`}`;
 }
 

@@ -3,6 +3,14 @@
 import { isNewer } from './updates.js';
 
 export const NEWS = [
+  { version: '1.1.15', items: [
+    'Voice typing: tap Speak in a note or your journal. Your phone turns it into text itself, so nothing you say goes online.',
+    'Water: add a glass with one tap on Home or under Meals, and see how close you are to your goal.',
+    'Boxing: punches, bag work, pads and sparring, in rounds. Start a round and Nexus times it, then your rest.',
+    'Ready-made plans: a directory by workout and sport, from home and gym to boxing, running, soccer and rugby.',
+    'Habits: ideas for small, good habits. Tap one to add it.',
+    'Nothing on your list today? Nexus suggests a few simple tasks.',
+  ] },
   { version: '1.1.14', items: [
     'Workouts: type an exercise or paste a link to one, and Nexus fills in the muscles. An exercise can now train more than one.',
     'Photos of slips are now part of the automatic backups.',

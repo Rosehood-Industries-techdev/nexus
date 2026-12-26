@@ -3,6 +3,7 @@ import { html, icon, openForm, readForm, fieldError, bar, barChart } from '../ui
 import { todayKey, addDays, parseKey, relDay, fmtNumber, pct } from '../util.js';
 import { mealTotals } from '../logic/fitness.js';
 import { NUTRIENTS, foodNamed, portionOf, rememberFood, shown, toPer100 } from '../logic/meals.js';
+import { MOST_AT_ONCE, addWater, fmtWater, undoWater, waterOn, waterWeek } from '../logic/water.js';
 import { refresh } from '../app.js';
 import { pageHeader, primaryButton, panel, removeWithUndo } from './common.js';
 
@@ -130,6 +131,28 @@ function editFood(food) {
   });
 }
 
+/** Asks how much was drunk, for anything other than the usual glass. */
+export const logWater = (date = todayKey()) => openForm({
+  title: 'Log water',
+  fields: [{ name: 'ml', label: 'How much (ml)', type: 'number', min: 1, max: MOST_AT_ONCE, required: true, hint: 'A can is 330 ml, a small bottle 500 ml.' }],
+  values: { ml: store.state.settings.waterGlass },
+  submitLabel: 'Add',
+  onSubmit: ({ ml }) => { addWater(store, date, ml); },
+});
+
+function waterPanel(state, date) {
+  const { waterTarget: goal, waterGlass: glass } = state.settings;
+  const ml = waterOn(state.waters, date);
+  const week = waterWeek(state.waters, todayKey());
+  return panel('Water', html`
+    <div class="water-now"><strong>${fmtWater(ml)}</strong>${goal ? html`<span class="muted small">${ml >= goal ? 'Goal reached' : `${fmtWater(goal - ml)} to go`}</span>` : ''}</div>
+    ${goal ? bar(pct(ml, goal), { label: `${fmtWater(ml)} of ${fmtWater(goal)}` }) : ''}
+    <div class="water-add"><button class="btn primary" data-action="water" data-ml="${glass}">${icon('drop')} ${fmtWater(glass)}</button>${glass === 500 ? '' : html`<button class="btn" data-action="water" data-ml="500">${icon('plus')} 500 ml</button>`}<button class="btn" data-action="water-other">Other</button></div>
+    ${ml ? html`<button class="link small" data-action="water-undo">Take the last one off</button>` : ''}
+    ${week.some(d => d.ml) ? html`<h3 class="group-title">Last 7 days</h3>${barChart(week.map(d => ({ label: parseKey(d.date).toLocaleDateString(undefined, { weekday: 'short' }), ml: d.ml })), [{ key: 'ml', label: 'Water', cls: 's1' }], { height: 110, format: fmtWater })}` : ''}`,
+  { sub: goal ? `Goal ${fmtWater(goal)} a day. Change it in Settings.` : '' });
+}
+
 export const addMeal = () => edit(null, { date: todayKey() });
 
 const macro = (label, value, target, unit) => html`<div class="macro">
@@ -155,7 +178,7 @@ export default {
     const recent = [...new Map(state.meals.map(m => [m.name.toLowerCase(), m])).values()].slice(0, 6);
 
     return html`
-      ${pageHeader({ eyebrow: 'Health', title: 'Meals', subtitle: 'Log what you eat and keep an eye on calories and protein.', actions: primaryButton('add', 'Log meal') })}
+      ${pageHeader({ eyebrow: 'Health', title: 'Meals and water', subtitle: 'Log what you eat and drink, and keep an eye on calories and protein.', actions: primaryButton('add', 'Log meal') })}
       <div class="day-nav">
         <button class="icon-btn" data-action="prev" aria-label="Previous day">${icon('left')}</button>
         <strong>${relDay(current)}</strong>
@@ -172,6 +195,7 @@ export default {
           })}`
           : html`<div class="empty compact"><div class="empty-icon">${icon('meal')}</div><p>Nothing logged ${current === today ? 'today' : 'this day'}.</p><button class="btn primary" data-action="add">${icon('plus')} Log a meal</button></div>`)}
         <div class="stack">
+          ${waterPanel(state, current)}
           ${panel('Daily totals', html`
             ${macro('Calories', totals.calories, calorieTarget, 'kcal')}
             ${macro('Protein', totals.protein, proteinTarget, 'g')}
@@ -185,6 +209,9 @@ export default {
       ${panel('Last 7 days', barChart(week, [{ key: 'calories', label: 'Calories', cls: 's1' }], { height: 150, format: v => `${fmtNumber(v)} kcal` }), { sub: calorieTarget ? `Target ${fmtNumber(calorieTarget)} kcal a day` : '' })}`;
   },
   actions: {
+    water: el => addWater(store, day || todayKey(), el.dataset.ml),
+    'water-other': () => { logWater(day || todayKey()); },
+    'water-undo': () => undoWater(store, day || todayKey()),
     add: () => edit(),
     edit: el => edit(store.find('meals', el.dataset.id)),
     again: el => {

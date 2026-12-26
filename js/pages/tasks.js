@@ -1,9 +1,10 @@
 import { store } from '../store.js';
 import { html, icon, empty, openForm, toast, fieldError } from '../ui.js';
 import { todayKey, relDay, uid, addDays, daysBetween, fmtDate, fmtTime } from '../util.js';
-import { PRIORITIES, REPEATS, taskView, sortTasks, isOverdue, completeTask, reopenTask, subtaskProgress } from '../logic/tasks.js';
+import { PRIORITIES, REPEATS, taskView, sortTasks, isOverdue, completeTask, doneOn, reopenTask, subtaskProgress } from '../logic/tasks.js';
 import { refresh } from '../app.js';
 import { canRemind, reminderSaved } from '../reminders.js';
+import { ideaActions, taskSuggestions } from './ideas.js';
 import { pageHeader, primaryButton, segmented, removeWithUndo, openFromParams } from './common.js';
 
 const VIEWS = { today: 'Today', upcoming: 'Upcoming', someday: 'No date', all: 'All open', done: 'Done' };
@@ -105,9 +106,10 @@ export default {
     let body;
     if (!state.tasks.length) {
       body = empty({ iconName: 'check', title: 'Nothing on your list', text: 'Type a task above, or add one with a due date and checklist.', action: { id: 'add', label: 'New task' } });
+      if (view === 'today') body = html`${taskSuggestions(state)}`;
     } else if (!list.length) {
       const messages = { today: 'All clear for today. Nice work.', upcoming: 'Nothing scheduled ahead.', someday: 'Every task has a date.', all: 'No open tasks.', done: 'Finished tasks will show here.' };
-      body = html`<div class="empty compact"><div class="empty-icon">${icon('tick')}</div><p>${messages[view]}</p></div>`;
+      body = html`<div class="empty compact"><div class="empty-icon">${icon('tick')}</div><p>${messages[view]}</p></div>${view === 'today' && !state.tasks.some(t => doneOn(t, today)) ? taskSuggestions(state) : ''}`;
     } else if (view === 'upcoming') {
       const groups = {};
       list.forEach(t => { (groups[t.due] ||= []).push(t); });
@@ -125,10 +127,12 @@ export default {
         </div>
         <div class="toolbar flush">${segmented('view', labels, view, 'Task views')}</div>
         ${body}
+        ${view === 'today' ? html`<button class="btn sm ideas-link" data-action="ideas" data-tab="tasks">${icon('spark')} Ideas for simple tasks</button>` : ''}
       </div>`;
   },
   mount(root, { params }) { openFromParams(params, 'tasks', t => edit(t)); },
   actions: {
+    ...ideaActions,
     add: () => edit(null, { due: view === 'today' ? todayKey() : view === 'upcoming' ? addDays(todayKey(), 1) : '' }),
     quick: el => {
       const input = el.closest('.quick-add').querySelector('input');

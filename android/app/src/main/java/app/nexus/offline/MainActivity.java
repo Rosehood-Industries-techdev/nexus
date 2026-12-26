@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(UpdatePlugin.class);
         registerPlugin(WidgetPlugin.class);
         registerPlugin(SharedFilePlugin.class);
+        registerPlugin(VoicePlugin.class);
         // Android can bring back an old screen with the intent it began with. A file shared back then is not shared again.
         if (savedInstanceState != null) setIntent(new Intent(Intent.ACTION_MAIN));
         super.onCreate(savedInstanceState);

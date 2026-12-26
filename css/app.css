@@ -784,6 +784,11 @@ body:has(.round) .fab { display: none; }
 .training-foot { display: flex; justify-content: space-between; gap: 10px; margin: 18px 0 90px; }
 .rest { position: fixed; left: 50%; bottom: calc(24px + var(--safe-bottom)); z-index: 35; width: min(460px, calc(100vw - 24px)); transform: translateX(-50%); padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-lg); }
 .rest-row { display: flex; align-items: center; gap: 10px; }
+.voice { position: fixed; left: 50%; bottom: calc(24px + var(--safe-bottom)); z-index: 36; display: flex; align-items: center; gap: 12px; width: min(460px, calc(100vw - 24px)); transform: translateX(-50%); padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-lg); }
+.voice p { flex: 1; min-width: 0; max-height: 4.2em; margin: 0; overflow: hidden; }
+.voice-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--bad, #ef4444); animation: voice 1.2s ease-in-out infinite; }
+@keyframes voice { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .voice-dot { animation: none; } }
 [data-rest-bar] + .rest-row { margin-top: 10px; }
 .rest-row strong { flex: 1; font-size: 22px; font-variant-numeric: tabular-nums; }
 .rest.over { border-color: var(--good); }
@@ -793,6 +798,33 @@ body:has(.training-head) .fab { display: none; }
 .sleep-line .icon { width: 16px; height: 16px; vertical-align: -3px; color: var(--muted); }
 
 /* ---------- Meals ---------- */
+.water-now { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.water-now strong { font-size: 24px; }
+.water-add { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 10px; }
+.water-add .btn { flex: 1 1 auto; }
+.ideas .segmented { margin-bottom: 12px; }
+.idea-text { flex: 1; min-width: 0; }
+.idea-text .small { display: block; }
+.plain-list li > .btn { flex: none; }
+.ideas-link { margin-top: 12px; }
+.habit-list + .ideas-link { margin: 0 0 18px; }
+.plan-groups { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.plan-kind { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.plan-kind:hover { border-color: var(--accent); }
+.plan-kind > span { flex: 1; min-width: 0; font-weight: 500; }
+.plan-kind small { display: block; font-weight: 400; }
+.plan-kind .icon { flex: none; width: 20px; height: 20px; color: var(--accent-text); }
+.plan-group { margin: 16px 0 4px; font-size: 17px; }
+.ready-plan { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.ready-plan:last-child { border-bottom: 0; }
+.ready-plan h4 { margin: 0; font-size: 15px; }
+.ready-plan p { margin: 2px 0 0; }
+.ready-plan ul { grid-column: 1 / -1; margin: 0; padding: 0; list-style: none; }
+.ready-plan li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+.suggest { padding: 12px 0 4px; }
+.round-go { height: 46px; }
+.ex-row[data-rounds] .ex-field span { display: block; margin-bottom: 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.ex-row[data-rounds] .ex-weight { visibility: hidden; }
 .day-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; }
 .day-nav strong { min-width: 120px; text-align: center; font-size: 15px; }
 .macro { margin-bottom: 14px; }
@@ -960,7 +992,7 @@ body:has(.training-head) .fab { display: none; }
   .level-hero .bar { margin: 0 auto; width: 100%; }
   .setting input:not([type=file]), .setting select { width: 100%; }
   .fab { right: calc(16px + var(--safe-right)); bottom: calc(80px + var(--safe-bottom)); }
-  .rest { bottom: calc(76px + var(--safe-bottom)); }
+  .rest, .voice { bottom: calc(76px + var(--safe-bottom)); }
   /* Writing a note needs the whole screen. */
   body:has(.notes-layout.has-selection) :is(.fab, .section-tabs) { display: none; }
   #toasts { bottom: calc(148px + var(--safe-bottom)); }

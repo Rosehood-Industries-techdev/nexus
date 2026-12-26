@@ -25,6 +25,8 @@ export const DEFAULT_SETTINGS = {
   mealEntry: 'per100',    // per100 | total: how food values are typed in
   mealEnergy: 'kcal',     // kcal | kj, as on the user's food labels
   sleepTarget: 8,         // hours
+  waterTarget: 2000,      // ml a day; 0 = no goal
+  waterGlass: 250,        // ml, for the button that adds one glass
   reviewSeen: null,       // Monday of the last week looked back on
   readingGoal: null,      // { books, year }: books a year, starting that year
   billReminder: 2,        // days before a regular payment; 0 = off

@@ -13,6 +13,8 @@ import { moodPicker, setMood } from './journal.js';
 import { entryFor, hasText } from '../logic/journal.js';
 import { logSleep } from './sleep.js';
 import { RESTED, fmtHours } from '../logic/sleep.js';
+import { addWater, fmtWater, waterOn } from '../logic/water.js';
+import { ideaActions, taskSuggestions } from './ideas.js';
 import { backUp } from '../backup.js';
 import { freshNews, installUpdate, newsSeen, update, updateLater, updateNotice } from '../updates.js';
 import { isNative } from '../native.js';
@@ -161,6 +163,7 @@ export default {
     const food = mealTotals(state.meals.filter(m => m.date === today));
     const cur = state.settings.currency;
     const waiting = dueCards(state.cards, today).length;
+    const water = waterOn(state.waters, today);
     const night = state.sleeps.find(s => s.date === today);
 
     return html`
@@ -193,7 +196,7 @@ export default {
       <div class="dash-grid">
         ${panel('Today', html`
           <div class="quick-add"><button class="icon-btn" data-action="quick" aria-label="Add this task">${icon('plus')}</button><input type="text" enterkeyhint="done" placeholder="Add a task for today" data-enter="quick" data-focus-key="dash-task" aria-label="Add a task for today"></div>
-          ${dueTasks.length ? html`<ul class="task-list">${dueTasks.slice(0, 6).map(t => taskRow(t, { compact: true }))}</ul>` : html`<p class="muted small pad">${state.tasks.length ? 'Nothing due today.' : 'Your tasks for today will show here.'}</p>`}
+          ${dueTasks.length ? html`<ul class="task-list">${dueTasks.slice(0, 6).map(t => taskRow(t, { compact: true }))}</ul>` : doneToday ? html`<p class="muted small pad">Everything for today is done.</p>` : taskSuggestions(state)}
           ${dueTasks.length > 6 ? html`<button class="link small" data-action="go" data-page="tasks">See all ${dueTasks.length} tasks</button>` : ''}`,
           { cls: 'span-2', action: html`<button class="btn sm" data-action="go" data-page="tasks">Open tasks</button>` })}
 
@@ -201,14 +204,15 @@ export default {
             ${habitCheck(h, today)}
             <span class="${isDone(h, today) ? 'struck' : ''}">${h.name}${goalOf(h) > 1 && !isDone(h, today) ? html` <small class="muted">${countOn(h, today)} of ${goalOf(h)} ${h.unit || ''}</small>` : ''}</span>
             <span class="streak small ${currentStreak(h, today) ? 'hot' : ''}">${icon('flame')} ${currentStreak(h, today)}</span>
-          </li>`)}</ul>` : html`<p class="muted small">${state.habits.length ? 'No habits due today.' : 'Create a habit to track it here.'}</p>`,
+          </li>`)}</ul>` : state.habits.length ? html`<p class="muted small">No habits due today.</p>` : html`<p class="muted small">Not sure where to start? Pick one small habit.</p><button class="btn sm" data-action="ideas" data-tab="habits">${icon('spark')} See ideas</button>`,
           { action: html`<button class="btn sm" data-action="go" data-page="habits">${state.habits.length ? 'All habits' : 'Create'}</button>` })}
 
         ${focusPanel(state)}
 
         ${panel('How are you today?', html`${moodPicker(entryFor(state.notes, today)?.mood)}
           <button class="link small" data-action="go" data-page="journal">${hasText(entryFor(state.notes, today)) ? 'Open today\'s journal' : 'Write about your day'}</button>
-          <div class="sleep-line"><span>${icon('moon')} ${night ? `Slept ${fmtHours(night.hours)}${night.rested ? ` · ${RESTED[night.rested]}` : ''}` : 'Last night’s sleep'}</span><button class="btn sm" data-action="sleep">${night ? 'Edit' : 'Log'}</button></div>`)}
+          <div class="sleep-line"><span>${icon('moon')} ${night ? `Slept ${fmtHours(night.hours)}${night.rested ? ` · ${RESTED[night.rested]}` : ''}` : 'Last night’s sleep'}</span><button class="btn sm" data-action="sleep">${night ? 'Edit' : 'Log'}</button></div>
+          <div class="sleep-line"><span>${icon('drop')} ${water ? `Water: ${fmtWater(water)}` : 'Water'}${state.settings.waterTarget ? html` <small class="muted">of ${fmtWater(state.settings.waterTarget)}</small>` : ''}</span><button class="btn sm" data-action="water" aria-label="Add ${fmtWater(state.settings.waterGlass)} of water">+ ${fmtWater(state.settings.waterGlass)}</button></div>`)}
 
         ${panel('Reading', html`${reading.length ? html`<ul class="dash-books">${reading.map(b => html`<li>
             <div class="cat-head"><span>${b.title}</span><span class="small muted">${pct(b.pagesRead, b.pages)}%</span></div>
@@ -255,6 +259,8 @@ export default {
     },
     'pay-skip': el => { store.setMoney({ planSkipped: el.dataset.start }); },
     sleep: () => logSleep(),
+    water: () => addWater(store, todayKey(), store.state.settings.waterGlass),
+    ...ideaActions,
     mood: el => setMood(el.dataset.value),
     start: () => startTimer(activity),
     stop: () => stopTimer(),

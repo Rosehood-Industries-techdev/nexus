@@ -1,9 +1,11 @@
 import { store } from '../store.js';
-import { html, icon, empty, openForm, fieldError, ring, bar, toast } from '../ui.js';
+import { html, icon, openForm, fieldError, ring, bar, toast } from '../ui.js';
 import { todayKey, addDays, fmtDate, parseKey, pct, plural, fmtTime } from '../util.js';
 import { isDone, isQuit, isRest, goalOf, countOn, setCount, setDone, currentStreak, bestStreak, completionRate, daysFree, daysFrom, longestFree, weekCount, weekTarget, isDueToday, streakUnit } from '../logic/habits.js';
 import { canRemind, reminderSaved } from '../reminders.js';
-import { pageHeader, primaryButton, stat, removeWithUndo, openFromParams } from './common.js';
+import { hardHabit } from '../logic/ideas.js';
+import { firstHabits, ideaActions } from './ideas.js';
+import { pageHeader, primaryButton, stat, panel, removeWithUndo, openFromParams } from './common.js';
 
 export const HABIT_COLORS = { violet: 'Violet', blue: 'Blue', emerald: 'Green', amber: 'Amber', rose: 'Rose', cyan: 'Cyan' };
 
@@ -182,6 +184,7 @@ export default {
     const habits = [...state.habits].sort((a, b) => isQuit(a) - isQuit(b));
     const doing = habits.filter(h => !isQuit(h));
     const offToday = doing.length > 0 && doing.every(h => isRest(h, today));
+    const hard = hardHabit(doing, today);
     const due = habits.filter(h => isDueToday(h, today) || isDone(h, today));
     const doneToday = due.filter(h => isDone(h, today)).length;
     const best = Math.max(0, ...doing.filter(h => h.frequency !== 'weekly').map(h => currentStreak(h, today)));
@@ -189,7 +192,7 @@ export default {
 
     if (!habits.length) {
       return html`${pageHeader({ eyebrow: 'Journal', title: 'Habits', subtitle: 'Small things, done often.' })}
-        ${empty({ iconName: 'flame', title: 'Build your first habit', text: 'Start with something small you can do every day, like a 10-minute walk.', action: { id: 'add', label: 'Create a habit' } })}`;
+        ${panel('Not sure where to start?', html`${firstHabits()}<div class="panel-actions"><button class="btn" data-action="ideas" data-tab="habits">${icon('spark')} More ideas</button>${primaryButton('add', 'Make my own')}</div>`, { sub: 'Pick one that is easy even on a bad day. One is enough to begin with.' })}`;
     }
 
     return html`
@@ -205,7 +208,10 @@ export default {
           ${stat('Habits', habits.length)}
         </div>
       </div>
+      ${hard ? html`<section class="panel nudge">${icon('spark')}<div><strong>Is “${hard.name}” hard to keep up?</strong><p class="muted small">That happens. Make it smaller, like two minutes or fewer days a week, so it fits on a bad day too.</p></div>
+        <div class="panel-actions"><button class="btn primary sm" data-action="edit" data-id="${hard.id}">Make it smaller</button><button class="btn sm" data-action="hint-seen" data-id="${hard.id}">Leave it</button></div></section>` : ''}
       <div class="habit-list">${habits.map(h => card(h, today))}</div>
+      <button class="btn sm ideas-link" data-action="ideas" data-tab="habits">${icon('spark')} Ideas for good habits</button>
       <section class="panel">
         <header class="panel-head"><h2>Last 16 weeks</h2></header>
         ${heatmap(doing, today)}
@@ -213,6 +219,8 @@ export default {
   },
   mount(root, { params }) { openFromParams(params, 'habits', edit); },
   actions: {
+    ...ideaActions,
+    'hint-seen': el => { store.update('habits', el.dataset.id, { hintedAt: todayKey() }); },
     add: () => edit(),
     edit: el => edit(store.find('habits', el.dataset.id)),
     toggle: el => toggleHabit(el.dataset.id),

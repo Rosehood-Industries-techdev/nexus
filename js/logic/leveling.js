@@ -9,7 +9,7 @@ import { monthTotals } from './money.js';
 export const AREAS = {
   mind: { label: 'Mind', hint: 'Books, skills, languages, flashcards, certificates and study time' },
   journal: { label: 'Journal', hint: 'Journal, notes, finished tasks and habit check-ins' },
-  health: { label: 'Health', hint: 'Workouts, meals, sleep, weigh-ins and records' },
+  health: { label: 'Health', hint: 'Workouts, meals, water, sleep, weigh-ins and records' },
   wealth: { label: 'Wealth', hint: 'Tracking money, budgets, savings goals and positive months' },
 };
 
@@ -42,6 +42,7 @@ export function computeXP(state) {
   add('health', `${state.workouts.length} workouts`, sum(state.workouts, w => 30 + workoutSets(w)));
   add('health', 'Meals logged', state.meals.length * 3);
   add('health', 'Nights logged', state.sleeps.length * 3);
+  add('health', 'Water logged', state.waters.length * 2);
   add('health', 'Weigh-ins', state.weights.length * 5);
   add('health', 'Personal records', state.records.length * 20);
   add('health', 'Workout timer', focusMinutes(state.sessions, ['workout']) / 5);

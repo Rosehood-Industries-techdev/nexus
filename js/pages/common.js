@@ -22,10 +22,10 @@ export const stat = (label, value, sub = '', tone = '') => html`
     ${sub ? html`<span class="stat-sub">${sub}</span>` : ''}
   </div>`;
 
-export const panel = (title, body, { action, cls = '', sub } = {}) => html`
+export const panel = (title, body, { action, cls = '', sub, foot } = {}) => html`
   <section class="panel ${cls}">
     ${title ? html`<header class="panel-head"><div><h2>${title}</h2>${sub ? html`<p class="muted small">${sub}</p>` : ''}</div>${action || ''}</header>` : ''}
-    ${body}
+    ${body}${foot || ''}
   </section>`;
 
 export const segmented = (action, options, current, label) => html`

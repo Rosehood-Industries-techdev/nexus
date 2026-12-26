@@ -3,6 +3,7 @@ import { html, raw, icon, lineChart } from '../ui.js';
 import { todayKey, addDays, addMonths, fmtDate, fmtMonth, monthKey, parseKey, plural } from '../util.js';
 import { MOODS, averageMood, dropBlankEntries, entryFor, hasText, isEntry, monthDays, onThisDay, questionFor, saveEntry, writingStreak } from '../logic/journal.js';
 import { clearParams, refresh } from '../app.js';
+import { canSpeak, endVoice, toggleVoice } from '../voice.js';
 import { pageHeader, panel, stat } from './common.js';
 import { renderMarkdown } from './notes.js';
 
@@ -39,6 +40,7 @@ export function setMood(value, date = todayKey()) {
 }
 
 function show(date) {
+  endVoice();
   flush();
   day = date === todayKey() ? null : date;
   month = null;
@@ -65,7 +67,7 @@ function calendar(notes, today) {
 
 export default {
   title: 'Journal',
-  leave() { flush(); dropBlankEntries(store); day = null; month = null; skip = 0; },
+  leave() { endVoice(); flush(); dropBlankEntries(store); day = null; month = null; skip = 0; },
   render() {
     flush(); // silent, so typing that was not saved yet is not lost
     const { notes } = store.state;
@@ -91,7 +93,7 @@ export default {
           ${panel(date === today ? 'How are you today?' : 'How were you that day?', moodPicker(entry?.mood))}
           ${panel(ownTitle || 'Your day', html`
             <div class="question"><p>${icon('spark')} ${questionFor(date, skip)}</p>
-              <div class="chips"><button class="chip btn-chip" data-action="answer">Write about this</button><button class="chip btn-chip" data-action="another">Another question</button>${hasText(entry) ? '' : html`<button class="chip btn-chip" data-action="template">Use a template</button>`}</div></div>
+              <div class="chips">${canSpeak ? html`<button class="chip btn-chip" data-action="voice">${icon('mic')} Speak</button>` : ''}<button class="chip btn-chip" data-action="answer">Write about this</button><button class="chip btn-chip" data-action="another">Another question</button>${hasText(entry) ? '' : html`<button class="chip btn-chip" data-action="template">Use a template</button>`}</div></div>
             <textarea id="journal-body" class="journal-body" data-input="write" data-focus-key="journal-body" placeholder="Write as much or as little as you like…" aria-label="Your journal for this day">${entry?.body || ''}</textarea>`,
             { action: html`<span class="small muted" id="journal-status" aria-live="polite">${hasText(entry) ? 'Saved' : ''}</span>` })}
           ${memories.length ? panel('On this day', html`<ul class="memories">${memories.map(({ entry: e, ago }) => html`<li>
@@ -112,6 +114,7 @@ export default {
     if (date) show(date > todayKey() ? todayKey() : date);
   },
   actions: {
+    voice: () => { toggleVoice('#journal-body'); },
     mood: el => setMood(el.dataset.value, current()),
     prev: () => show(addDays(current(), -1)),
     next: () => show(addDays(current(), 1)),
