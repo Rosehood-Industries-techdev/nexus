@@ -7,6 +7,9 @@ import { comingUp, insightPanels } from './insights.js';
 import { cashNow } from '../logic/bills.js';
 import { goalProgress } from '../logic/goals.js';
 import { goalRow } from './goals.js';
+import { budgetAlerts, crossed } from '../logic/budgets.js';
+import { planSummary } from './payday.js';
+import { openSlip, slipField } from './slips.js';
 import { turnOnReminders } from '../reminders.js';
 import { categoryOptions, optionTags, watchCategory } from './categories.js';
 import { SKIP, betterCategories, misfiledMoves, moveRuleKey, shopKey } from '../logic/statement.js';
@@ -79,26 +82,48 @@ function sortOthers() {
   toast(`${plural(as.size, 'payment')} sorted.`, { timeout: 10000, actionLabel: 'Undo', onAction: () => store.replace({ ...store.state, transactions }) });
 }
 
+/** The line under a budget, and in the message after an expense: what is left, and what that means per day. */
+export function alertText(a, money) {
+  if (a.level === 'over') return `${money(-a.left)} over your budget of ${money(a.limit)}.`;
+  if (a.level === 'coming') return `${money(a.left)} left, but ${money(a.coming)} in regular payments is still to come this month.`;
+  return `${money(a.left)} of ${money(a.limit)} left. ${a.perDay ? `That is ${money(a.perDay)} a day until the end of the month.` : ''}`;
+}
+/** Says so when the payment that was just saved uses up most of a budget. */
+function warn(before, category) {
+  const alert = crossed(before, store.state, category, todayKey());
+  if (alert) toast(`${category}: ${alertText(alert, v => fmtMoney(v, store.state.settings.currency))}`, { timeout: 8000 });
+}
+
 export function editTx(tx, defaults = {}) {
   const type = defaults.type || 'expense';
   // Start on the category used last, which is often the right one.
   const last = store.state.transactions.find(t => t.type === type)?.category;
   const values = tx || { type, date: month && month !== monthKey() ? `${month}-01` : todayKey(), category: last || (type === 'income' ? 'Salary' : 'Groceries'), ...defaults };
+  let keepSlips = null;
+  let saving = false;
   const result = openForm({
     openMore: !!tx || values.date !== todayKey(),
     title: tx ? 'Edit transaction' : values.type === 'income' ? 'Add income' : 'Add expense',
     fields: txFields(values.type, !!tx, values.category),
     values,
     submitLabel: tx ? 'Save' : 'Add',
-    onSubmit: data => {
-      if (data.category === SKIP) stopCounting([tx]);
-      else if (tx) store.update('transactions', tx.id, data);
-      else store.add('transactions', data);
+    onSubmit: async data => {
+      if (saving) return false; // a second tap while a photo is being kept
+      if (data.category === SKIP) { stopCounting([tx]); return undefined; }
+      saving = true;
+      let photos;
+      try { photos = await keepSlips(); } catch { toast('The photo could not be saved. Your device may be full.', { timeout: 7000 }); return false; } finally { saving = false; }
+      const before = store.state;
+      if (tx) store.update('transactions', tx.id, { ...data, photos });
+      else store.add('transactions', { ...data, photos });
+      if (data.type === 'expense') warn(before, data.category);
+      return undefined;
     },
     onDelete: tx ? () => removeWithUndo('transactions', tx.id, 'Transaction') : null,
   });
   // Switching between income and expense swaps the category list.
   const dialog = document.querySelector('dialog.dialog:last-of-type');
+  keepSlips = slipField(tx?.photos);
   const types = dialog.querySelector('[name="type"]');
   const categories = dialog.querySelector('[name="category"]');
   const changed = watchCategory(categories, () => types.value, extras(!!tx));
@@ -172,6 +197,7 @@ export default {
     const inAccount = cashNow(state.money.cash, state.transactions, todayKey());
     const ideas = suggestBudgets(state.budgets, state.transactions);
     const maxCat = categories[0]?.[1] || 1;
+    const alerts = new Map(m === monthKey() ? budgetAlerts(state, todayKey()).map(a => [a.category, a]) : []);
     const txs = state.transactions
       .filter(t => monthKey(t.date) === m && matches(query, t.note, t.category) && (!shop || (t.type === 'expense' && t.note && chainKey(t.note) === shop.key)))
       .sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.createdAt).localeCompare(String(a.createdAt)));
@@ -194,6 +220,7 @@ export default {
         <button class="icon-btn" data-action="next" aria-label="Next month" ${m >= monthKey() ? 'disabled' : ''}>${icon('right')}</button>
         ${m !== monthKey() ? html`<button class="btn sm" data-action="this-month">This month</button>` : ''}
       </div>
+      ${m === monthKey() ? planSummary(state) : ''}
       <div class="stats">
         ${stat('Income', money(totals.income), '', 'good')}
         ${stat('Spending', money(totals.expense))}
@@ -217,6 +244,7 @@ export default {
               <span class="small ${b.over ? 'bad-text' : 'muted'}">${money(b.spent)} of ${money(b.limit)}</span>
             </div>
             ${bar(b.ratio * 100, { tone: b.over ? 'bad' : b.ratio > 0.85 ? 'warn' : 'good' })}
+            ${alerts.has(b.category) && !b.over ? html`<span class="small warn-text">${alertText(alerts.get(b.category), money)}</span>` : ''}
             <span class="small muted">${b.over ? `${money(-b.remaining)} over` : `${money(b.remaining)} left`} · ${BUDGET_KINDS[b.kind] || 'Want'}</span>
           </li>`)}</ul>` : html`<p class="muted small">Set a monthly limit for categories you want to keep in check.</p>`}${ideas.length ? html`<button class="btn sm budget-ideas" data-action="suggest">${icon('spark')} Suggest from my spending</button>` : ''}`,
           { action: state.budgets.length < categoryList('expense', state.money.categories).length ? html`<button class="btn sm" data-action="new-budget">${icon('plus')} Budget</button>` : '' })}
@@ -237,7 +265,7 @@ export default {
             <td>${t.note || t.category}${t.note ? html`<span class="tx-cat muted small">${t.category}</span>` : ''}</td>
             <td><span class="chip">${t.category}</span></td>
             <td class="num ${t.type === 'income' ? 'good-text' : ''}">${t.type === 'income' ? '+' : '−'}${money(t.amount)}</td>
-            <td class="num"><button class="icon-btn" data-action="edit" data-id="${t.id}" aria-label="Edit transaction">${icon('edit')}</button></td>
+            <td class="num tx-actions">${t.photos?.length ? html`<button class="icon-btn" data-action="slip" data-id="${t.id}" aria-label="Look at the slip">${icon('camera')}</button>` : ''}<button class="icon-btn" data-action="edit" data-id="${t.id}" aria-label="Edit transaction">${icon('edit')}</button></td>
           </tr>`)}</tbody></table></div>`
           : html`<p class="muted small pad">No transactions${query ? ' match your search' : shop ? ' at this shop this month' : ' this month'}.</p>`}`)}`;
   },
@@ -248,6 +276,7 @@ export default {
     expense: () => editTx(null, { type: 'expense' }),
     income: () => editTx(null, { type: 'income' }),
     edit: el => editTx(store.find('transactions', el.dataset.id)),
+    slip: el => openSlip(store.find('transactions', el.dataset.id)),
     budget: el => editBudget(store.find('budgets', el.dataset.id)),
     'new-budget': () => editBudget(),
     'moves-fix': () => fixMoves(),

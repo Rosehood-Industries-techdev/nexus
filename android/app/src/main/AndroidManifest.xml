@@ -69,6 +69,10 @@
         <intent>
             <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
         </intent>
+        <!-- To open the camera app for a photo of a slip. Nexus itself has no access to the camera. -->
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
     </queries>
 
     <!-- Only to look for a new version of Nexus on GitHub and install it (UpdatePlugin). Data stays in the app's private storage on this phone. -->

@@ -1,6 +1,6 @@
 import { store } from '../store.js';
 import { html, icon, bar } from '../ui.js';
-import { todayKey, weekStart, fmtDate, pct, sum, fmtMoney, fmtMinutes, plural, monthKey } from '../util.js';
+import { todayKey, weekStart, fmtDate, pct, sum, fmtMoney, fmtMinutes, plural, monthKey, fmtMonth } from '../util.js';
 import { taskView, sortTasks, doneOn } from '../logic/tasks.js';
 import { isDone, isDueToday, currentStreak, goalOf, countOn } from '../logic/habits.js';
 import { computeXP, levelInfo, levelTitle } from '../logic/leveling.js';
@@ -19,6 +19,9 @@ import { isNative } from '../native.js';
 import { backupNudge, snoozeUntil } from '../logic/backup.js';
 import { statementNudge } from '../logic/bills.js';
 import { setsDone, setsLeft } from '../logic/training.js';
+import { alertMark, newAlerts, paydayNudge } from '../logic/budgets.js';
+import { monthNudge } from '../logic/month.js';
+import { alertText } from './wealth.js';
 import { reviewNudge } from '../logic/review.js';
 import { dueCards } from '../logic/cards.js';
 import { stat, panel, segmented } from './common.js';
@@ -93,6 +96,23 @@ function statementPanel(state) {
   </section>`;
 }
 
+function moneyPanels(state) {
+  const today = todayKey();
+  const money = v => fmtMoney(v, state.settings.currency);
+  const alerts = newAlerts(state, today);
+  const pay = paydayNudge(state, today);
+  const month = monthNudge(state);
+  return html`${alerts.length ? html`<section class="panel nudge budget-nudge">
+      ${icon('bell')}
+      <div><strong>${alerts.length === 1 ? `${alerts[0].category} ${alerts[0].level === 'over' ? 'is over budget' : 'is close to its budget'}` : `${alerts.length} budgets need a look`}</strong>
+      ${alerts.length === 1 ? html`<p class="muted small">${alertText(alerts[0], money)}</p>` : html`<ul class="muted small sort-list">${alerts.slice(0, 4).map(a => html`<li>${a.category}: ${alertText(a, money)}</li>`)}</ul>`}</div>
+      <div class="panel-actions"><button class="btn primary sm" data-action="go" data-page="wealth">Open Wealth</button><button class="btn sm" data-action="budgets-seen">Got it</button></div>
+    </section>` : ''}
+    ${pay ? html`<section class="panel nudge">${icon('wallet')}<div><strong>Your pay is in: ${money(pay.amount)}</strong><p class="muted small">Share it out between bills, savings and what you need until ${fmtDate(pay.end)}.</p></div>
+      <div class="panel-actions"><button class="btn primary sm" data-action="go" data-page="payday">Plan it</button><button class="btn sm" data-action="pay-skip" data-start="${pay.start}">Not now</button></div></section>` : ''}
+    ${month ? html`<section class="panel nudge">${icon('chart')}<div><strong>${fmtMonth(month)} in review</strong><p class="muted small">See where your money went last month.</p></div><button class="btn primary sm" data-action="go" data-page="month">Open</button></section>` : ''}`;
+}
+
 function focusPanel(state) {
   const timer = state.timer;
   const today = todayKey();
@@ -146,6 +166,7 @@ export default {
 
       ${updatePanel()}${backupPanel(state)}
       ${statementPanel(state)}
+      ${moneyPanels(state)}
       ${reviewNudge(state) ? html`<section class="panel nudge">${icon('chart')}<div><strong>Look back on your week</strong><p class="muted small">Mood, sleep, habits, workouts and focus on one page.</p></div><button class="btn primary sm" data-action="go" data-page="review">Open</button></section>` : ''}
       ${state.training ? html`<section class="panel nudge">${icon('dumbbell')}<div><strong>${state.training.name} is going on</strong><p class="muted small">${setsDone(state.training)} of ${plural(setsDone(state.training) + setsLeft(state.training), 'set')} done.</p></div><button class="btn primary sm" data-action="go" data-page="workouts">Continue</button></section>` : ''}
       ${gettingStarted(state)}
@@ -214,6 +235,12 @@ export default {
     'backup-now': () => backUp(),
     'backup-later': () => { store.setBackup({ snoozedUntil: snoozeUntil() }); },
     'statement-later': () => { store.setMoney({ snoozedUntil: snoozeUntil() }); },
+    'budgets-seen': () => {
+      const today = todayKey();
+      const quiet = store.state.money.quiet.filter(q => q.startsWith(monthKey(today))); // older months no longer matter
+      store.setMoney({ quiet: [...quiet, ...newAlerts(store.state, today).map(a => alertMark(a, today))] });
+    },
+    'pay-skip': el => { store.setMoney({ planSkipped: el.dataset.start }); },
     sleep: () => logSleep(),
     mood: el => setMood(el.dataset.value),
     start: () => startTimer(activity),

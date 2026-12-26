@@ -32,12 +32,15 @@ export const DEFAULT_SETTINGS = {
   updateCheck: true,      // phone app: look for a new version once a day
   widgetWhenLocked: false, // phone app: show names on the home screen widget while the app lock is on
   statementReminder: true,
+  budgetWarnAt: 80,       // percent of a budget; 0 = no warnings
+  monthSeen: null,        // last month looked back on
   moneyRemindAt: '09:00', // for both of these
 };
 
+/** `plan`: what to do with the pay (see logic/budgets.js), `planSkipped`: the payday the user does not want one for. `quiet`: budget warnings waved away. */
 /** `cash`: { amount, date, at } the account balance as typed in. `hidden`: regular payments the user said are not bills.
  * `categories`: the user's own ones, next to those in logic/money.js. */
-const BLANK_MONEY = { cash: null, hidden: [], snoozedUntil: null, categories: { expense: [], income: [] } };
+const BLANK_MONEY = { plan: null, planSkipped: null, quiet: [], cash: null, hidden: [], snoozedUntil: null, categories: { expense: [], income: [] } };
 
 export function blankState() {
   const state = { version: DATA_VERSION, profile: { name: '' }, settings: { ...DEFAULT_SETTINGS }, timer: null, training: null, money: { ...BLANK_MONEY }, lock: null, backup: null };
@@ -54,6 +57,9 @@ export function normalize(data) {
   state.settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}) };
   state.money = { ...BLANK_MONEY, ...(data.money || {}) };
   if (!Array.isArray(state.money.hidden)) state.money.hidden = [];
+  if (!Array.isArray(state.money.quiet)) state.money.quiet = [];
+  if (!Array.isArray(state.money.plan?.bills)) state.money.plan = null;
+  delete state.photoFiles; // photos in a backup are files of their own (js/photos.js)
   const own = type => (Array.isArray(state.money.categories?.[type]) ? state.money.categories[type].filter(c => typeof c === 'string') : []);
   state.money.categories = { expense: own('expense'), income: own('income') };
   for (const name of COLLECTIONS) state[name] = Array.isArray(data[name]) ? data[name] : [];

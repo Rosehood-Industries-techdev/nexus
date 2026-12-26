@@ -93,6 +93,7 @@ code, kbd { font-family: var(--mono); font-size: .9em; }
 .spacer { flex: 1; }
 .good-text { color: var(--good); }
 .bad-text { color: var(--bad); }
+.warn-text { color: var(--warn); }
 .struck { text-decoration: line-through; color: var(--faint); }
 .noscript { padding: 40px; text-align: center; }
 * { scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
@@ -543,6 +544,34 @@ dl.bills-sum dt { font-size: 14px; }
 .goal-move { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 .plain-list select { max-width: 46%; }
 
+/* ---------- Payday plan, month in review ---------- */
+.plan-sum { margin-bottom: 12px; }
+.plan-left { display: flex; flex-direction: column; gap: 2px; margin-top: 16px; padding: 14px 16px; border-radius: 14px; background: rgba(var(--accent-rgb), .14); }
+.plan-left strong { font-size: 24px; font-variant-numeric: tabular-nums; }
+.plan-left.warn { background: color-mix(in srgb, var(--warn) 16%, transparent); }
+.sum-rows { display: block; }
+.sum-rows > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 0; }
+.sum-rows > div:last-child { border-top: 1px solid var(--line); }
+.summary + .bar { margin: 14px 0 8px; }
+.month-head { margin-bottom: 18px; }
+.month-head p:first-child { font-size: 17px; line-height: 1.5; }
+
+/* ---------- Photos of slips ---------- */
+.slips { margin-top: 14px; }
+.slips.busy { opacity: .5; pointer-events: none; }
+.slip-add { display: flex; flex-wrap: wrap; gap: 8px; }
+.slip-list { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 10px; padding: 0; list-style: none; }
+.slip-list li { position: relative; }
+.slip { display: grid; place-items: center; width: 72px; height: 72px; padding: 0; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface-2); color: var(--muted); }
+.slip img { width: 100%; height: 100%; object-fit: cover; }
+.slip-remove { position: absolute; top: -8px; right: -8px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--text); }
+.slip-remove .icon { width: 14px; height: 14px; }
+.slip-full { display: block; width: 100%; padding: 0; overflow: auto; border: 0; background: transparent; cursor: zoom-in; }
+.slip-full img { display: block; max-width: 100%; margin: 0 auto; border-radius: 10px; }
+.slip-full.zoomed { cursor: zoom-out; }
+.slip-full.zoomed img { max-width: none; }
+.tx-actions { white-space: nowrap; }
+
 /* ---------- Weekly review ---------- */
 .week-grid { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; text-align: center; }
 .week-grid thead td, .week-grid th[scope="row"] { width: 60px; }
@@ -859,6 +888,7 @@ body:has(.training-head) .fab { display: none; }
   .timer-pill span { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   main { padding: 20px 16px calc(156px + var(--safe-bottom)); }
   .section-tabs { display: flex; gap: 2px; margin: 14px 16px 0; padding: 3px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); overflow-x: auto; scrollbar-width: none; }
+  .section-tabs::-webkit-scrollbar { display: none; } /* older Android */
   .section-tabs a { flex: 1 0 auto; display: grid; place-items: center; min-height: 40px; padding: 0 8px; border-radius: 9px; color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
   .section-tabs a.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
   [data-theme="dark"] .section-tabs a.on { background: var(--surface-3); }

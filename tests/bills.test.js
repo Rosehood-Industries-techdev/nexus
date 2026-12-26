@@ -73,7 +73,7 @@ test('reminders for bills and the next statement', () => {
 });
 
 test('the balance and hidden bills are kept in backups and removed with the data', () => {
-  assert.deepEqual(normalize({ money: { hidden: 'x' } }).money, { cash: null, hidden: [], snoozedUntil: null, categories: { expense: [], income: [] } });
+  assert.deepEqual(normalize({ money: { hidden: 'x' } }).money, { plan: null, planSkipped: null, quiet: [], cash: null, hidden: [], snoozedUntil: null, categories: { expense: [], income: [] } });
   const s = createStore();
   s.setMoney({ hidden: ['rent'] });
   assert.deepEqual(s.exportData().money.hidden, ['rent']);

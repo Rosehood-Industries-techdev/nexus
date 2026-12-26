@@ -2,11 +2,17 @@
 import { store, validateBackup } from './store.js';
 import { toast } from './ui.js';
 import { todayKey } from './util.js';
+import { photosForBackup, restorePhotos } from './photos.js';
 import { isNative, saveBackupToDevice, shareBackup, writeBackup, readBackup, deleteBackup, pickBackupPlace, writeBackupPlace, releaseBackupPlace, onLeaveApp } from './native.js';
 import { isDue, itemCount, lostMuch, markOf, sortFiles } from './logic/backup.js';
 
 const backupName = () => `nexus-backup-${todayKey()}.json`;
-const backupText = () => JSON.stringify(store.exportData(), null, 2);
+/** A backup made by hand also holds the photos of slips. The automatic ones do not, as they would grow by the day. */
+async function backupText() {
+  const { photoFiles, left } = await photosForBackup();
+  if (left) toast(`Your ${left} oldest photos of slips did not fit in this backup. Everything else is in it.`, { timeout: 9000 });
+  return JSON.stringify({ ...store.exportData(), ...(Object.keys(photoFiles).length && { photoFiles }) }, null, 2);
+}
 const markDone = () => store.setBackup({ lastAt: new Date().toISOString(), snoozedUntil: null });
 
 function download(filename, text) {
@@ -36,12 +42,12 @@ export async function saveFile(filename, text, label = 'File') {
 
 export async function backUp() {
   // A file in the phone's own Documents is lost with the phone, so the app keeps suggesting a copy elsewhere.
-  if (await saveFile(backupName(), backupText(), 'Backup') && !isNative) markDone();
+  if (await saveFile(backupName(), await backupText(), 'Backup') && !isNative) markDone();
 }
 
 export async function shareBackupFile() {
   try {
-    if (await shareBackup(backupName(), backupText())) markDone();
+    if (await shareBackup(backupName(), await backupText())) markDone();
   } catch (error) {
     toast(error.message || 'Could not share the backup.', { timeout: 7000 });
   }
@@ -139,8 +145,9 @@ export async function restoreBackup(data) {
   validateBackup(data);
   const now = store.exportData();
   if (isNative && itemCount(store.state) && !store.state.backup?.examples) await saveOnPhone(now, null, { before: true });
+  const failed = await restorePhotos(data.photoFiles);
   store.importData(data);
-  toast('Backup restored.', { timeout: 15000, actionLabel: 'Undo', onAction: () => store.importData(now) });
+  toast(failed ? `Backup restored, but ${failed} photos could not be saved. Your device may be full.` : 'Backup restored.', { timeout: 15000, actionLabel: 'Undo', onAction: () => store.importData(now) });
 }
 export const openBackup = async file => {
   let text;

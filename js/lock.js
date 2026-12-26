@@ -1,6 +1,7 @@
 // The PIN lock screen. It is a modal dialog, so everything behind it cannot be seen, tapped or reached by keyboard,
 // and a half-filled form is still there after unlocking.
 import { store } from './store.js';
+import { deleteAllPhotos } from './photos.js';
 import { isNative, capacitor } from './native.js';
 import { html, icon, openForm, fieldError, toast } from './ui.js';
 import { PIN_PATTERN, createLock, pinMatches, waitAfter, secondsLeft, shouldLock } from './logic/lock.js';
@@ -128,6 +129,7 @@ export function lockNow({ ask = true } = {}) {
   eraseWord.addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
   eraseButton.addEventListener('click', () => {
     store.reset();
+    deleteAllPhotos();
     store.discardDamagedCopy();
     store.setLock(null);
     document.querySelectorAll('dialog.dialog').forEach(d => d.remove());

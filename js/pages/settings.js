@@ -11,6 +11,7 @@ import { convertWeights } from '../logic/fitness.js';
 import { pageHeader, panel, segmented } from './common.js';
 import { canRemind, reminderStatus, turnOnReminders, allowExactReminders } from '../reminders.js';
 import { isNative } from '../native.js';
+import { deleteAllPhotos } from '../photos.js';
 import { addWidget } from '../widget.js';
 import { askCategory, editCategory } from './categories.js';
 
@@ -52,6 +53,7 @@ export default {
   title: 'Settings',
   render({ state }) {
     const s = state.settings;
+    const photoNote = state.transactions.some(t => t.photos?.length) ? ', with your photos of slips' : '';
     return html`
       ${pageHeader({ title: 'Settings', subtitle: 'Make Nexus yours. Everything is stored on this device.' })}
       <div class="settings">
@@ -93,6 +95,11 @@ export default {
           <div class="setting">
             <label for="s-sleep"><strong>Sleep goal (hours a night)</strong><span class="muted small">Set to 0 for no goal.</span></label>
             <input id="s-sleep" type="number" min="0" max="14" step="0.25" value="${s.sleepTarget}" data-change="sleepTarget">
+          </div>`)}
+
+        ${panel('Budget warnings', html`<div class="setting">
+            <div><strong>Warn me when a budget is nearly used up</strong><span class="muted small">When you log an expense, and on the dashboard.</span></div>
+            ${segmented('budget-warn', { 0: 'Off', 70: '70%', 80: '80%', 90: '90%' }, String(s.budgetWarnAt), 'Warn me about budgets')}
           </div>`)}
 
         ${panel('Your money categories', html`
@@ -168,17 +175,18 @@ export default {
           ${isNative ? html`
           <p class="muted small">Nexus keeps everything on this phone, in the app's private storage. It works without internet, and none of your data is sent anywhere unless you choose a place for a copy below. Uninstalling the app deletes the data, so keep a copy outside this phone.</p>
           ${autoPanel(state)}
+          ${photoNote ? html`<p class="small st-warn">Photos of slips are not in the automatic backups, to keep those small. "Save backup" and "Share backup" do include them.</p>` : ''}
           <div class="setting">
-            <div><strong>Back up</strong><span class="muted small">Save an extra file in Documents/Nexus on this phone now.</span></div>
+            <div><strong>Back up</strong><span class="muted small">Save an extra file in Documents/Nexus on this phone now${photoNote}.</span></div>
             <button class="btn" data-action="export">${icon('down')} Save backup</button>
           </div>
           <div class="setting">
-            <div><strong>Share backup</strong><span class="muted small">Send the file to Drive, Files, email or another device.</span></div>
+            <div><strong>Share backup</strong><span class="muted small">Send the file to Drive, Files, email or another device${photoNote}.</span></div>
             <button class="btn" data-action="share">${icon('up')} Share backup</button>
           </div>` : html`
           <p class="muted small">Nexus keeps everything in this browser on this device. Nothing is sent anywhere. Export a backup now and then, especially before clearing your browser data.</p>
           <div class="setting">
-            <div><strong>Back up</strong><span class="muted small">Download all your data as a file.</span></div>
+            <div><strong>Back up</strong><span class="muted small">Download all your data as a file${photoNote}.</span></div>
             <button class="btn" data-action="export">${icon('down')} Export backup</button>
           </div>`}
           ${store.damagedCopy() ? html`<div class="setting">
@@ -220,6 +228,7 @@ export default {
       if (weights.length || workouts.some(w => (w.exercises || []).some(ex => ex.weight))) toast(`Your logged weights were converted to ${unit}.`);
     },
     'reminders-on': () => turnOnReminders(),
+    'budget-warn': el => store.setSettings({ budgetWarnAt: Number(el.dataset.value) }),
     'bill-reminder': el => store.setSettings({ billReminder: Number(el.dataset.value) }),
     'statement-reminder': el => store.setSettings({ statementReminder: el.dataset.value === 'on' }),
     moneyRemindAt: el => store.setSettings({ moneyRemindAt: el.value || '09:00' }),
@@ -278,8 +287,9 @@ export default {
       toast('Example data loaded. Have a look around.');
     },
     reset: async () => {
-      if (!(await confirmDialog(`All books, notes, tasks, habits, workouts, meals and money records in Nexus will be deleted. This cannot be undone.${isNative ? ' Backup files in Documents/Nexus and in a place you chose are not deleted.' : ''}`, { title: 'Delete all data?', confirmLabel: 'Delete everything' }))) return;
+      if (!(await confirmDialog(`All books, notes, tasks, habits, workouts, meals, money records and photos of slips in Nexus will be deleted. This cannot be undone.${isNative ? ' Backup files in Documents/Nexus and in a place you chose are not deleted.' : ''}`, { title: 'Delete all data?', confirmLabel: 'Delete everything' }))) return;
       store.reset();
+      await deleteAllPhotos();
       store.discardDamagedCopy();
       toast('All data deleted.');
     },

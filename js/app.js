@@ -9,6 +9,7 @@ import { startAutoBackup } from './backup.js';
 import { startUpdates } from './updates.js';
 import { startWidget } from './widget.js';
 import { startShared } from './shared.js';
+import { tidyPhotos } from './photos.js';
 import { matches, fmtDate, fmtMinutes } from './util.js';
 import { finishTimer } from './logic/timer.js';
 import { computeXP, levelInfo } from './logic/leveling.js';
@@ -32,17 +33,19 @@ import sleep from './pages/sleep.js';
 import wealth from './pages/wealth.js';
 import statements from './pages/statements.js';
 import goals from './pages/goals.js';
+import payday from './pages/payday.js';
+import month from './pages/month.js';
 import leveling from './pages/leveling.js';
 import settings from './pages/settings.js';
 
-export const PAGES = { dashboard, books, skills, languages, certificates, cards, journal, review, notes, tasks, habits, workouts, body, meals, records, sleep, wealth, goals, statements, leveling, settings };
+export const PAGES = { dashboard, books, skills, languages, certificates, cards, journal, review, notes, tasks, habits, workouts, body, meals, records, sleep, wealth, goals, payday, month, statements, leveling, settings };
 
 const NAV = [
   { page: 'dashboard', icon: 'home', label: 'Dashboard' },
   { group: 'Mind', items: [['books', 'book', 'Books'], ['skills', 'spark', 'Skills'], ['languages', 'globe', 'Languages'], ['cards', 'cards', 'Flashcards'], ['certificates', 'award', 'Certificates']] },
   { group: 'Journal', items: [['journal', 'calendar', 'Journal'], ['notes', 'note', 'Notes'], ['tasks', 'check', 'Tasks'], ['habits', 'flame', 'Habits'], ['review', 'chart', 'Review']] },
   { group: 'Health', items: [['workouts', 'dumbbell', 'Workouts'], ['body', 'body', 'Body'], ['meals', 'meal', 'Meals'], ['sleep', 'moon', 'Sleep'], ['records', 'trophy', 'Records']] },
-  { group: 'Progress', items: [['wealth', 'wallet', 'Wealth'], ['goals', 'target', 'Goals'], ['statements', 'bank', 'Statements'], ['leveling', 'zap', 'Leveling']] },
+  { group: 'Progress', items: [['wealth', 'wallet', 'Wealth'], ['payday', 'calendar', 'Payday'], ['goals', 'target', 'Goals'], ['month', 'chart', 'Month'], ['statements', 'bank', 'Statements'], ['leveling', 'zap', 'Leveling']] },
 ];
 // Bottom bar on phones: [first page to open, icon, label, group in NAV]. The group's other pages are tabs at the top of the page.
 // Without a group, the button is for that page alone, which is then left out of its group's tabs.
@@ -319,6 +322,7 @@ function boot() {
   startReminders({ go, statusChanged: () => { if (['settings', 'wealth'].includes(route.page) && !document.querySelector('dialog[open]')) render(); } });
   startWidget();
   startShared(go);
+  setTimeout(tidyPhotos, 8000);
   startAutoBackup(() => { if (route.page === 'settings' && !document.querySelector('dialog[open]')) render(); });
   startUpdates(() => { if (['settings', 'dashboard'].includes(route.page) && !document.querySelector('dialog[open]')) render(); });
   if (store.foundDamage) toast('Some saved data could not be read. Nexus kept a copy: see Settings, Your data.', { timeout: 12000 });
