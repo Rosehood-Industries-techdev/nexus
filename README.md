@@ -3,7 +3,7 @@
 Your private, offline home for learning, habits, health and money.
 
 - **Mind:** books with a yearly reading goal, flashcards that come back just before you forget them, skills, languages (CEFR levels), certificates with expiry warnings
-- **Journal:** a daily journal with moods, a calendar and "On this day"; notes with Markdown and autosave, whose checklist lines and "Remind me to …" sentences become tasks with a reminder; tasks with checklists and repeats; habits with streaks, days off, daily amounts and habits to break; a weekly review that also shows what tends to go together
+- **Journal:** a daily journal with moods, a calendar and "On this day"; notes with Markdown and autosave, whose checklist lines and "Remind me to …" sentences become tasks with a reminder, and whole plans split into tasks by day; tasks with checklists and repeats; habits with streaks, days off, daily amounts and habits to break; a weekly review that also shows what tends to go together
 - **Health:** workouts with exercises, sets and weights; plans you start with one tap, with last time's lifts and a rest timer; boxing in timed rounds; a directory of ready-made plans by workout and sport; a sleep log; water with a daily goal; a muscle map with a male or female figure; meals by weight from the values per 100 g on the label, with calorie and protein targets; personal records (best lifts are detected automatically); weight tracking
 - **Wealth:** income and spending by month, savings goals, a payday plan, a month in review, photos of slips, budget warnings, cash-flow chart, category budgets, your own categories, and a 50/30/20 check
 - **Leveling:** everything you record earns XP in four areas, with levels and achievements

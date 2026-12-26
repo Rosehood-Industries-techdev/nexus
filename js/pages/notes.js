@@ -5,9 +5,11 @@ import { go, refresh, clearParams } from '../app.js';
 import { canSpeak, endVoice, toggleVoice } from '../voice.js';
 import { isEntry } from '../logic/journal.js';
 import { compareNote, oldLinks, tickLines } from '../logic/note-tasks.js';
+import { isPlan, readPlan } from '../logic/plan-text.js';
 import { completeTask, reopenTask } from '../logic/tasks.js';
 import { canRemind, reminderSaved } from '../reminders.js';
 import { pageHeader, primaryButton, removeWithUndo } from './common.js';
+import { reviewPlan } from './plan-review.js';
 
 let selectedId = null;
 let query = '';
@@ -88,6 +90,10 @@ function takeTasks() {
   const n = store.find('notes', selectedId);
   if (!n) return;
   const found = compareNote(links, n.body);
+  // One line with a whole plan in it is not one task: ask about its parts. Not while the screen is dark or in another app.
+  const plans = found.add.filter(a => isPlan(a.link.line));
+  found.add = found.add.filter(a => !plans.includes(a));
+  if (document.hidden) found.links = found.links.filter(l => !plans.some(p => p.link === l));
   if (JSON.stringify(found.links) === JSON.stringify(links)) return;
   const quiet = { silent: true };
   const open = id => store.find('tasks', id)?.status === 'todo';
@@ -98,6 +104,23 @@ function takeTasks() {
   links = found.links;
   store.update('notes', n.id, { taskLinks: links });
   tellAdded(found.add.map(a => a.task), found.change.map(c => c.patch).filter(p => p.remindAt));
+  if (plans.length && !document.hidden) setTimeout(() => review(plans.flatMap(p => readPlan(p.link.line))), 0);
+}
+
+async function review(tasks, options) {
+  if (tasks.length && !(await reviewPlan(tasks, options))) toast('Nothing was added. Tap Find tasks in the note to try again.', { timeout: 7000 });
+}
+
+/** Looks for tasks in the whole open note, leaving out the lines that already are one. */
+function findTasks() {
+  endVoice();
+  takeTasks();
+  const n = store.find('notes', selectedId);
+  const task = link => link.id && store.find('tasks', link.id);
+  const own = links.filter(task);
+  const long = own.find(l => task(l).status === 'todo' && isPlan(l.line)); // from before Nexus could split a plan
+  const body = String(n.body || '').split('\n').filter(line => !/^\s*(?:[-*]\s*)?\[x\]/i.test(line) && !own.some(l => l !== long && line.includes(l.line))).join('\n');
+  reviewPlan(readPlan(body, new Date(), { loose: true }), { replaces: long?.id });
 }
 
 function tellAdded(added, changed) {
@@ -168,7 +191,7 @@ function editor(n) {
     </div>
     <input id="note-title" class="note-title" placeholder="Untitled note" value="${n.title}" data-input="edit" data-field="title" aria-label="Note title">
     <input class="note-tags" placeholder="Add tags, separated by commas" value="${(n.tags || []).join(', ')}" data-change="tags" aria-label="Tags">
-    ${preview ? '' : html`<div class="note-task"><button class="btn sm" data-action="task">${icon('check')} Add a task</button><span class="muted small">Goes to Tasks${canRemind ? ', with a reminder' : ''}</span></div>`}
+    ${preview ? '' : html`<div class="note-task"><button class="btn sm" data-action="task">${icon('check')} Add a task</button><button class="btn sm" data-action="find">${icon('spark')} Find tasks</button></div>`}
     ${preview
       ? html`<div class="note-preview prose">${raw(renderMarkdown(n.body) || '<p class="muted">Nothing to preview yet.</p>')}</div>`
       : html`<textarea class="note-body" placeholder="Start writing… Markdown works: # heading, **bold**, - list, - [ ] checklist" data-input="edit" data-field="body" aria-label="Note text">${n.body}</textarea>`}
@@ -229,6 +252,7 @@ export default {
     search: el => { query = el.value; refresh(); },
     tag: el => { tagFilter = el.dataset.value; refresh(); },
     voice: () => { speak(); },
+    find: () => findTasks(),
     task: () => startTaskLine(document.querySelector('.note-body')),
     preview: () => {
       endVoice();

@@ -475,6 +475,8 @@ dl.bills-sum dt { font-size: 14px; }
 .task.prio-high:not(.done) > .checkbox { border-color: color-mix(in srgb, var(--warn) 70%, transparent); }
 .task-main { flex: 1; min-width: 0; }
 .task-title { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.task-title.long { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.task-split { margin-top: 8px; }
 .task.done .task-title { text-decoration: line-through; color: var(--faint); }
 .task-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 3px; color: var(--muted); font-size: 12.5px; }
 .task-meta:empty { display: none; }
@@ -638,7 +640,19 @@ body:has(.round) .fab { display: none; }
 .note-pane { min-height: 560px; display: flex; flex-direction: column; }
 .note-editor { display: flex; flex-direction: column; gap: 10px; flex: 1; }
 .note-toolbar { display: flex; align-items: center; gap: 6px; }
-.note-task { display: flex; align-items: center; gap: 10px; }
+.note-task { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.plan-remind, .plan-day-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.plan-remind { margin-top: 12px; }
+.plan-remind label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.plan-remind input { width: 120px; }
+.plan-intro { outline: none; } /* takes the focus, so no text field opens the keyboard over the list */
+.plan-day { margin-top: 18px; }
+.plan-day-head { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.plan-day-head input { width: 142px; height: 34px; font-size: 13px; }
+.plan-day > p { margin-top: 6px; }
+.plan-item { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.plan-item [type=checkbox] { flex: none; width: 20px; height: 20px; accent-color: var(--accent); }
+.plan-item [type=text] { flex: 1; min-width: 0; }
 .note-title { height: auto !important; padding: 4px 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
 .note-tags { height: 32px !important; font-size: 13px; }
 .note-body { flex: 1; min-height: 420px; border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 8px 0 !important; font-size: 15px; line-height: 1.7; resize: none; }

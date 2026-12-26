@@ -3,6 +3,11 @@
 import { isNewer } from './updates.js';
 
 export const NEWS = [
+  { version: '1.1.18', items: [
+    'Say or write a whole plan in a note, like "Wednesday maths and a workout, Thursday a reading". Nexus splits it into small tasks on the right days.',
+    'You see the list first, and can change the words, the day and the reminder time before anything is added.',
+    'Find tasks: a new button in every note. A long task you already have can be split too.',
+  ] },
   { version: '1.1.17', items: [
     'Voice typing keeps listening while you pause, and starts again by itself if your phone interrupts it.',
     'Fixed: the last words you said could disappear from a note.',

@@ -5,6 +5,8 @@ import { PRIORITIES, REPEATS, taskView, sortTasks, isOverdue, completeTask, done
 import { refresh } from '../app.js';
 import { canRemind, reminderSaved } from '../reminders.js';
 import { ideaActions, taskSuggestions } from './ideas.js';
+import { isPlan } from '../logic/plan-text.js';
+import { splitTask } from './plan-review.js';
 import { pageHeader, primaryButton, segmented, removeWithUndo, openFromParams } from './common.js';
 
 const VIEWS = { today: 'Today', upcoming: 'Upcoming', someday: 'No date', all: 'All open', done: 'Done' };
@@ -78,7 +80,7 @@ export function taskRow(t, { compact = false } = {}) {
   return html`<li class="task ${done ? 'done' : ''} prio-${t.priority || 'medium'}">
     <button class="checkbox ${done ? 'on' : ''}" data-action="toggle" data-id="${t.id}" role="checkbox" aria-checked="${done}" aria-label="${done ? 'Mark not done' : 'Mark done'}: ${t.title}">${done ? icon('tick') : ''}</button>
     <div class="task-main">
-      <button class="task-title link" data-action="edit" data-id="${t.id}">${t.title}</button>
+      <button class="task-title link ${t.title.length > 160 ? 'long' : ''}" data-action="edit" data-id="${t.id}">${t.title}</button>
       <div class="task-meta">
         ${t.due ? html`<span class="${overdue ? 'overdue' : ''}">${icon('calendar')} ${overdue ? 'Overdue · ' : ''}${relDay(t.due)}</span>` : ''}
         ${t.remindAt && t.due && !done ? html`<span title="Reminder">${icon('bell')} ${fmtTime(t.remindAt)}</span>` : ''}
@@ -87,6 +89,7 @@ export function taskRow(t, { compact = false } = {}) {
         ${t.repeat && t.repeat !== 'none' ? html`<span title="${REPEATS[t.repeat]}">↻ ${REPEATS[t.repeat].replace('Every ', '')}</span>` : ''}
         ${sub.total ? html`<span>${sub.done}/${sub.total} steps</span>` : ''}
       </div>
+      ${!compact && !done && t.title.length > 100 && isPlan(t.title, new Date(t.createdAt)) ? html`<button class="btn sm task-split" data-action="split" data-id="${t.id}">${icon('spark')} Split into smaller tasks</button>` : ''}
       ${!compact && sub.total && !done ? html`<ul class="subtasks">${t.subtasks.map(s => html`<li>
         <button class="checkbox sm ${s.done ? 'on' : ''}" data-action="subtask" data-id="${t.id}" data-sub="${s.id}" role="checkbox" aria-checked="${!!s.done}" aria-label="${s.title}">${s.done ? icon('tick') : ''}</button>
         <span class="${s.done ? 'struck' : ''}">${s.title}</span></li>`)}</ul>` : ''}
@@ -143,6 +146,7 @@ export default {
       store.add('tasks', { title, due, priority: 'medium', repeat: 'none', status: 'todo', subtasks: [] });
     },
     view: el => { view = el.dataset.value; refresh(); },
+    split: el => { splitTask(store.find('tasks', el.dataset.id)); },
     toggle: el => toggleTask(el.dataset.id),
     edit: el => edit(store.find('tasks', el.dataset.id)),
     subtask: el => {
