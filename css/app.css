@@ -567,7 +567,40 @@ dl.bills-sum dt { font-size: 14px; }
 .month-head { margin-bottom: 18px; }
 .month-head p:first-child { font-size: 17px; line-height: 1.5; }
 
-/* ---------- Photos of slips ---------- */
+/* ---------- A year of habits ---------- */
+.year-view { --c: var(--accent); }
+.stats.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.year { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 16px 12px; margin-top: 16px; }
+.year h3 { display: flex; justify-content: space-between; margin: 0 0 6px; font-size: 12.5px; }
+.year h3 span { color: var(--muted); font-weight: 500; }
+.year section > div { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.year i, .year-key i { display: block; aspect-ratio: 1; border-radius: 3px; background: var(--surface-3); }
+.year-key { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 16px; }
+.year-key i { width: 13px; }
+.year-view i.y-1 { background: color-mix(in srgb, var(--c) 30%, var(--surface-3)); }
+.year-view i.y-2 { background: color-mix(in srgb, var(--c) 50%, var(--surface-3)); }
+.year-view i.y-3 { background: color-mix(in srgb, var(--c) 72%, var(--surface-3)); }
+.year-view i.y-4 { background: var(--c); }
+.year-view i.y-off { background: repeating-linear-gradient(135deg, var(--surface-2) 0 2px, var(--line-strong) 2px 4px); }
+.year-view i.y-slip { background: var(--bad, #ef4444); }
+.year-view i.y-none { background: var(--surface-2); }
+.year-view i.gap { background: transparent; }
+.year-view i.now { box-shadow: 0 0 0 1.5px var(--text); }
+.habit-head h3 { flex: 1; min-width: 0; }
+
+/* ---------- Flashcards from a book ---------- */
+.book-cards { margin-top: 10px; }
+.made-card { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.made-card > [type=checkbox] { flex: none; width: 20px; height: 20px; margin-top: 10px; }
+.made-card > div { flex: 1; min-width: 0; }
+.made-card textarea { width: 100%; min-height: 0; }
+.made-card [data-front] { font-weight: 600; }
+.made-card [data-back] { margin-top: 6px; }
+
+/* ---------- Photos of slips and in the journal ---------- */
+.day-photos { margin-top: 12px; }
+.album { margin-top: 10px; }
+.day-photos .slip { width: 84px; height: 84px; }
 .slips { margin-top: 14px; }
 .slips.busy { opacity: .5; pointer-events: none; }
 .slip-add { display: flex; flex-wrap: wrap; gap: 8px; }

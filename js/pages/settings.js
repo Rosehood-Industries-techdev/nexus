@@ -14,6 +14,7 @@ import { convertWeights } from '../logic/fitness.js';
 import { pageHeader, panel, segmented } from './common.js';
 import { canRemind, reminderStatus, turnOnReminders, allowExactReminders } from '../reminders.js';
 import { isNative } from '../native.js';
+import { photoHolders } from '../logic/photos.js';
 import { deleteAllPhotos } from '../photos.js';
 import { addWidget } from '../widget.js';
 import { askCategory, editCategory } from './categories.js';
@@ -80,7 +81,7 @@ export default {
   title: 'Settings',
   render({ state }) {
     const s = state.settings;
-    const photoNote = state.transactions.some(t => t.photos?.length) ? ', with your photos of slips' : '';
+    const photoNote = photoHolders(state).some(t => t.photos?.length) ? ', with your photos' : '';
     return html`
       ${pageHeader({ title: 'Settings', subtitle: 'Make Nexus yours. Everything is stored on this device.' })}
       <div class="settings">
@@ -232,8 +233,8 @@ export default {
           ${isNative ? html`
           <p class="muted small">Nexus keeps everything on this phone, in the app's private storage. It works without internet, and none of your data is sent anywhere unless you choose a place for a copy below. Uninstalling the app deletes the data, so keep a copy outside this phone.</p>
           ${autoPanel(state)}
-          ${photoNote ? html`<p class="muted small">Your photos of slips are in the newest automatic backup, and in the copy outside this phone. With many photos, that copy is updated once a day to save mobile data.</p>` : ''}
-          ${s.autoBackup && Math.max(state.backup?.auto?.left || 0, state.backup?.copy?.left || 0) ? html`<p class="small st-warn">Your ${plural(Math.max(state.backup.auto?.left || 0, state.backup.copy?.left || 0), 'oldest photo', 'oldest photos')} of slips no longer fit in a backup. They are still on this phone.</p>` : ''}
+          ${photoNote ? html`<p class="muted small">Your photos are in the newest automatic backup, and in the copy outside this phone. With many photos, that copy is updated once a day to save mobile data.</p>` : ''}
+          ${s.autoBackup && Math.max(state.backup?.auto?.left || 0, state.backup?.copy?.left || 0) ? html`<p class="small st-warn">Your ${plural(Math.max(state.backup.auto?.left || 0, state.backup.copy?.left || 0), 'oldest photo', 'oldest photos')} no longer fit in a backup. They are still on this phone.</p>` : ''}
           <div class="setting">
             <div><strong>Back up</strong><span class="muted small">Save an extra file in Documents/Nexus on this phone now${photoNote}.</span></div>
             <button class="btn" data-action="export">${icon('down')} Save backup</button>
@@ -352,7 +353,7 @@ export default {
       toast('Example data loaded. Have a look around.');
     },
     reset: async () => {
-      if (!(await confirmDialog(`All books, notes, tasks, habits, workouts, meals, money records and photos of slips in Nexus will be deleted. This cannot be undone.${isNative ? ' Backup files in Documents/Nexus and in a place you chose are not deleted.' : ''}`, { title: 'Delete all data?', confirmLabel: 'Delete everything' }))) return;
+      if (!(await confirmDialog(`All books, notes, tasks, habits, workouts, meals, money records and photos in Nexus will be deleted. This cannot be undone.${isNative ? ' Backup files in Documents/Nexus and in a place you chose are not deleted.' : ''}`, { title: 'Delete all data?', confirmLabel: 'Delete everything' }))) return;
       store.reset();
       await deleteAllPhotos();
       store.discardDamagedCopy();

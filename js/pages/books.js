@@ -3,6 +3,7 @@ import { html, icon, empty, bar, openForm, fieldError } from '../ui.js';
 import { readingProgress } from '../logic/reading.js';
 import { pct, plural, todayKey, fmtDate, fmtNumber, matches, sum } from '../util.js';
 import { refresh } from '../app.js';
+import { cardsFromBook } from './book-cards.js';
 import { pageHeader, primaryButton, stat, segmented, removeWithUndo, openFromParams, stars } from './common.js';
 
 const STATUS = { reading: 'Reading', want: 'Want to read', finished: 'Finished' };
@@ -18,7 +19,7 @@ const fields = [
   { name: 'rating', label: 'Rating', type: 'select', options: { 0: 'Not rated', 1: '★', 2: '★★', 3: '★★★', 4: '★★★★', 5: '★★★★★' }, half: true, more: true },
   { name: 'pages', label: 'Total pages', type: 'number', min: 0, half: true },
   { name: 'pagesRead', label: 'Pages read', type: 'number', min: 0, half: true, more: true },
-  { name: 'notes', label: 'Notes and takeaways', type: 'textarea', more: true },
+  { name: 'notes', label: 'Notes and takeaways', type: 'textarea', rows: 5, more: true, hint: 'Write one thought on each line. Nexus can turn them into flashcards.' },
 ];
 
 /** Keeps status, pages and dates consistent whichever field the user changed. */
@@ -111,6 +112,7 @@ function card(b) {
           ${b.status === 'reading' ? html`<button class="btn sm" data-action="log" data-id="${b.id}">Update progress</button>` : html`<button class="btn sm" data-action="start" data-id="${b.id}">Start reading</button>`}
           <button class="icon-btn" data-action="edit" data-id="${b.id}" aria-label="Edit ${b.title}">${icon('edit')}</button>
         </div>`}
+      ${String(b.notes || '').trim() ? html`<button class="btn sm book-cards" data-action="cards" data-id="${b.id}">${icon('cards')} Flashcards from my notes</button>` : ''}
     </div>
   </article>`;
 }
@@ -147,6 +149,7 @@ export default {
   actions: {
     add: () => edit(),
     edit: el => edit(store.find('books', el.dataset.id)),
+    cards: el => { cardsFromBook(store.find('books', el.dataset.id)); },
     goal: () => setGoal(),
     log: el => logPages(store.find('books', el.dataset.id)),
     start: el => { const b = store.find('books', el.dataset.id); store.update('books', b.id, tidy({ ...b, status: 'reading' }, b)); },

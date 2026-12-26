@@ -1,9 +1,9 @@
-// Photos of slips. They are too big for the data document, so each is its own file in the app's private storage,
-// or in the browser's own database. A payment only holds their ids (`photos`).
+// Photos of slips and in the journal. They are too big for the data document, so each is its own file in the app's private storage,
+// or in the browser's own database. A payment or journal day only holds their ids (`photos`).
 import { store } from './store.js';
 import { isNative, capacitor } from './native.js';
 import { uid } from './util.js';
-import { BACKUP_BYTES, fit, isPhotoId, sortUnused, usedPhotos } from './logic/photos.js';
+import { BACKUP_BYTES, fit, isPhotoId, photoHolders, sortUnused, usedPhotos } from './logic/photos.js';
 
 const Files = isNative ? capacitor.registerPlugin('Filesystem') : null;
 const DIR = 'DATA';
@@ -83,7 +83,7 @@ async function clearCamera() {
 export async function tidyPhotos() {
   try {
     const seen = JSON.parse(localStorage.getItem(SEEN_KEY) || '{}');
-    const result = sortUnused(await stored(), store.state.transactions, seen);
+    const result = sortUnused(await stored(), photoHolders(store.state), seen);
     for (const id of result.remove) await remove(id).catch(() => {});
     localStorage.setItem(SEEN_KEY, JSON.stringify(result.seen));
     await clearCamera();
@@ -93,9 +93,10 @@ export async function deleteAllPhotos() {
   for (const id of await stored().catch(() => [])) await remove(id).catch(() => {});
 }
 
-/** The photos for a backup file, newest payments first: { photoFiles, size, left }, `left` being how many did not fit. */
+/** The photos for a backup file, newest first: { photoFiles, size, left }, `left` being how many did not fit. */
 export async function photosForBackup() {
-  const ids = [...usedPhotos([...store.state.transactions].sort((a, b) => String(b.date).localeCompare(String(a.date))))];
+  const day = item => String(item.date || item.journalDate || item.createdAt || '');
+  const ids = [...usedPhotos(photoHolders(store.state).filter(item => item.photos?.length).sort((a, b) => day(b).localeCompare(day(a))))];
   const photoFiles = {};
   let size = 0;
   let left = 0;

@@ -8,6 +8,7 @@ import { addWater, fmtWater, waterOn } from '../logic/water.js';
 import { go, refresh } from '../app.js';
 import { canRemind, turnOnReminders } from '../reminders.js';
 import { canSpeak, endVoice, toggleVoice } from '../voice.js';
+import { album, albumActions, fillThumbs } from './album.js';
 import { pageHeader, panel } from './common.js';
 import { habitCheck, toggleHabit } from './habits.js';
 import { moodPicker, setMood } from './journal.js';
@@ -59,12 +60,15 @@ export default {
         ${panel('A few words', html`
           <div class="question"><p>${icon('spark')} ${questionFor(today, skip)}</p>
             <div class="chips">${canSpeak ? html`<button class="chip btn-chip" data-action="voice">${icon('mic')} Speak</button>` : ''}<button class="chip btn-chip" data-action="another">Another question</button></div></div>
-          <textarea id="checkin-body" class="checkin-body" rows="4" data-input="write" data-focus-key="checkin-body" placeholder="One line is enough…" aria-label="A few words about today">${entry?.body || ''}</textarea>`, { sub: 'Saved in your journal.' })}
+          <textarea id="checkin-body" class="checkin-body" rows="4" data-input="write" data-focus-key="checkin-body" placeholder="One line is enough…" aria-label="A few words about today">${entry?.body || ''}</textarea>
+          ${album(entry, today)}`, { sub: 'Saved in your journal.' })}
         <button class="btn primary checkin-done" data-action="finish">${icon('tick')} ${done ? 'Back to Home' : 'Done for today'}</button>
         ${canRemind && s.checkIn !== 'remind' ? html`<button class="link small center" data-action="remind">${icon('bell')} Remind me every evening at ${s.checkInAt}</button>` : ''}
       </div>`;
   },
+  mount(root) { fillThumbs(root); },
   actions: {
+    ...albumActions,
     mood: el => setMood(el.dataset.value),
     toggle: el => (store.find('tasks', el.dataset.id) ? toggleTask(el.dataset.id) : toggleHabit(el.dataset.id)),
     edit: el => go('tasks', { open: el.dataset.id }),

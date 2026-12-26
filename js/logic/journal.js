@@ -5,18 +5,20 @@ export const MOODS = { 1: 'Awful', 2: 'Low', 3: 'Okay', 4: 'Good', 5: 'Great' };
 
 export const isEntry = note => !!note.journalDate;
 export const hasText = entry => !!String(entry?.body || '').trim();
+/** Something to look back on: words or a photo. */
+export const hasMemory = entry => hasText(entry) || !!entry?.photos?.length;
 export const entryFor = (notes, date) => notes.find(n => n.journalDate === date);
 
 /** Changes the entry of a day, making it first if needed. Nothing is made for an empty change. */
 export function saveEntry(store, date, patch, options) {
   const entry = entryFor(store.state.notes, date);
   if (entry) return store.update('notes', entry.id, patch, options);
-  if (!patch.mood && !hasText(patch)) return null;
+  if (!patch.mood && !hasMemory(patch)) return null;
   return store.add('notes', { title: '', body: '', tags: ['journal'], pinned: false, journalDate: date, ...patch }, options);
 }
-/** Removes days that were started but hold neither a mood nor text. */
+/** Removes days that were started but hold no mood, text or photo. */
 export function dropBlankEntries(store) {
-  store.state.notes.filter(n => isEntry(n) && !n.mood && !hasText(n) && !String(n.title || '').trim()).forEach(n => store.remove('notes', n.id, { silent: true }));
+  store.state.notes.filter(n => isEntry(n) && !n.mood && !hasMemory(n) && !String(n.title || '').trim()).forEach(n => store.remove('notes', n.id, { silent: true }));
 }
 
 /** Days in a row with an entry. Today not written yet does not break it. */
@@ -40,10 +42,10 @@ export function onThisDay(notes, date) {
   for (const months of [1, 3, 6]) {
     const then = `${addMonths(monthKey(date), -months)}-${day}`; // e.g. 31 June does not exist and finds nothing
     const entry = entryFor(notes, then);
-    if (hasText(entry)) found.push({ entry, ago: months === 1 ? 'A month ago' : `${months} months ago` });
+    if (hasMemory(entry)) found.push({ entry, ago: months === 1 ? 'A month ago' : `${months} months ago` });
   }
   const year = Number(date.slice(0, 4));
-  notes.filter(n => isEntry(n) && hasText(n) && n.journalDate.slice(4) === date.slice(4) && n.journalDate < date)
+  notes.filter(n => isEntry(n) && hasMemory(n) && n.journalDate.slice(4) === date.slice(4) && n.journalDate < date)
     .sort((a, b) => b.journalDate.localeCompare(a.journalDate))
     .forEach(entry => { const years = year - Number(entry.journalDate.slice(0, 4)); found.push({ entry, ago: years === 1 ? 'A year ago' : `${years} years ago` }); });
   return found;

@@ -8,6 +8,9 @@ export const NEWS = [
     'It works for money, meals, water, sleep, weight, workouts, habits, your mood, tasks, notes and your journal. You can type it too.',
     'Evening check-in: close your day in about a minute with your mood, habits, tasks and a few words. Unfinished tasks move to tomorrow with one tap.',
     'Water reminders that stay quiet while you keep up. Turn them on under Meals or in Settings.',
+    'Photos in your journal: take one or pick it from your gallery. They come back in "On this day" and are part of your backups.',
+    'Flashcards from your book notes: Nexus suggests them, and you check each one before it is added.',
+    'A whole year of a habit on one screen. Tap the calendar next to a habit.',
   ] },
   { version: '1.1.18', items: [
     'Say or write a whole plan in a note, like "Wednesday maths and a workout, Thursday a reading". Nexus splits it into small tasks on the right days.',

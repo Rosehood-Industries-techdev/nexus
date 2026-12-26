@@ -3,6 +3,7 @@ import { html, icon, empty, bar, openForm, fieldError, toast } from '../ui.js';
 import { fmtDate, matches, plural, relDay, todayKey, uid } from '../util.js';
 import { GRADES, KNOWN_DAYS, answer, decks, dueCards, nextInterval, readMany } from '../logic/cards.js';
 import { refresh } from '../app.js';
+import { pickBook } from './book-cards.js';
 import { openFromParams, pageHeader, panel, primaryButton, removeWithUndo, stat } from './common.js';
 
 let round = null; // the cards being gone through: { deck, queue: [ids], shown, total, done }
@@ -108,13 +109,13 @@ export default {
     if (!cards.length) {
       return html`${pageHeader({ eyebrow: 'Mind', title: 'Flashcards', subtitle: 'Learn anything, a few minutes a day.' })}
         ${empty({ iconName: 'cards', title: 'Make your first card', text: 'A word in a new language, a fact from a book, a step of a skill. Nexus brings each card back just before you would forget it.', action: { id: 'add', label: 'New card' } })}
-        <div class="center"><button class="btn" data-action="many">Add many at once</button></div>`;
+        <div class="center"><button class="btn" data-action="many">Add many at once</button> <button class="btn" data-action="from-book">${icon('book')} From my book notes</button></div>`;
     }
     const due = dueCards(cards, today).length;
     const next = cards.map(c => c.due).filter(d => d > today).sort()[0];
     const listed = open === null ? [] : cards.filter(c => c.deck === open && matches(query, c.front, c.back)).sort((a, b) => a.front.localeCompare(b.front));
     return html`
-      ${pageHeader({ eyebrow: 'Mind', title: 'Flashcards', subtitle: 'Learn anything, a few minutes a day.', actions: html`<button class="btn" data-action="many">Add many</button>${primaryButton('add', 'New card')}` })}
+      ${pageHeader({ eyebrow: 'Mind', title: 'Flashcards', subtitle: 'Learn anything, a few minutes a day.', actions: html`<button class="btn" data-action="many">Add many</button>${state.books.some(b => b.notes) ? html`<button class="btn" data-action="from-book">${icon('book')} From a book</button>` : ''}${primaryButton('add', 'New card')}` })}
       <section class="panel nudge">${icon('cards')}
         <div><strong>${due ? `${plural(due, 'card')} waiting for you` : 'Nothing to go through now'}</strong><p class="muted small">${due ? 'A few minutes is enough. Missed days are no problem.' : next ? `The next one comes back ${relDay(next).toLowerCase().replace(/^in /, 'in ')}.` : ''}</p></div>
         ${due ? html`<button class="btn primary" data-action="review">${icon('play')} Start</button>` : ''}</section>
@@ -134,6 +135,7 @@ export default {
   actions: {
     add: () => edit(),
     many: () => addMany(),
+    'from-book': () => { pickBook(); },
     edit: el => edit(store.find('cards', el.dataset.id)),
     deck: el => { open = open === el.dataset.name ? null : el.dataset.name; query = ''; refresh(); },
     search: el => { query = el.value; refresh(); },

@@ -4,13 +4,13 @@ import { toast } from './ui.js';
 import { todayKey } from './util.js';
 import { photosForBackup, restorePhotos } from './photos.js';
 import { isNative, saveBackupToDevice, shareBackup, writeBackup, readBackup, deleteBackup, pickBackupPlace, writeBackupPlace, releaseBackupPlace, onLeaveApp } from './native.js';
-import { usedPhotos } from './logic/photos.js';
+import { photoHolders, usedPhotos } from './logic/photos.js';
 import { copyWait, isDue, itemCount, lostMuch, markOf, sortFiles } from './logic/backup.js';
 
 const backupName = () => `nexus-backup-${todayKey()}.json`;
 async function backupText() {
   const { photoFiles, left } = await photosForBackup();
-  if (left) toast(`Your ${left} oldest photos of slips did not fit in this backup. Everything else is in it.`, { timeout: 9000 });
+  if (left) toast(`Your ${left} oldest photos did not fit in this backup. Everything else is in it.`, { timeout: 9000 });
   return JSON.stringify({ ...store.exportData(), ...(Object.keys(photoFiles).length && { photoFiles }) }, null, 2);
 }
 const markDone = () => store.setBackup({ lastAt: new Date().toISOString(), snoozedUntil: null });
@@ -58,7 +58,7 @@ let running = null;
 let onChange = () => {};
 const withPhotos = (data, photoFiles) => JSON.stringify({ ...data, ...(Object.keys(photoFiles).length && { photoFiles }) }, null, 2);
 /** Data with photos counts as changed if its last backup was made without them. */
-const markWith = data => markOf(data) + (usedPhotos(data.transactions).size ? '-photos' : '');
+const markWith = data => markOf(data) + (usedPhotos(photoHolders(data)).size ? '-photos' : '');
 // Silent: the page is not redrawn, because someone may be typing in it.
 const note = patch => { store.setBackup(patch, { silent: true }); onChange(); };
 
@@ -175,8 +175,8 @@ export const openBackup = async file => {
   try { text = await readBackup(file.path); } catch { throw new Error('That file is no longer on the phone.'); }
   const data = JSON.parse(text);
   const newest = store.state.backup?.files?.find(f => f.photos && f.path !== file.path);
-  if (data.photoFiles || !newest || !Array.isArray(data.transactions)) return data;
-  const wanted = usedPhotos(data.transactions);
+  if (data.photoFiles || !newest || !data || typeof data !== 'object') return data;
+  const wanted = usedPhotos(photoHolders(data));
   if (!wanted.size) return data;
   const { photoFiles = {} } = await readBackup(newest.path).then(JSON.parse).catch(() => ({}));
   return { ...data, photoFiles: Object.fromEntries(Object.entries(photoFiles).filter(([id]) => wanted.has(id))) };

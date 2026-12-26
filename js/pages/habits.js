@@ -4,6 +4,7 @@ import { todayKey, addDays, fmtDate, parseKey, pct, plural, fmtTime } from '../u
 import { isDone, isQuit, isRest, goalOf, countOn, setCount, setDone, currentStreak, bestStreak, completionRate, daysFree, daysFrom, longestFree, weekCount, weekTarget, isDueToday, streakUnit } from '../logic/habits.js';
 import { canRemind, reminderSaved } from '../reminders.js';
 import { hardHabit } from '../logic/ideas.js';
+import { openYear } from './habit-year.js';
 import { firstHabits, ideaActions } from './ideas.js';
 import { pageHeader, primaryButton, stat, panel, removeWithUndo, openFromParams } from './common.js';
 
@@ -123,6 +124,7 @@ function quitCard(h, today) {
     <div class="habit-main">
       <div class="habit-head">
         <h3><button class="link" data-action="edit" data-id="${h.id}">${h.name}</button></h3>
+        <button class="icon-btn year-btn" data-action="year" data-id="${h.id}" aria-label="The year of ${h.name}">${icon('calendar')}</button>
         <button class="btn sm" data-action="slip" data-id="${h.id}" ${slipped ? 'disabled' : ''}>${slipped ? 'Slipped today' : 'I slipped'}</button>
       </div>
       <p class="muted small">Free since ${fmtDate(addDays(today, -free))} · longest ${plural(best, 'day')}</p>
@@ -143,6 +145,7 @@ function card(h, today) {
     <div class="habit-main">
       <div class="habit-head">
         <h3><button class="link" data-action="edit" data-id="${h.id}">${h.name}</button></h3>
+        <button class="icon-btn year-btn" data-action="year" data-id="${h.id}" aria-label="The year of ${h.name}">${icon('calendar')}</button>
         <span class="streak ${streak ? 'hot' : ''}" title="Best: ${plural(bestStreak(h), unit)}">${icon('flame')} ${streak}</span>
       </div>
       <p class="muted small">${h.category ? `${h.category} · ` : ''}${h.frequency === 'weekly' ? `${weekCount(h, today)} of ${weekTarget(h, today)} days this week` : 'Every day'} · ${completionRate(h, 30, today)}% last 30 days${h.remindAt ? html` · <span title="Reminder">${icon('bell')} ${fmtTime(h.remindAt)}</span>` : ''}</p>
@@ -213,13 +216,14 @@ export default {
       <div class="habit-list">${habits.map(h => card(h, today))}</div>
       <button class="btn sm ideas-link" data-action="ideas" data-tab="habits">${icon('spark')} Ideas for good habits</button>
       <section class="panel">
-        <header class="panel-head"><h2>Last 16 weeks</h2></header>
+        <header class="panel-head"><h2>Last 16 weeks</h2>${doing.length ? html`<button class="btn sm" data-action="year">${icon('calendar')} Whole year</button>` : ''}</header>
         ${heatmap(doing, today)}
       </section>`;
   },
   mount(root, { params }) { openFromParams(params, 'habits', edit); },
   actions: {
     ...ideaActions,
+    year: el => { openYear(el.dataset.id || null); },
     'hint-seen': el => { store.update('habits', el.dataset.id, { hintedAt: todayKey() }); },
     add: () => edit(),
     edit: el => edit(store.find('habits', el.dataset.id)),

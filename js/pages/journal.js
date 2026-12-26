@@ -1,9 +1,10 @@
 import { store } from '../store.js';
 import { html, raw, icon, lineChart } from '../ui.js';
 import { todayKey, addDays, addMonths, fmtDate, fmtMonth, monthKey, parseKey, plural } from '../util.js';
-import { MOODS, averageMood, dropBlankEntries, entryFor, hasText, isEntry, monthDays, onThisDay, questionFor, saveEntry, writingStreak } from '../logic/journal.js';
+import { MOODS, averageMood, dropBlankEntries, entryFor, hasMemory, hasText, isEntry, monthDays, onThisDay, questionFor, saveEntry, writingStreak } from '../logic/journal.js';
 import { clearParams, refresh } from '../app.js';
 import { canSpeak, endVoice, toggleVoice } from '../voice.js';
+import { album, albumActions, fillThumbs, thumbs } from './album.js';
 import { pageHeader, panel, stat } from './common.js';
 import { renderMarkdown } from './notes.js';
 
@@ -58,11 +59,11 @@ function calendar(notes, today) {
       ${monthDays(shown).map(d => {
         if (!d) return html`<span></span>`;
         const entry = entries.get(d);
-        const label = `${fmtDate(d)}${entry?.mood ? `, ${MOODS[entry.mood]}` : ''}${hasText(entry) ? ', written' : ''}`;
-        return html`<button class="cal-day ${entry?.mood ? `m${entry.mood}` : ''} ${hasText(entry) ? 'written' : ''} ${d === current() ? 'on' : ''}" data-action="day" data-day="${d}" aria-label="${label}" ${d === current() ? html`aria-current="date"` : ''} ${d > today ? 'disabled' : ''}>${Number(d.slice(8))}</button>`;
+        const label = `${fmtDate(d)}${entry?.mood ? `, ${MOODS[entry.mood]}` : ''}${hasText(entry) ? ', written' : ''}${entry?.photos?.length ? ', with photos' : ''}`;
+        return html`<button class="cal-day ${entry?.mood ? `m${entry.mood}` : ''} ${hasMemory(entry) ? 'written' : ''} ${d === current() ? 'on' : ''}" data-action="day" data-day="${d}" aria-label="${label}" ${d === current() ? html`aria-current="date"` : ''} ${d > today ? 'disabled' : ''}>${Number(d.slice(8))}</button>`;
       })}
     </div>
-    <p class="muted small">The colour is your mood, and a dot means you wrote something.</p>`);
+    <p class="muted small">The colour is your mood, and a dot means you wrote something or added a photo.</p>`);
 }
 
 export default {
@@ -94,11 +95,12 @@ export default {
           ${panel(ownTitle || 'Your day', html`
             <div class="question"><p>${icon('spark')} ${questionFor(date, skip)}</p>
               <div class="chips">${canSpeak ? html`<button class="chip btn-chip" data-action="voice">${icon('mic')} Speak</button>` : ''}<button class="chip btn-chip" data-action="answer">Write about this</button><button class="chip btn-chip" data-action="another">Another question</button>${hasText(entry) ? '' : html`<button class="chip btn-chip" data-action="template">Use a template</button>`}</div></div>
-            <textarea id="journal-body" class="journal-body" data-input="write" data-focus-key="journal-body" placeholder="Write as much or as little as you like…" aria-label="Your journal for this day">${entry?.body || ''}</textarea>`,
+            <textarea id="journal-body" class="journal-body" data-input="write" data-focus-key="journal-body" placeholder="Write as much or as little as you like…" aria-label="Your journal for this day">${entry?.body || ''}</textarea>
+            ${album(entry, date)}`,
             { action: html`<span class="small muted" id="journal-status" aria-live="polite">${hasText(entry) ? 'Saved' : ''}</span>` })}
           ${memories.length ? panel('On this day', html`<ul class="memories">${memories.map(({ entry: e, ago }) => html`<li>
               <button class="link" data-action="day" data-day="${e.journalDate}"><strong>${ago}</strong> <span class="muted small">${fmtDate(e.journalDate)}${e.mood ? ` · ${MOODS[e.mood]}` : ''}</span></button>
-              <div class="prose memory">${raw(renderMarkdown(e.body))}</div></li>`)}</ul>`) : ''}
+              <div class="prose memory">${raw(renderMarkdown(e.body || ''))}</div>${thumbs(e)}</li>`)}</ul>`) : ''}
         </div>
         <div class="stack">
           ${calendar(notes, today)}
@@ -108,12 +110,14 @@ export default {
       </div>`;
   },
   mount(root, { params }) {
+    fillThumbs(root);
     if (!params.open && !params.day) return;
     const date = params.day || store.find('notes', params.open)?.journalDate;
     clearParams();
     if (date) show(date > todayKey() ? todayKey() : date);
   },
   actions: {
+    ...albumActions,
     voice: () => { toggleVoice('#journal-body'); },
     mood: el => setMood(el.dataset.value, current()),
     prev: () => show(addDays(current(), -1)),
