@@ -2,7 +2,7 @@
 
 Last updated: 26 December 2026
 
-These terms are between you and **Rosehood Industries – Tech Development Sector**, South Africa ("we", "us"), the maker of Nexus. Contact: **[CONTACT EMAIL]**. By using Nexus you agree to them. If you do not agree, please do not use Nexus. If you are under 18, use it only with the agreement of a parent or guardian.
+These terms are between you and **Rosehood Industries – Tech Development Sector**, South Africa ("we", "us"), the maker of Nexus. Contact: [the Nexus page on GitHub](https://github.com/Rosehood-Industries-techdev/nexus/issues). Messages there are public. By using Nexus you agree to them. If you do not agree, please do not use Nexus. If you are under 18, use it only with the agreement of a parent or guardian.
 
 ## Please read these four points first
 

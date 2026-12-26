@@ -2,7 +2,7 @@
 
 Last updated: 26 December 2026
 
-Nexus is made by **Rosehood Industries – Tech Development Sector** in South Africa ("we", "us"). Contact: **[CONTACT EMAIL]**.
+Nexus is made by **Rosehood Industries – Tech Development Sector** in South Africa ("we", "us"). Contact: [the Nexus page on GitHub](https://github.com/Rosehood-Industries-techdev/nexus/issues). You need a free GitHub account to write there, and messages are public, so please leave out personal details.
 
 ## In short
 
@@ -67,7 +67,7 @@ Messages you sent us are kept only as long as needed to help you or as the law r
 
 ## Your rights
 
-Under South Africa's Protection of Personal Information Act (POPIA) you may ask what personal information we hold about you, have it corrected or deleted, and object to its use. As we do not receive what you put into Nexus, this mostly concerns messages and donations. Write to **[CONTACT EMAIL]**.
+Under South Africa's Protection of Personal Information Act (POPIA) you may ask what personal information we hold about you, have it corrected or deleted, and object to its use. As we do not receive what you put into Nexus, this mostly concerns messages and donations. To use these rights, write on [the Nexus page on GitHub](https://github.com/Rosehood-Industries-techdev/nexus/issues). Say only that you have a privacy request, without personal details, and we will arrange a private way to continue.
 
 You can also complain to the [Information Regulator (South Africa)](https://inforegulator.org.za/complaints/). If you live elsewhere, your local law may give you other rights.
 
