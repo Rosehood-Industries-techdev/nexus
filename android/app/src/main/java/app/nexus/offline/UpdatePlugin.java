@@ -26,6 +26,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -37,8 +38,9 @@ import org.json.JSONObject;
 @CapacitorPlugin(name = "Update")
 public class UpdatePlugin extends Plugin {
 
-    private static final String LATEST = "https://api.github.com/repos/mpsidehustles21-lgtm/nexus/releases/latest";
-    private static final String DOWNLOADS = "https://github.com/mpsidehustles21-lgtm/nexus/releases/download/";
+    // GitHub's own number for the Nexus project. It stays the same when the account or the project gets another name.
+    private static final String LATEST = "https://api.github.com/repositories/1511087483/releases/latest";
+    private static final Pattern DOWNLOAD = Pattern.compile("https://github\\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+/releases/download/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\\.apk");
     private static final long MOST_BYTES = 100L * 1024 * 1024;
     private static final int WAIT = 15000;
 
@@ -83,7 +85,7 @@ public class UpdatePlugin extends Plugin {
                     JSONObject asset = assets.getJSONObject(i);
                     String url = asset.getString("browser_download_url");
                     String hash = asset.optString("digest");
-                    if (!url.startsWith(DOWNLOADS) || !url.endsWith(".apk") || !hash.startsWith("sha256:")) continue;
+                    if (!DOWNLOAD.matcher(url).matches() || !hash.startsWith("sha256:")) continue;
                     apkUrl = url;
                     apkHash = hash.substring(7);
                     call.resolve(new JSObject().put("version", release.getString("tag_name").replaceFirst("^v", "")).put("size", asset.getLong("size"))

@@ -10,6 +10,7 @@ export const NEWS = [
     'Find payments: search everything you ever logged by shop, category, amount or date, and see what it adds up to.',
     'Your year in review: every month, where your money went, and how it compares with last year. Under Wealth, Overview, Year.',
     'The What is new card is shorter and easier to read.',
+    'Updates keep working if the project on GitHub gets another name.',
   ] },
   { version: '1.1.19', items: [
     'Tell Nexus: tap + on any page and say "I spent 50 on bread and slept seven hours". Nexus makes separate entries, and you check them before they are saved.',
