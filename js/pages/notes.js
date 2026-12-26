@@ -181,7 +181,9 @@ export default {
   // A note started but never written in is not kept: tidy up on the way out and on the way back in.
   leave() { dropBlankNotes(); setTimeout(takeTasks, 0); },
   enter() { dropBlankNotes(); if (selectedId) openNote(selectedId); },
-  render({ state }) {
+  render() {
+    flushSave(); // silent, so typing or speech that was not saved yet is not lost
+    const { state } = store;
     const all = state.notes.filter(n => !isEntry(n)); // the journal has its own page
     if (selectedId && !all.some(n => n.id === selectedId)) selectedId = null;
     const tags = [...new Set(all.flatMap(n => n.tags || []))].sort();

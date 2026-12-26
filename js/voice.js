@@ -44,7 +44,7 @@ export function stopVoice() {
   paint(now.partial || 'Just a moment…', true);
   Voice.stop().catch(() => {});
   clearTimeout(waiting);
-  waiting = setTimeout(() => { Voice.cancel().catch(() => {}); finish(); }, 2500);
+  waiting = setTimeout(() => { Voice.cancel().catch(() => {}); finish(); }, 6000); // Android gives up after four
 }
 /** Stops at once, before another note or page is shown, so nothing lands in the wrong place. */
 export function endVoice() {
@@ -61,7 +61,7 @@ Voice?.addListener('voice', ({ type, text, language, name }) => {
   else {
     finish();
     if (type === 'language') offerLanguage(language, name).catch(() => toast('The download could not start.'));
-    if (type === 'error') toast('Voice typing stopped. Tap the microphone to try again.');
+    if (type === 'error') toast(`Voice typing stopped. Tap Speak to try again. (Code ${text})`, { timeout: 8000 });
   }
 });
 document.addEventListener('input', event => { if (now && event.isTrusted && event.target.matches?.(now.box)) now.at = event.target.selectionStart; });

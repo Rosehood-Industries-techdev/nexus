@@ -11,6 +11,7 @@ import android.speech.RecognitionSupport;
 import android.speech.RecognitionSupportCallback;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
+import android.view.WindowManager;
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
 import com.getcapacitor.JSObject;
@@ -37,6 +38,8 @@ public class VoicePlugin extends Plugin {
     private static final long READY_LIMIT = 6_000; // give up if the recognizer has not started by then
 
     private static final long CHECK_LIMIT = 3_000;
+    private static final long LAST_WORDS_LIMIT = 4_000;
+    private static final int MOST_RETRIES = 5; // in a row, without a word in between
     private static final long RECONNECT_WAIT = 400;
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -150,16 +153,33 @@ public class VoicePlugin extends Plugin {
     @RequiresApi(Build.VERSION_CODES.S)
     private void listen(PluginCall call, String language) {
         this.language = language;
-        request = requestFor(language);
+        request = nonStop(requestFor(language));
         retries = 0;
+        ready = false;
+        lastHeard = System.currentTimeMillis();
         connect(RECONNECT_WAIT);
         answer(call, "listening", language);
         final int mine = attempt += 1;
-        main.postDelayed(() -> {
-            if (attempt != mine || ready || !listening) return;
-            close();
-            send("error", "not ready");
-        }, READY_LIMIT);
+        main.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (attempt != mine || !listening) return;
+                if (System.currentTimeMillis() - lastHeard < QUIET_LIMIT) { main.postDelayed(this, 1_000); return; }
+                finishListening();
+            }
+        }, 1_000);
+    }
+
+    /**
+     * Asks for one long session that gives the words in pieces, so the microphone stays on during pauses.
+     * A recognizer that cannot do this still stops at every pause, and is then started again (see next()).
+     */
+    private static Intent nonStop(Intent intent) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS)
+                .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, (int) QUIET_LIMIT);
+        }
+        return intent;
     }
 
     /**
@@ -170,15 +190,35 @@ public class VoicePlugin extends Plugin {
     private void connect(long wait) {
         close();
         listening = true;
-        ready = false;
+        keepScreenOn(true);
         final int mine = session;
         main.postDelayed(() -> {
             if (mine != session) return;
-            lastHeard = System.currentTimeMillis();
             recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
-            recognizer.setRecognitionListener(new Listener(mine));
-            recognizer.startListening(request);
+            Listener listener = new Listener(mine);
+            recognizer.setRecognitionListener(listener);
+            listener.begin();
         }, wait);
+    }
+
+    /** The screen going dark would pause Nexus, and with it the listening. */
+    private void keepScreenOn(boolean on) {
+        if (getActivity() == null) return;
+        if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    /** Stops listening. The last words still come, followed by "end". */
+    private void finishListening() {
+        if (listening && recognizer != null) {
+            listening = false;
+            recognizer.stopListening();
+            final int mine = session;
+            main.postDelayed(() -> { if (mine == session) { close(); send("end", ""); } }, LAST_WORDS_LIMIT);
+        } else if (listening) { // still connecting
+            close();
+            send("end", "");
+        }
     }
 
     /** Asks Android to fetch a language for its offline recognizer. Android does this itself; Nexus sends nothing. */
@@ -194,19 +234,9 @@ public class VoicePlugin extends Plugin {
         });
     }
 
-    /** Stops listening. The last words still come, followed by "end". */
     @PluginMethod
     public void stop(PluginCall call) {
-        getActivity().runOnUiThread(() -> {
-            if (listening && recognizer != null) {
-                listening = false;
-                recognizer.stopListening();
-            } else if (listening) { // still connecting
-                close();
-                send("end", "");
-            }
-            call.resolve();
-        });
+        getActivity().runOnUiThread(() -> { finishListening(); call.resolve(); });
     }
 
     /** Stops at once, without waiting for the last words. */
@@ -218,6 +248,7 @@ public class VoicePlugin extends Plugin {
     private void close() {
         session += 1;
         listening = false;
+        keepScreenOn(false);
         if (recognizer != null) recognizer.destroy();
         recognizer = null;
     }
@@ -245,6 +276,10 @@ public class VoicePlugin extends Plugin {
     private class Listener implements RecognitionListener {
 
         private final int mine;
+        private boolean up; // it answered since it was last started
+        private boolean inPieces;
+        private int turns;
+        private String heard = ""; // not confirmed yet
 
         Listener(int mine) { this.mine = mine; }
 
@@ -253,14 +288,41 @@ public class VoicePlugin extends Plugin {
             return texts == null || texts.isEmpty() || texts.get(0) == null ? "" : texts.get(0);
         }
 
-        /** The recognizer stops at every pause, so start it again until the person taps Stop. */
+        /** Starts listening, and tries again if nothing comes back. */
+        void begin() {
+            up = false;
+            final int turn = turns += 1;
+            recognizer.startListening(request);
+            main.postDelayed(() -> { if (mine == session && turn == turns && !up) retry(SpeechRecognizer.ERROR_CLIENT); }, READY_LIMIT);
+        }
+
+        /** After the end of a session: some recognizers stop at every pause, so go on until the person taps Stop. */
         private void next() {
-            if (listening && System.currentTimeMillis() - lastHeard < QUIET_LIMIT) {
-                recognizer.startListening(request);
-                return;
-            }
+            if (listening && System.currentTimeMillis() - lastHeard < QUIET_LIMIT) { begin(); return; }
             close();
             send("end", "");
+        }
+
+        /** Phones differ in the errors they give between two sessions. Hardly any of them mean that listening is not possible. */
+        private void retry(int error) {
+            if (retries >= MOST_RETRIES || (!ready && retries >= 2)) {
+                close();
+                send("error", String.valueOf(error));
+                return;
+            }
+            retries += 1;
+            if (retries >= 2) request = requestFor(language); // perhaps it is the long session it cannot do
+            connect(RECONNECT_WAIT * retries);
+        }
+
+        /** Words are only lost when neither this nor the piece before it had them. */
+        private void write(String text) {
+            String said = text.isEmpty() ? heard : text;
+            heard = "";
+            if (said.isEmpty()) return;
+            retries = 0;
+            lastHeard = System.currentTimeMillis();
+            send("final", said);
         }
 
         @Override
@@ -268,44 +330,65 @@ public class VoicePlugin extends Plugin {
             if (mine != session) return;
             String text = textOf(results);
             if (text.isEmpty()) return;
+            up = true;
+            heard = text;
             lastHeard = System.currentTimeMillis();
             send("partial", text);
+        }
+
+        /** A piece of a long session. */
+        @Override
+        public void onSegmentResults(@NonNull Bundle results) {
+            if (mine != session) return;
+            up = true;
+            inPieces = true;
+            write(textOf(results));
+        }
+
+        @Override
+        public void onEndOfSegmentedSession() {
+            if (mine != session) return;
+            write("");
+            next();
         }
 
         @Override
         public void onResults(Bundle results) {
             if (mine != session) return;
-            String text = textOf(results);
-            if (!text.isEmpty()) {
-                lastHeard = System.currentTimeMillis();
-                send("final", text);
-            }
+            write(inPieces ? "" : textOf(results)); // after pieces, this would be all of them once more
             next();
         }
 
         @Override
         public void onError(int error) {
             if (mine != session) return;
-            if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) { next(); return; }
-            boolean stopped = !listening;
-            if (!stopped && error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED && retries < 3) {
-                retries += 1;
-                connect(RECONNECT_WAIT * retries);
-                return;
+            write("");
+            if (!listening) { close(); send("end", ""); return; }
+            switch (error) {
+                case SpeechRecognizer.ERROR_NO_MATCH:
+                case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
+                    if (up) next(); else retry(error);
+                    break;
+                case SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE:
+                    close();
+                    notifyListeners("voice", new JSObject().put("type", "language").put("text", "").put("language", language).put("name", Locale.forLanguageTag(language).getDisplayName()));
+                    break;
+                case SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED:
+                case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:
+                    close();
+                    send("error", String.valueOf(error));
+                    break;
+                default:
+                    retry(error);
             }
-            close();
-            if (error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE && !stopped) {
-                notifyListeners("voice", new JSObject().put("type", "language").put("text", "").put("language", language).put("name", Locale.forLanguageTag(language).getDisplayName()));
-                return;
-            }
-            send(stopped ? "end" : "error", String.valueOf(error));
         }
 
         @Override
         public void onReadyForSpeech(Bundle params) {
-            if (mine != session || ready) return;
+            if (mine != session) return;
+            up = true;
+            if (ready) return;
             ready = true;
-            retries = 0;
             lastHeard = System.currentTimeMillis();
             send("ready", "");
         }

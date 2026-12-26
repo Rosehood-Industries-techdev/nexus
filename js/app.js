@@ -311,7 +311,10 @@ function boot() {
     else renderNav();
   });
   // A dialog closing may leave the page showing stale data; refresh once it is gone.
-  new MutationObserver(() => { if (!document.querySelector('dialog')) render(); }).observe(document.body, { childList: true });
+  new MutationObserver(changes => {
+    const closed = changes.some(c => [...c.removedNodes].some(n => n.nodeName === 'DIALOG'));
+    if (closed && !document.querySelector('dialog')) render();
+  }).observe(document.body, { childList: true });
 
   window.addEventListener('hashchange', onRoute);
   onRoute();

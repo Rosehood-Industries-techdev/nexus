@@ -3,6 +3,11 @@
 import { isNewer } from './updates.js';
 
 export const NEWS = [
+  { version: '1.1.17', items: [
+    'Voice typing keeps listening while you pause, and starts again by itself if your phone interrupts it.',
+    'Fixed: the last words you said could disappear from a note.',
+    'The screen stays on while you speak.',
+  ] },
   { version: '1.1.16', items: [
     'Voice typing: tap Speak in a note or your journal. Your phone turns it into text itself, so nothing you say goes online.',
     'Tasks in notes: tap "Add a task", or write "Remind me to call Sam at 5pm". It lands in Tasks, with a reminder.',
