@@ -3,7 +3,7 @@
 import { isNewer } from './updates.js';
 
 export const NEWS = [
-  { version: '1.1.15', items: [
+  { version: '1.1.16', items: [
     'Voice typing: tap Speak in a note or your journal. Your phone turns it into text itself, so nothing you say goes online.',
     'Tasks in notes: tap "Add a task", or write "Remind me to call Sam at 5pm". It lands in Tasks, with a reminder.',
     'Water: add a glass with one tap on Home or under Meals, and see how close you are to your goal.',

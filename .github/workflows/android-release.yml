@@ -83,8 +83,8 @@ jobs:
             echo "::error::The app is not signed with the Nexus key, so phones would refuse the update."
             exit 1
           fi
-          # Internet and installing are for UpdatePlugin only. A library that adds anything else must not go unnoticed.
-          expected='INTERNET|REQUEST_INSTALL_PACKAGES|WRITE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|USE_BIOMETRIC|USE_FINGERPRINT|RECEIVE_BOOT_COMPLETED|WAKE_LOCK|POST_NOTIFICATIONS|SCHEDULE_EXACT_ALARM'
+          # Internet and installing are for UpdatePlugin only, the microphone for VoicePlugin only. A library that adds anything else must not go unnoticed.
+          expected='INTERNET|REQUEST_INSTALL_PACKAGES|WRITE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|USE_BIOMETRIC|USE_FINGERPRINT|RECEIVE_BOOT_COMPLETED|WAKE_LOCK|POST_NOTIFICATIONS|SCHEDULE_EXACT_ALARM|RECORD_AUDIO'
           extra="$(grep '^uses-permission' <<< "$permissions" | grep -vE "'(android\.permission\.($expected)|app\.nexus\.offline\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)'" || true)"
           if [ -n "$extra" ]; then
             echo "::error::The app asks for a new permission: $extra"
