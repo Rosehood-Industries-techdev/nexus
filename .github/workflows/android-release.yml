@@ -40,6 +40,14 @@ jobs:
           distribution: temurin
           java-version: 25
 
+      - name: Write what is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          node scripts/release-notes.js "1.1.$GITHUB_RUN_NUMBER" "$previous" > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
+
       - run: npm ci
       - run: npm test
       - run: node scripts/build-web.js && npx cap sync android
@@ -90,4 +98,4 @@ jobs:
         run: |
           gh release create "v$NEXUS_VERSION_NAME" "Nexus-$NEXUS_VERSION_NAME.apk" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Nexus $NEXUS_VERSION_NAME" --generate-notes
+            --title "Nexus $NEXUS_VERSION_NAME" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes

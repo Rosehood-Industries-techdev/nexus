@@ -1,5 +1,6 @@
 import { store, COLLECTIONS } from '../store.js';
-import { html, icon, confirmDialog, toast } from '../ui.js';
+import { html, icon, confirmDialog, openDialog, toast } from '../ui.js';
+import { newsBetween } from '../logic/news.js';
 import { todayKey, dateKey, relDay, plural } from '../util.js';
 import { backUp, shareBackupFile, saveFile, choosePlace, updatePlace, forgetPlace, placeName, restoreBackup, openBackup } from '../backup.js';
 import { canLock, canScan, toggleScan, choosePin, removePin, lockNow } from '../lock.js';
@@ -45,6 +46,12 @@ function autoPanel({ settings, backup }) {
     </div>
     ${files.length ? html`<details class="more"><summary>${icon('right')} Go back to an earlier backup</summary>
       <ul class="backup-list">${files.map((f, i) => html`<li><span><strong>${when(f.at)}</strong><span class="muted small">${plural(f.count, 'item')}${f.before ? ' · before a restore' : ''}</span></span><button class="btn sm" data-action="backup-restore" data-index="${i}">Restore</button></li>`)}</ul></details>` : ''}`;
+}
+
+/** Every version up to this one, newest first. */
+function showNews() {
+  openDialog({ title: 'What is new', body: html`${newsBetween('0', update.current).map(n => html`<h3 class="group-title">Nexus ${n.version}${n.version === update.current ? ' · this version' : ''}</h3><ul class="news-list">${n.items.map(item => html`<li>${item}</li>`)}</ul>`)}`,
+    onOpen: dialog => { dialog.querySelector('.btn[data-close]').textContent = 'Close'; dialog.querySelector('.dialog-body').scrollTop = 0; } });
 }
 
 const isEmpty = state => COLLECTIONS.every(k => !state[k].length);
@@ -160,15 +167,19 @@ export default {
           </div>` : ''}
           <p class="muted small">The lock keeps other people using this device out of Nexus. Backup files are not locked, so keep them somewhere private.</p>`) : ''}
 
-        ${isNative ? panel('Updates', html`
+        ${panel('Updates', html`
           <div class="setting">
-            <div><strong>${newVersion() ? `Nexus ${newVersion().version} is out` : `Nexus ${update.current}`}</strong><span class="muted small">${newVersion() ? `You have ${update.current}. Your data stays as it is, and Nexus makes a backup first.` : checkedAt() ? `Last checked: ${when(checkedAt())}.` : 'Not checked yet.'}</span></div>
+            <div><strong>What is new</strong><span class="muted small">What each version of Nexus brought.</span></div>
+            <button class="btn" data-action="news">${icon('spark')} Read</button>
+          </div>
+          ${isNative ? html`<div class="setting">
+            <div><strong>${newVersion() ? `Nexus ${newVersion().version} is out` : `Nexus ${update.current}`}</strong><span class="muted small">${newVersion() ? `You have ${update.current}. Your data stays as it is, and Nexus makes a backup first.${newVersion().items?.length ? ` New: ${newVersion().items.join(' ')}` : ''}` : checkedAt() ? `Last checked: ${when(checkedAt())}.` : 'Not checked yet.'}</span></div>
             ${newVersion() ? html`<button class="btn primary" data-action="update" ${update.busy ? 'disabled' : ''}>${icon('down')} ${update.busy || 'Update'}</button>` : html`<button class="btn" data-action="update-check" ${update.busy ? 'disabled' : ''}>${update.busy || 'Check now'}</button>`}
           </div>
           <div class="setting">
             <div><strong>Look for new versions</strong><span class="muted small">Once a day, on Nexus's GitHub page. This is the only time Nexus goes online, and nothing about you or your data is sent.</span></div>
             ${segmented('update-auto', { off: 'Off', on: 'On' }, s.updateCheck ? 'on' : 'off', 'Look for new versions')}
-          </div>`) : ''}
+          </div>` : ''}`)}
 
         ${panel('Your data', html`
           ${isNative ? '' : html`<p class="small"><strong>Last backup:</strong> ${state.backup?.lastAt ? relDay(dateKey(new Date(state.backup.lastAt))) : 'never'}</p>`}
@@ -213,7 +224,7 @@ export default {
             <div><strong>${link.label}</strong><span class="muted small">${link.note}</span></div>
             <a class="btn" href="${link.url}" target="_blank" rel="noopener noreferrer" aria-label="${link.label}">${icon('heart')} Leave a tip</a>
           </div>`)}`) : ''}
-        <p class="muted small center">Nexus · works offline · version ${isNative ? update.current : '1.1'}</p>
+        <p class="muted small center">Nexus · works offline · version ${update.current}</p>
       </div>`;
   },
   actions: {
@@ -244,6 +255,7 @@ export default {
     sleepTarget: el => store.setSettings({ sleepTarget: Math.min(14, Math.max(0, Number(el.value) || 0)) }),
     proteinTarget: el => store.setSettings({ proteinTarget: Math.max(0, Number(el.value) || 0) }),
     update: () => installUpdate(),
+    news: () => showNews(),
     'widget-add': () => addWidget(),
     'widget-timer': () => addWidget({ timer: true }),
     'widget-locked': el => store.setSettings({ widgetWhenLocked: el.dataset.value === 'on' }),

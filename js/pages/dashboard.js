@@ -14,7 +14,7 @@ import { entryFor, hasText } from '../logic/journal.js';
 import { logSleep } from './sleep.js';
 import { RESTED, fmtHours } from '../logic/sleep.js';
 import { backUp } from '../backup.js';
-import { installUpdate, update, updateLater, updateNotice } from '../updates.js';
+import { freshNews, installUpdate, newsSeen, update, updateLater, updateNotice } from '../updates.js';
 import { isNative } from '../native.js';
 import { backupNudge, snoozeUntil } from '../logic/backup.js';
 import { statementNudge } from '../logic/bills.js';
@@ -63,8 +63,20 @@ function updatePanel() {
   return html`<section class="panel nudge">
     ${icon('down')}
     <div><strong>Nexus ${latest.version} is out</strong>
-    <p class="muted small">You have ${update.current}. Your data stays as it is, and Nexus makes a backup first.</p></div>
+    <p class="muted small">You have ${update.current}. Your data stays as it is, and Nexus makes a backup first.</p>
+    ${latest.items?.length ? html`<p class="small news-title">What is new:</p><ul class="small news-list">${latest.items.map(item => html`<li>${item}</li>`)}</ul>` : ''}</div>
     <div class="panel-actions"><button class="btn primary sm" data-action="update" ${update.busy ? 'disabled' : ''}>${update.busy || 'Update'}</button>${update.busy ? '' : html`<button class="btn sm" data-action="update-later">Later</button>`}</div>
+  </section>`;
+}
+
+function newsPanel() {
+  const news = freshNews();
+  if (!news.length) return '';
+  return html`<section class="panel nudge">
+    ${icon('spark')}
+    <div><strong>What is new in Nexus ${update.current}</strong>
+    <ul class="small news-list">${news.flatMap(n => n.items).map(item => html`<li>${item}</li>`)}</ul></div>
+    <button class="btn primary sm" data-action="news-seen">Got it</button>
   </section>`;
 }
 
@@ -164,7 +176,7 @@ export default {
         </a>
       </header>
 
-      ${updatePanel()}${backupPanel(state)}
+      ${updatePanel()}${newsPanel()}${backupPanel(state)}
       ${statementPanel(state)}
       ${moneyPanels(state)}
       ${reviewNudge(state) ? html`<section class="panel nudge">${icon('chart')}<div><strong>Look back on your week</strong><p class="muted small">Mood, sleep, habits, workouts and focus on one page.</p></div><button class="btn primary sm" data-action="go" data-page="review">Open</button></section>` : ''}
@@ -232,6 +244,7 @@ export default {
     activity: el => { activity = el.dataset.value; refresh(); },
     update: () => installUpdate(),
     'update-later': () => updateLater(),
+    'news-seen': () => newsSeen(),
     'backup-now': () => backUp(),
     'backup-later': () => { store.setBackup({ snoozedUntil: snoozeUntil() }); },
     'statement-later': () => { store.setMoney({ snoozedUntil: snoozeUntil() }); },

@@ -66,7 +66,7 @@ public class UpdatePlugin extends Plugin {
         }
     }
 
-    /** Resolves { version, size } of the newest release. */
+    /** Resolves { version, size, notes } of the newest release. */
     @PluginMethod
     public void check(PluginCall call) {
         new Thread(() -> {
@@ -86,7 +86,8 @@ public class UpdatePlugin extends Plugin {
                     if (!url.startsWith(DOWNLOADS) || !url.endsWith(".apk") || !hash.startsWith("sha256:")) continue;
                     apkUrl = url;
                     apkHash = hash.substring(7);
-                    call.resolve(new JSObject().put("version", release.getString("tag_name").replaceFirst("^v", "")).put("size", asset.getLong("size")));
+                    call.resolve(new JSObject().put("version", release.getString("tag_name").replaceFirst("^v", "")).put("size", asset.getLong("size"))
+                        .put("notes", release.isNull("body") ? "" : release.optString("body")));
                     return;
                 }
                 call.reject("The newest version has no app file yet. Try again later.");

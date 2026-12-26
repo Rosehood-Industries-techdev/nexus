@@ -68,6 +68,8 @@ Run `npm run app:sync` after every change to the web files. Files used only by t
 
 ### Automatic updates
 
+**Say what is new first.** Add an entry for the next version at the top of `js/logic/news.js`, in plain words. The app shows it before and after the update, and it becomes the notes on the Releases page. The build stops without one.
+
 Every push to `main` makes GitHub run the tests, build a signed app and publish it on the repository's Releases page (`.github/workflows/android-release.yml`). On the phone, [Obtainium](https://github.com/ImranR98/Obtainium) watches that page and installs new versions. Nexus itself never goes online; the build fails if anything adds the internet permission.
 
 The repository needs two secrets (**Settings → Secrets and variables → Actions**):

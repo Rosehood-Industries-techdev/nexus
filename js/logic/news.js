@@ -1,0 +1,51 @@
+// What is new in each version, newest first, in words for the people who use Nexus.
+// Every release needs an entry here: the build stops without one (scripts/release-notes.js).
+import { isNewer } from './updates.js';
+
+export const NEWS = [
+  { version: '1.1.14', items: [
+    'After an update, Home shows what is new. You can read it again in Settings, under Updates.',
+    'From the next update on, you can also see what a new version brings before you install it.',
+  ] },
+  { version: '1.1.13', items: [
+    'Budget warnings: a heads-up before a budget runs out, with what is left per day.',
+    'Payday plan: share out your pay between bills, savings goals and daily life.',
+    'Month in review: your money for a whole month on one page.',
+    'Photos of slips: add a picture of the slip to a payment.',
+  ] },
+  { version: '1.1.12', items: [
+    'A daily journal with moods, a calendar and "On this day".',
+    'Habits can have days off, count up to a goal, or be something you want to stop.',
+    'Meals per 100 g, a sleep log, and workout plans with a rest timer.',
+    'Flashcards that come back when it is time, and a reading goal.',
+    'Savings goals, and a weekly review.',
+    'Share a bank statement from another app straight to Nexus.',
+  ] },
+  { version: '1.1.11', items: ['A focus timer widget for your home screen.', 'The Today widget can stay visible with the app lock on.'] },
+  { version: '1.1.10', items: ['A home screen widget with today\'s habits and tasks.'] },
+  { version: '1.1.9', items: ['Nexus tells you about new versions and can update itself.'] },
+  { version: '1.1.8', items: ['Automatic backups on your phone, and a copy in a place you choose.', 'New categories (Family, Cash, Crypto), and your own ones.'] },
+  { version: '1.1.7', items: ['The balance matches your bank more closely, and savings are kept apart from income and spending.'] },
+  { version: '1.1.6', items: ['Upcoming bills, suggested budgets and money reminders.', 'Moving money between your own accounts no longer counts as income.'] },
+  { version: '1.1.5', items: ['Read bank statements (CSV or PDF) and compare them with what you logged.', 'Spending insights: regular payments, biggest shops and bank fees.', 'Tabs at the top, so every page is easy to reach.'] },
+  { version: '1.1.4', items: ['Menus stay clear of the phone\'s own navigation buttons.'] },
+  { version: '1.1.3', items: ['An app lock with a PIN, fingerprint or face.', 'Reminders to make a backup.'] },
+  { version: '1.1.2', items: ['A + button on every page, and shorter forms.', 'Reminders for tasks and habits.'] },
+  { version: '1.1.1', items: ['The first version of the Nexus app.'] },
+];
+
+/** The entries for versions after `from`, up to and including `to`, newest first. */
+export const newsBetween = (from, to, news = NEWS) => news.filter(n => isNewer(n.version, from) && !isNewer(n.version, to));
+
+/**
+ * What to show after an update, or [] for nothing. `seen` is the version whose news was read last.
+ * Without it, someone who already used Nexus gets the newest entry, and a new user gets none.
+ */
+export function newsToShow(seen, current, used, news = NEWS) {
+  if (!current) return [];
+  return seen ? newsBetween(seen, current, news) : used ? newsBetween('0', current, news).slice(0, 1) : [];
+}
+
+/** The release notes on GitHub, and back again: a list with "- " in front of each line. Anything else there is left out. */
+export const toNotes = entries => entries.flatMap(n => n.items).map(item => `- ${item}`).join('\n');
+export const fromNotes = text => String(text || '').split(/\r?\n/).filter(line => line.startsWith('- ')).map(line => line.slice(2).trim().slice(0, 200)).filter(Boolean).slice(0, 12);

@@ -4,6 +4,8 @@ import { store } from './store.js';
 import { isNative, capacitor } from './native.js';
 import { toast } from './ui.js';
 import { backUpNow } from './backup.js';
+import { COLLECTIONS } from './collections.js';
+import { NEWS, fromNotes, newsToShow } from './logic/news.js';
 import { LATER_DAYS, checkDue, isNewer, updateToShow } from './logic/updates.js';
 
 const Update = isNative ? capacitor.registerPlugin('Update') : null;
@@ -24,9 +26,13 @@ export const updateNotice = () => (store.state.settings.updateCheck ? updateToSh
 export const checkedAt = () => saved.checkedAt || 0;
 export function updateLater() { remember({ later: { version: saved.latest.version, until: Date.now() + LATER_DAYS * 86400000 } }); onChange(); }
 
+/** What this version brought, until the user has seen it. */
+export const freshNews = () => newsToShow(saved.seen, update.current, true);
+export function newsSeen() { remember({ seen: update.current }); onChange(); }
+
 async function look() {
-  const { version, size } = await Update.check();
-  remember({ checkedAt: Date.now(), latest: { version, size } });
+  const { version, size, notes } = await Update.check();
+  remember({ checkedAt: Date.now(), latest: { version, size, items: fromNotes(notes) } });
 }
 
 export async function checkNow() {
@@ -60,9 +66,11 @@ export async function installUpdate() {
 
 /** Looks for a new version when Nexus opens or comes back, at most once a day. Without internet it just tries again later. */
 export async function startUpdates(changed) {
-  if (!isNative) return;
   onChange = changed;
-  update.current = (await Update.current().catch(() => ({}))).version || '';
+  update.current = isNative ? (await Update.current().catch(() => ({}))).version || '' : NEWS[0].version;
+  // Someone new has nothing to catch up on.
+  if (!saved.seen && update.current && !saved.checkedAt && COLLECTIONS.every(k => !store.state[k].length)) remember({ seen: update.current });
+  if (!isNative) { onChange(); return; }
   Update.addListener('progress', ({ percent }) => { if (update.busy.startsWith('Downloading')) show(`Downloading ${percent}%`); });
   const auto = () => {
     if (!store.state.settings.updateCheck || update.busy || !checkDue(saved.checkedAt)) return;
