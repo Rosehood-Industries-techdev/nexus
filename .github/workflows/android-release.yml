@@ -1,4 +1,5 @@
 # Every push to main: test Nexus, build a signed Android app, and publish it on the Releases page.
+# It also builds the Google Play version, kept with the run under Artifacts. Uploading that to Google Play is done by hand.
 # Needs two repository secrets: NEXUS_KEYSTORE_BASE64 and NEXUS_KEYSTORE_PASSWORD (see README).
 #
 # Keep this file's name. The version number comes from this workflow's run count, and a renamed
@@ -78,12 +79,12 @@ jobs:
           trap 'rm -f "$NEXUS_KEYSTORE_FILE"' EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$NEXUS_KEYSTORE_FILE"
           cd android
-          bash ./gradlew --no-daemon assembleRelease
+          bash ./gradlew --no-daemon assembleGithubRelease assemblePlayRelease bundlePlayRelease
 
       - name: Check the signature and that the app asks for no unexpected permissions
         run: |
           tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
-          apk=android/app/build/outputs/apk/release/app-release.apk
+          apk=android/app/build/outputs/apk/github/release/app-github-release.apk
           certs="$("$tools/apksigner" verify --print-certs "$apk")"
           permissions="$("$tools/aapt2" dump permissions "$apk")"
           echo "$permissions"
@@ -99,6 +100,28 @@ jobs:
             exit 1
           fi
           cp "$apk" "Nexus-$NEXUS_VERSION_NAME.apk"
+          # Google Play does not allow an app to update itself, and this version promises to have no internet access.
+          play="$("$tools/aapt2" dump permissions android/app/build/outputs/apk/play/release/app-play-release.apk)"
+          echo "$play"
+          offline="${expected/INTERNET|REQUEST_INSTALL_PACKAGES|/}"
+          extra="$(grep '^uses-permission' <<< "$play" | grep -vE "'(android\.permission\.($offline)|app\.nexus\.offline\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)'" || true)"
+          if [ -n "$extra" ]; then
+            echo "::error::The Google Play version asks for a permission it may not have: $extra"
+            exit 1
+          fi
+          bundle=android/app/build/outputs/bundle/playRelease/app-play-release.aab
+          if ! keytool -printcert -jarfile "$bundle" | tr -d ':' | grep -qi "$EXPECTED_CERT"; then
+            echo "::error::The Google Play version is not signed with the Nexus key."
+            exit 1
+          fi
+          cp "$bundle" "Nexus-$NEXUS_VERSION_NAME-google-play.aab"
+
+      - name: Keep the Google Play version with this run
+        uses: actions/upload-artifact@v7
+        with:
+          name: google-play
+          path: Nexus-*-google-play.aab
+          if-no-files-found: error
 
       - name: Publish the release
         env:

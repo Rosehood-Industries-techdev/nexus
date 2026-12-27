@@ -4,6 +4,7 @@ import { html, icon, openDialog } from '../ui.js';
 import { todayKey } from '../util.js';
 import { whenUnlocked } from '../lock.js';
 import { askNow, links } from '../logic/support.js';
+import { update } from '../updates.js';
 
 export function openSupport({ asked = false } = {}) {
   return openDialog({
@@ -19,12 +20,12 @@ export function openSupport({ asked = false } = {}) {
   });
 }
 
-/** Asks now and then, a moment after the Wealth page opened, and never over something else that is open. */
+/** Asks now and then, a moment after the Wealth page opened, and never over something else that is open. Not in the Google Play version, which has its own rules for payments. */
 export function askForSupport() {
   if (!askNow(store.state, todayKey())) return;
   setTimeout(async () => {
     await whenUnlocked();
-    if (!location.hash.startsWith('#/wealth') || document.querySelector('dialog[open]') || !askNow(store.state, todayKey())) return;
+    if (!location.hash.startsWith('#/wealth') || document.querySelector('dialog[open]') || update.byStore || !askNow(store.state, todayKey())) return;
     store.setSettings({ supportAsked: todayKey() }); // seen, whatever the user does with it
     openSupport({ asked: true });
   }, 1500);

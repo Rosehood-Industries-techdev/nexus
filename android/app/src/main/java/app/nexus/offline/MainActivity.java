@@ -19,7 +19,7 @@ public class MainActivity extends BridgeActivity {
         // Android can bring back an old screen with the intent it began with. A file shared back then is not shared again.
         if (savedInstanceState != null) setIntent(new Intent(Intent.ACTION_MAIN));
         super.onCreate(savedInstanceState);
-        // Only UpdatePlugin goes online. The pages, which hold the person's data, cannot.
+        // Only UpdatePlugin of the GitHub version goes online. The pages, which hold the person's data, cannot.
         getBridge().getWebView().getSettings().setBlockNetworkLoads(true);
         EdgeToEdge.enable(this);
     }

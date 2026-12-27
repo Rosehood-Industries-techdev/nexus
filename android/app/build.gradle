@@ -37,6 +37,13 @@ android {
             }
         }
     }
+    // The same app in two versions. The one from GitHub updates itself; the one for Google Play may not, and has no internet access.
+    // Both have the same name and key, so either can be installed over the other and the data stays.
+    flavorDimensions = ["shop"]
+    productFlavors {
+        github { dimension "shop" }
+        play { dimension "shop" }
+    }
     buildTypes {
         release {
             if (releaseKeystore) {

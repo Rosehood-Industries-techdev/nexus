@@ -1,13 +1,13 @@
 # Nexus Terms of Use
 
-Last updated: 26 December 2026
+Last updated: 27 December 2026
 
 These terms are between you and **Rosehood Industries – Tech Development Sector**, South Africa ("we", "us"), the maker of Nexus. Contact: [the Nexus page on GitHub](https://github.com/Rosehood-Industries-techdev/nexus/issues). Messages there are public. By using Nexus you agree to them. If you do not agree, please do not use Nexus. If you are under 18, use it only with the agreement of a parent or guardian.
 
 ## Please read these four points first
 
 1. **Nexus is not financial advice.** Totals, categories, forecasts and debt payoff dates are estimates and can be wrong. Check them against your bank or lender before you decide anything. We are not a financial adviser or credit provider.
-2. **Nexus is not medical advice.** It is not a medical device. Food, water, sleep and workout information is general. Ask a doctor before you change your diet or exercise if you are ill, injured, pregnant or unsure, and stop if something hurts. In an emergency, call your local emergency number.
+2. **Nexus is not medical advice.** It is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. Food, water, sleep and workout information is general. Ask a doctor before you change your diet or exercise if you are ill, injured, pregnant or unsure, and stop if something hurts. In an emergency, call your local emergency number.
 3. **You keep your own backups.** Your data is only on your device and in the backups you make. If those are lost, or you forget your PIN, we cannot get your data back.
 4. **Our responsibility is limited**, as described under "Responsibility" below.
 
@@ -35,7 +35,7 @@ Donations are voluntary. They support development and do not buy a product, extr
 
 ## Updates and stopping
 
-We may change Nexus, or stop developing it. You choose whether to install an update of the Android app. You can stop using Nexus at any time by uninstalling it; export a backup first if you want to keep your data.
+We may change Nexus, or stop developing it. The app from GitHub asks you before it installs an update. Google Play updates its version according to your Google Play settings. You can stop using Nexus at any time by uninstalling it; export a backup first if you want to keep your data.
 
 ## Ownership
 

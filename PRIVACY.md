@@ -1,6 +1,6 @@
 # Nexus Privacy Policy
 
-Last updated: 26 December 2026
+Last updated: 27 December 2026
 
 Nexus is made by **Rosehood Industries – Tech Development Sector** in South Africa ("we", "us"). Contact: [the Nexus page on GitHub](https://github.com/Rosehood-Industries-techdev/nexus/issues). You need a free GitHub account to write there, and messages are public, so please leave out personal details.
 
@@ -8,7 +8,7 @@ Nexus is made by **Rosehood Industries – Tech Development Sector** in South Af
 
 - What you put into Nexus stays on your device. We do not receive it and cannot see it.
 - There is no account, no advertising and no tracking or analytics.
-- The Android app goes online by itself for one thing only: updates of Nexus, from GitHub.
+- The Android app from **Google Play** has no internet access at all. The one from **GitHub** goes online by itself for one thing only: updates of Nexus.
 - Your data leaves your device only when you send it somewhere yourself, for example a backup copy to a cloud folder you choose.
 
 ## What Nexus keeps on your device
@@ -24,8 +24,9 @@ Some of this is sensitive. Nexus uses it only to show it back to you and to work
 
 ## When something goes online
 
-- **Looking for a new version (Android app):** once a day, or when you tap the button. You can switch the daily check off in Settings. The app asks GitHub for the latest version. Like any website, GitHub sees your internet (IP) address and the time, and that the request comes from Nexus. Nothing you entered is sent.
-- **Downloading an update (Android app):** only when you choose to update. GitHub sees the same as above.
+- **Installing and updating through Google Play:** Google handles this, under the [Google Privacy Policy](https://policies.google.com/privacy). Google shows us figures such as the number of installs, and crash reports if you share those with developers in Android. They do not contain what you put into Nexus.
+- **Looking for a new version (only the app from GitHub):** once a day, or when you tap the button. You can switch the daily check off in Settings. The app asks GitHub for the latest version. Like any website, GitHub sees your internet (IP) address and the time, and that the request comes from Nexus. Nothing you entered is sent.
+- **Downloading an update (only the app from GitHub):** only when you choose to update. GitHub sees the same as above.
 - **Backup copy:** only if you choose a place for it, or share a backup. The file goes to the app or cloud service you chose, such as Google Drive, and that service's own policy applies.
 - **Links, such as a donation page:** only when you tap one. The page opens in your browser, and that website's own policy applies.
 - **Voice language:** only if your phone lacks the language and you agree. Android downloads the language itself.
@@ -35,12 +36,12 @@ GitHub shows us how many times a version was downloaded, but not by whom. GitHub
 
 **Donations** are optional and are handled by the payment service whose page you open, such as Paystack or Ko-fi. Nexus never sees your card or bank details. The service may show us details of your donation, such as your name, email address, amount and message. We use these only to handle the donation, to thank and answer you, and to keep the records the law requires.
 
-**If you write to us** or post on the project's GitHub page, we receive what you send and use it to answer you and fix problems. Posts on GitHub are public, so do not put personal data, bank statements or backups there.
+**If you write to us**, leave a review or post on the project's GitHub page, we receive what you send and use it to answer you and fix problems. Posts on GitHub are public, so do not put personal data, bank statements or backups there.
 
 ## Permissions of the Android app
 
-- **Internet:** only for updates of Nexus.
-- **Install apps:** to install an update you chose. Android asks you to confirm.
+- **Internet:** only in the app from GitHub, and only for updates of Nexus.
+- **Install apps:** only in the app from GitHub, to install an update you chose. Android asks you to confirm.
 - **Microphone:** only for voice typing, while it is on. Nexus uses only Android's speech recognition that runs on the phone. Sound is not kept by Nexus or sent to us.
 - **Notifications, alarms and starting with the phone:** for the reminders you set.
 - **Fingerprint or face:** only if you switch it on for the app lock. Android does the check and tells Nexus yes or no. Nexus never gets your fingerprint or face.

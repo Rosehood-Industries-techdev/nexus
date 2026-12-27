@@ -9,7 +9,7 @@
     "test": "node --test tests/",
     "app:sync": "node scripts/build-web.js && npx cap sync",
     "app:open": "npx cap open android",
-    "app:build": "npm run app:sync && cd android && gradlew.bat assembleDebug",
+    "app:build": "npm run app:sync && cd android && gradlew.bat assembleGithubDebug",
     "app:run": "npm run app:sync && npx cap run android"
   },
   "dependencies": {

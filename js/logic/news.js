@@ -3,6 +3,10 @@
 import { isNewer } from './updates.js';
 
 export const NEWS = [
+  { version: '1.1.22', items: [
+    'Nexus is getting ready for the Google Play Store. That version is updated by Google Play and has no internet access at all.',
+    'The privacy policy and terms now explain both versions. Nothing changes in how your data is kept.',
+  ] },
   { version: '1.1.21', items: [
     'Nexus now has Terms of Use and a Privacy Policy. Please read them in Settings: by using Nexus you agree to the terms.',
     'In short: your data stays on your device, keep your own backups, and Nexus does not give financial or medical advice.',

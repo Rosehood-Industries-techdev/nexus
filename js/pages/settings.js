@@ -214,7 +214,10 @@ export default {
             <div><strong>What is new</strong><span class="muted small">What each version of Nexus brought.</span></div>
             <button class="btn" data-action="news">${icon('spark')} Read</button>
           </div>
-          ${isNative ? html`<div class="setting">
+          ${isNative && update.byStore ? html`<div class="setting">
+            <div><strong>Nexus ${update.current}</strong><span class="muted small">Google Play keeps Nexus up to date. This version has no internet access.</span></div>
+          </div>` : ''}
+          ${isNative && !update.byStore ? html`<div class="setting">
             <div><strong>${newVersion() ? `Nexus ${newVersion().version} is out` : `Nexus ${update.current}`}</strong><span class="muted small">${newVersion() ? `You have ${update.current}. Your data stays as it is, and Nexus makes a backup first.${newVersion().items?.length ? ` New: ${newVersion().items.join(' ')}` : ''}` : checkedAt() ? `Last checked: ${when(checkedAt())}.` : 'Not checked yet.'}</span></div>
             ${newVersion() ? html`<button class="btn primary" data-action="update" ${update.busy ? 'disabled' : ''}>${icon('down')} ${update.busy || 'Update'}</button>` : html`<button class="btn" data-action="update-check" ${update.busy ? 'disabled' : ''}>${update.busy || 'Check now'}</button>`}
           </div>
@@ -260,7 +263,7 @@ export default {
             <button class="btn danger" data-action="reset">${icon('trash')} Delete all data</button>
           </div>`)}
 
-        ${links().length ? panel('Support Nexus', html`<div class="setting">
+        ${links().length && !update.byStore ? panel('Support Nexus', html`<div class="setting">
             <div><strong>Support the developer</strong><span class="muted small">Nexus is free. If it helps you, you can leave a tip.</span></div>
             <button class="btn" data-action="support">${icon('heart')} Support the developer</button>
           </div>`) : ''}

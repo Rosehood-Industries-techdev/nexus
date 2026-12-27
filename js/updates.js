@@ -1,4 +1,5 @@
 // New versions of the phone app: a look at GitHub once a day, a notice, and an update from inside Nexus.
+// The Google Play version does none of this: Google Play updates it, and it cannot go online.
 // Going online is done by UpdatePlugin.java alone, and nothing about the user or their data is sent.
 import { store } from './store.js';
 import { isNative, capacitor } from './native.js';
@@ -17,12 +18,12 @@ try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* start af
 const remember = patch => { saved = { ...saved, ...patch }; try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* not important */ } };
 
 let onChange = () => {};
-/** `busy`: what is happening now, in words, or an empty string. */
-export const update = { current: '', busy: '' };
+/** `busy`: what is happening now, in words, or an empty string. `byStore`: this is the Google Play version. */
+export const update = { current: '', busy: '', byStore: false };
 const show = busy => { update.busy = busy; onChange(); };
 
-export const newVersion = () => (isNewer(saved.latest?.version, update.current) ? saved.latest : null);
-export const updateNotice = () => (store.state.settings.updateCheck ? updateToShow(saved, update.current) : null);
+export const newVersion = () => (!update.byStore && isNewer(saved.latest?.version, update.current) ? saved.latest : null);
+export const updateNotice = () => (!update.byStore && store.state.settings.updateCheck ? updateToShow(saved, update.current) : null);
 export const checkedAt = () => saved.checkedAt || 0;
 export function updateLater() { remember({ later: { version: saved.latest.version, until: Date.now() + LATER_DAYS * 86400000 } }); onChange(); }
 
@@ -67,10 +68,12 @@ export async function installUpdate() {
 /** Looks for a new version when Nexus opens or comes back, at most once a day. Without internet it just tries again later. */
 export async function startUpdates(changed) {
   onChange = changed;
-  update.current = isNative ? (await Update.current().catch(() => ({}))).version || '' : NEWS[0].version;
+  const app = isNative ? await Update.current().catch(() => ({})) : { version: NEWS[0].version };
+  update.current = app.version || '';
+  update.byStore = Boolean(app.byStore);
   // Someone new has nothing to catch up on.
   if (!saved.seen && update.current && !saved.checkedAt && COLLECTIONS.every(k => !store.state[k].length)) remember({ seen: update.current });
-  if (!isNative) { onChange(); return; }
+  if (!isNative || update.byStore) { onChange(); return; }
   Update.addListener('progress', ({ percent }) => { if (update.busy.startsWith('Downloading')) show(`Downloading ${percent}%`); });
   const auto = () => {
     if (!store.state.settings.updateCheck || update.busy || !checkDue(saved.checkedAt)) return;
