@@ -1,7 +1,7 @@
 // Recipes on the Meals page: put one together from ingredients, and log a serving with one tap.
 import { store } from '../store.js';
 import { html, icon, openDialog, formFields, readForm, fieldError, toast } from '../ui.js';
-import { fmtNumber, plural, todayKey } from '../util.js';
+import { fmtExact, fmtNumber, plural, readNumber, todayKey } from '../util.js';
 import { NUTRIENTS, foodNamed, rememberFood, shown, toPer100 } from '../logic/meals.js';
 import { recipePortion, recipeTotals, withoutValues } from '../logic/recipes.js';
 import { panel, removeWithUndo } from './common.js';
@@ -9,7 +9,7 @@ import { panel, removeWithUndo } from './common.js';
 const LABELS = { calories: 'Energy', protein: 'Protein', carbs: 'Carbs', fat: 'Fat' };
 
 /** "460 kcal, 35 g protein, 40 g carbs, 12 g fat" */
-export const describe = v => [v.calories !== null && `${fmtNumber(v.calories)} kcal`, ...['protein', 'carbs', 'fat'].map(k => v[k] !== null && `${v[k]} g ${k}`)].filter(Boolean).join(', ');
+export const describe = v => [v.calories !== null && `${fmtNumber(v.calories)} kcal`, ...['protein', 'carbs', 'fat'].map(k => v[k] !== null && `${fmtExact(v[k])} g ${k}`)].filter(Boolean).join(', ');
 
 const topFields = energy => [
   { name: 'name', label: 'Recipe', required: true, placeholder: 'e.g. Chicken curry' },
@@ -23,11 +23,11 @@ const moreFields = [
 
 const itemRow = (item = {}) => html`<div class="ri-row">
   <input name="ri-name" placeholder="Ingredient" value="${item.name || ''}" list="food-list" aria-label="Ingredient" autocomplete="off">
-  <label class="ri-grams"><input name="ri-grams" type="number" min="0" step="any" inputmode="decimal" value="${item.grams ?? ''}" placeholder="0" aria-label="Amount in grams or millilitres"><span>g</span></label>
+  <label class="ri-grams"><input name="ri-grams" type="text" data-number autocomplete="off" min="0" step="any" inputmode="decimal" value="${item.grams ?? ''}" placeholder="0" aria-label="Amount in grams or millilitres"><span>g</span></label>
   <button type="button" class="icon-btn" data-remove-row aria-label="Remove ingredient">${icon('x')}</button>
   <p class="ri-known muted small" hidden></p>
   <div class="ri-values" hidden><span class="muted small">New food. From the label, per 100 g:</span>
-    ${NUTRIENTS.map(key => html`<label><span>${LABELS[key]}</span><input name="ri-${key}" type="number" min="0" step="any" inputmode="decimal"></label>`)}</div>
+    ${NUTRIENTS.map(key => html`<label><span>${LABELS[key]}</span><input name="ri-${key}" type="text" data-number autocomplete="off" min="0" step="any" inputmode="decimal"></label>`)}</div>
 </div>`;
 
 export function editRecipe(recipe = null) {
@@ -39,9 +39,9 @@ export function editRecipe(recipe = null) {
   /** The rows as ingredients; a food Nexus does not know yet gets the values typed next to it. */
   const read = form => rowsOf(form).map(row => {
     const name = input(row, 'name').value.trim();
-    const typed = toPer100(Object.fromEntries(NUTRIENTS.map(key => [key, input(row, key).value])), { energy: form.elements.energy.value });
+    const typed = toPer100(Object.fromEntries(NUTRIENTS.map(key => [key, readNumber(input(row, key).value)])), { energy: form.elements.energy.value });
     const known = foodNamed(foods(), name);
-    return { row, isNew: !known, item: { name: known?.name || name, grams: Number(input(row, 'grams').value) || 0, per100: known?.per100 || typed } };
+    return { row, isNew: !known, item: { name: known?.name || name, grams: Number(readNumber(input(row, 'grams').value)) || 0, per100: known?.per100 || typed } };
   }).filter(({ item }) => item.name || item.grams);
   const wrong = (el, message) => {
     el.setCustomValidity(message);
@@ -73,7 +73,7 @@ export function editRecipe(recipe = null) {
       };
       const total = () => {
         const items = read(form).map(r => r.item);
-        const draft = { items, servings: Number(form.elements.servings.value) || 1 };
+        const draft = { items, servings: Number(readNumber(form.elements.servings.value)) || 1 };
         const whole = recipeTotals(draft, foods());
         const line = dialog.querySelector('.meal-total');
         line.hidden = NUTRIENTS.every(key => whole[key] === null);
@@ -161,7 +161,7 @@ export function logRecipe(recipe, { date = todayKey(), type, types }) {
         if (event.target.name === 'unit' && event.target.value !== unit) {
           const each = recipe.cooked / recipe.servings;
           unit = event.target.value;
-          const now = Number(form.elements.amount.value) || 0;
+          const now = Number(readNumber(form.elements.amount.value)) || 0;
           form.elements.amount.value = unit === 'grams' ? Math.round(now * each) : Math.round((now / each) * 100) / 100;
         }
         paint();
@@ -178,6 +178,6 @@ export function logRecipe(recipe, { date = todayKey(), type, types }) {
 
 export const recipesPanel = (recipes, foods) => panel('Your recipes', recipes.length ? html`<ul class="plain-list compact">${[...recipes].sort((a, b) => a.name.localeCompare(b.name)).map(r => {
     const { calories, protein } = recipePortion(r, foods, { servings: 1 });
-    return html`<li><button class="link food" data-action="recipe-log" data-id="${r.id}">${r.name}<span class="muted small">${[calories !== null && `${fmtNumber(calories)} kcal`, protein !== null && `${protein} g protein`].filter(Boolean).join(' · ') || plural(r.items.length, 'ingredient')}</span></button><button class="icon-btn" data-action="recipe-edit" data-id="${r.id}" aria-label="Edit ${r.name}">${icon('edit')}</button></li>`;
+    return html`<li><button class="link food" data-action="recipe-log" data-id="${r.id}">${r.name}<span class="muted small">${[calories !== null && `${fmtNumber(calories)} kcal`, protein !== null && `${fmtExact(protein)} g protein`].filter(Boolean).join(' · ') || plural(r.items.length, 'ingredient')}</span></button><button class="icon-btn" data-action="recipe-edit" data-id="${r.id}" aria-label="Edit ${r.name}">${icon('edit')}</button></li>`;
   })}</ul>` : html`<p class="muted small">Add what goes in the pot once. Nexus works out what one serving holds.</p>`,
   { sub: recipes.length ? 'Per serving. Tap one to log it.' : '', action: html`<button class="btn sm" data-action="recipe-new">${icon('plus')} Recipe</button>` });

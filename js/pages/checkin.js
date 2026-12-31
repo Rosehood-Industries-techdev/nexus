@@ -1,6 +1,6 @@
 import { store } from '../store.js';
 import { html, icon, toast } from '../ui.js';
-import { addDays, fmtDate, fmtMoney, plural, sum, todayKey } from '../util.js';
+import { addDays, fmtDate, fmtMoney, plural, sum, todayKey, fmtExact } from '../util.js';
 import { checkinDay } from '../logic/checkin.js';
 import { countOn, goalOf, isDone } from '../logic/habits.js';
 import { entryFor, questionFor, saveEntry, writingStreak } from '../logic/journal.js';
@@ -50,7 +50,7 @@ export default {
       ${pageHeader({ eyebrow: fmtDate(today, { weekday: 'long', day: 'numeric', month: 'long' }), title: 'Evening check-in', subtitle: done ? 'Done for today. You can still change things.' : 'Close your day in about a minute. Skip what you like.' })}
       <div class="stack checkin">
         ${panel('How was your day?', moodPicker(entry?.mood))}
-        ${habits.length ? panel('Habits', html`<ul class="dash-habits">${habits.map(h => html`<li>${habitCheck(h, today)}<span class="${isDone(h, today) ? 'struck' : ''}">${h.name}${goalOf(h) > 1 && !isDone(h, today) ? html` <small class="muted">${countOn(h, today)} of ${goalOf(h)} ${h.unit || ''}</small>` : ''}</span></li>`)}</ul>`, { sub: habits.every(h => isDone(h, today)) ? 'All done today.' : 'Tick what you did.' }) : ''}
+        ${habits.length ? panel('Habits', html`<ul class="dash-habits">${habits.map(h => html`<li>${habitCheck(h, today)}<span class="${isDone(h, today) ? 'struck' : ''}">${h.name}${goalOf(h) > 1 && !isDone(h, today) ? html` <small class="muted">${fmtExact(countOn(h, today))} of ${fmtExact(goalOf(h))} ${h.unit || ''}</small>` : ''}</span></li>`)}</ul>`, { sub: habits.every(h => isDone(h, today)) ? 'All done today.' : 'Tick what you did.' }) : ''}
         ${panel('Tasks', tasks.length ? html`<ul class="task-list">${tasks.map(t => html`${taskRow(t, { compact: true })}<li class="move-on"><button class="btn sm" data-action="tomorrow" data-id="${t.id}" aria-label="Move to tomorrow: ${t.title}">${icon('right')} Tomorrow</button></li>`)}</ul>`
           : html`<p class="muted small">Nothing left for today.</p>`, { sub: finished ? `${plural(finished, 'task')} done today.` : '', action: tasks.length > 1 ? html`<button class="btn sm" data-action="all-tomorrow">Move all to tomorrow</button>` : '' })}
         ${panel('Anything to add?', html`
@@ -60,7 +60,7 @@ export default {
         ${panel('A few words', html`
           <div class="question"><p>${icon('spark')} ${questionFor(today, skip)}</p>
             <div class="chips">${canSpeak ? html`<button class="chip btn-chip" data-action="voice">${icon('mic')} Speak</button>` : ''}<button class="chip btn-chip" data-action="another">Another question</button></div></div>
-          <textarea id="checkin-body" class="checkin-body" rows="4" data-input="write" data-focus-key="checkin-body" placeholder="One line is enough…" aria-label="A few words about today">${entry?.body || ''}</textarea>
+          <textarea id="checkin-body" class="checkin-body" rows="4" data-day="${today}" data-input="write" data-focus-key="checkin-body" placeholder="One line is enough…" aria-label="A few words about today">${entry?.body || ''}</textarea>
           ${album(entry, today)}`, { sub: 'Saved in your journal.' })}
         <button class="btn primary checkin-done" data-action="finish">${icon('tick')} ${done ? 'Back to Home' : 'Done for today'}</button>
         ${canRemind && s.checkIn !== 'remind' ? html`<button class="link small center" data-action="remind">${icon('bell')} Remind me every evening at ${s.checkInAt}</button>` : ''}
@@ -79,7 +79,7 @@ export default {
     say: () => { flush(); endVoice(); openSay(); },
     voice: () => { toggleVoice('#checkin-body'); },
     another: () => { skip += 1; refresh(); },
-    write: el => { pending = { date: pending?.date || todayKey(), body: el.value }; clearTimeout(timer); timer = setTimeout(flush, 500); },
+    write: el => { pending = { date: el.dataset.day, body: el.value }; clearTimeout(timer); timer = setTimeout(flush, 500); },
     remind: () => { store.setSettings({ checkIn: 'remind' }); turnOnReminders(); toast(`Nexus will remind you at ${store.state.settings.checkInAt}. You can change the time in Settings.`, { timeout: 7000 }); },
     finish: () => {
       flush();

@@ -1,6 +1,6 @@
 import { store } from '../store.js';
 import { html, icon, empty, openForm } from '../ui.js';
-import { todayKey, fmtDate } from '../util.js';
+import { todayKey, fmtDate, fmtExact } from '../util.js';
 import { MUSCLES, bestLifts } from '../logic/fitness.js';
 import { openProgress } from './progress.js';
 import { pageHeader, primaryButton, panel, removeWithUndo, openFromParams } from './common.js';
@@ -40,8 +40,8 @@ export default {
         <thead><tr><th>Exercise</th><th>Best set</th><th title="Estimated one-rep max">Est. 1RM</th><th>Muscle</th><th>Date</th></tr></thead>
         <tbody>${lifts.map((l, i) => html`<tr>
           <td>${i < 3 ? html`<span class="medal m${i + 1}">${icon('trophy')}</span>` : ''}<button class="link" data-action="progress" data-name="${l.name}">${l.name}</button></td>
-          <td>${l.weight} ${unit} × ${l.reps}</td>
-          <td><strong>${l.e1rm} ${unit}</strong></td>
+          <td>${fmtExact(l.weight)} ${unit} × ${l.reps}</td>
+          <td><strong>${fmtExact(l.e1rm)} ${unit}</strong></td>
           <td class="muted">${l.muscles.map(m => MUSCLES[m]).filter(Boolean).join(', ') || '–'}</td>
           <td class="muted">${fmtDate(l.date)}</td></tr>`)}</tbody>
       </table></div><p class="muted small">Estimated one-rep max uses the Epley formula: weight × (1 + reps ÷ 30). Tap an exercise for its chart.</p>`) : ''}

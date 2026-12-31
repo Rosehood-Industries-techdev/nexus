@@ -1,4 +1,5 @@
 import { musclesOf } from './exercises.js';
+import { fmtExact } from '../util.js';
 
 // With `rounds` (boxing), a set is a round and its `reps` are minutes. `round`: { x, i, until, length } is the one being timed.
 // Workout plans and the workout that is going on now.
@@ -14,7 +15,7 @@ export function lastTime(workouts, name, rounds = false) {
     .sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.createdAt).localeCompare(String(a.createdAt)))[0];
   return latest ? { date: latest.date, groups: latest.exercises.filter(fits).map(({ sets, reps, weight }) => ({ sets: n(sets), reps: n(reps), weight: n(weight) })) } : null;
 }
-export const describeGroups = (groups, unit, rounds = false) => groups.map(g => rounds ? `${g.sets} × ${g.reps} min` : `${g.sets} × ${g.reps}${g.weight ? ` at ${g.weight} ${unit}` : ''}`).join(', ');
+export const describeGroups = (groups, unit, rounds = false) => groups.map(g => rounds ? `${g.sets} × ${fmtExact(g.reps)} min` : `${g.sets} × ${g.reps}${g.weight ? ` at ${fmtExact(g.weight)} ${unit}` : ''}`).join(', ');
 
 /** Starts a plan with what was lifted last time filled in, or the plan's own numbers. */
 export function startTraining(plan, workouts, now = Date.now()) {

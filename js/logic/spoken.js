@@ -74,8 +74,14 @@ function cash(text, bare) {
 }
 const about = text => tidy(text.replace(/\s+/g, ' ').trim().replace(/^(?:on|for|of|from|to|at|in)\s+/i, '').replace(/\s+(?:on|for|of|from|to|at|in|me)$/i, '').replace(/^(?:some|the|my|a|an)\s+/i, ''));
 
-function money(text) {
+/** "30 on lunch" right after an expense is the next one. */
+const NEXT_EXPENSE = new RegExp(`^(?:another )?(?:R ?|[$€£] ?)?${NUM}${NO_MONEY}(?: ?(?:rands?|bucks|dollars?|euros?|pounds?))? (?:on|for) \\S`, 'i');
+function money(text, after) {
   const plain = text.replace(ME, '');
+  if (after?.kind === 'expense' && NEXT_EXPENSE.test(plain)) {
+    const c = cash(plain, '^(?:another )?(?<keep>)');
+    if (c) return { kind: 'expense', amount: c.amount, note: about(c.after), saved: !!after.saved };
+  }
   if (/\b(?:owe[sd]?|lent|lend|borrow(?:ed)?|budget|worth|discount)\b/i.test(text)) return null;
   const income = plain.match(/^(?:(?:was|got|have been|been) paid|received|earned|got|made)\b\s*/i) || plain.match(/^(?=(?:my )?(?:salary|wages?|pay)\b)/i);
   if (income) {
@@ -160,10 +166,15 @@ function meal(text, foods, hour, after, recipes = []) {
 const UNIT = /^(?:\d+|minutes?|mins?|hours?|pages?|times?|km|glass(?:es)?|the|a|an|my|for|to|of|and|every|day|daily|per|in|at|before|after|some|do|go|go for)$/i;
 const stem = word => word.toLowerCase().replace(/(?:ing|ed|es|e|s|d)$/, '').replace(/(.)\1$/, '$1');
 const stems = text => (text.match(/[\p{L}\p{N}]+/gu) || []).filter(w => !UNIT.test(w)).map(stem).filter(Boolean);
+const MEASURE = /\b\d+(?:[.,]\d+)? ?(pages?|chapters?|minutes?|mins?|hours?|hrs?|km|kilomet(?:er|re)s?|glass(?:es)?|lit(?:er|re)s?|ml|times|steps|reps)\b/i;
+const measure = unit => (/^(?:m(?:in|l?$)|h)/i.test(unit) && !/^ml/i.test(unit) ? 'time' : /^k/i.test(unit) ? 'km' : /^(?:gl|lit|ml)/i.test(unit) ? 'drink' : unit.toLowerCase().replace(/s$/, ''));
 function habit(text, habits) {
   const said = new Set(stems(text));
   const found = habits.filter(h => !isQuit(h)).map(h => ({ h, words: stems(h.name) })).filter(({ words }) => words.length && words.every(w => said.has(w))).sort((a, b) => b.words.length - a.words.length)[0];
   if (!found) return null;
+  // "Read for 30 minutes" does not say that "Read 20 pages" is done.
+  const wants = found.h.name.match(MEASURE)?.[1], got = text.match(MEASURE)?.[1];
+  if (wants && got && measure(wants) !== measure(got)) return null;
   const amount = goalOf(found.h) > 1 ? value(text.match(new RegExp(NUM))?.[1] || '1') : 1;
   return { kind: 'habit', id: found.h.id, name: found.h.name, amount };
 }
@@ -209,6 +220,19 @@ function plainTask(text, now) {
   return title && (DOING.test(text) || (ahead && !/\b(?:yesterday|last)\b/i.test(text) && !ME.test(text))) ? { kind: 'task', ...taskFrom(text, now) } : null;
 }
 
+const CLOCK = '(?:at |around |about |by )*(\\d{1,2}(?::\\d\\d)? ?(?:am|pm)?)(?: o[\'’]?clock)?';
+const NIGHT = new RegExp(`\\b(?:went to (?:bed|sleep)|fell asleep|got to bed|was asleep|was in bed) ${CLOCK}(?: last night| yesterday)?,? (?:and |then |but )*(?:i )?(?:woke(?: up)?|got up|was up|was awake) ${CLOCK}(?= |[,.!?]|$)`, 'gi');
+/** Puts what is said in two breaths into words the rest understands. */
+function prepare(text) {
+  const plain = digits(text);
+  const ready = plain
+  // "Went to bed at 22:30 and woke up at 6" is one night.
+  .replace(NIGHT, (all, bed, up) => `slept from ${bed.trim()} to ${up.trim()}${/last night/i.test(all) ? ' last night' : ''}`)
+  // "Spent 50 on bread 20 on milk" are two expenses.
+  .replace(/\b(?:spent|paid)\b[^.!?\n]*/gi, line => line.replace(new RegExp(`( (?:on|for) (?:[\\p{L}'’-]+ ){1,4})(?=(?:R ?)?\\d+(?:[.,]\\d+)?${NO_MONEY}(?: (?:rands?|bucks))? (?:on|for) \\p{L})`, 'giu'), (all, what) => (/ and $/i.test(what) ? all : `${what.trimEnd()}, `)));
+  return ready === plain ? text : ready; // otherwise the user's own words stay as they are
+}
+
 /** What one part of the text says, or { kind: 'unknown' }. */
 function readPart(said, about, carried, after) {
   const { now, state } = about;
@@ -219,7 +243,7 @@ function readPart(said, about, carried, after) {
   if (NOT.test(text)) return { kind: 'unknown', text: said };
   const { day, rest, night } = pastDay(digits(text), today);
   const s = state.settings;
-  const found = sleep(rest) || weight(rest, s.weightUnit) || water(rest.replace(ME, m => (/had/i.test(m) ? 'had ' : '')), s.waterGlass) || money(rest)
+  const found = sleep(rest) || weight(rest, s.weightUnit) || water(rest.replace(ME, m => (/had/i.test(m) ? 'had ' : '')), s.waterGlass) || money(rest, after)
     || meal(rest, state.foods, now.getHours(), after, state.recipes) || habit(rest, state.habits) || workout(rest) || mood(said) || mood(rest);
   // A night belongs to the day you wake up.
   if (found) return { ...found, day: found.kind === 'sleep' && night ? today : day || carried || today, text: said, dayless: !day };
@@ -253,7 +277,7 @@ export function readSpoken(input, state, now = new Date()) {
       if (body) entries.push({ kind, body: `${body}${sentences[i + 1]?.trim() ? '.' : ''}`.replace(/([.!?])\.$/, '$1'), day: dateKey(now), text: body });
       break;
     }
-    const parts = sentence.split(JOIN);
+    const parts = prepare(sentence).split(JOIN);
     let current = parts[0];
     let read = readPart(current, about);
     let carried = read.dayless === false ? read.day : null;
@@ -262,7 +286,7 @@ export function readSpoken(input, state, now = new Date()) {
       const [gap, part] = [parts[p], parts[p + 1]];
       // "Two hundred and fifty rand" is one number.
       const number = new RegExp(`(?:hundred|thousand)$`, 'i').test(current) && new RegExp(`^${NUMBER_WORD}\\b`, 'i').test(part);
-      const own = !number && part && readPart(part, about, carried, read.kind === 'meal' ? read : null);
+      const own = !number && part && readPart(part, about, carried, ['meal', 'expense'].includes(read.kind) ? read : null);
       // "Paid the rent, R5 500": an amount alone belongs to what came before it.
       const loose = own?.kind === 'expense' && !own.note && read.kind === 'unknown';
       if (own && !loose && (own.kind !== 'unknown' || (read.kind !== 'unknown' && OWN_THOUGHT.test(part)))) { next(); current = part; read = own; continue; }

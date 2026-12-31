@@ -63,9 +63,9 @@ export function trainingView(training, unit) {
       <ul class="sets">
         ${e.sets.map((s, i) => html`<li class="${s.done ? 'done' : ''}">
           <span class="set-no">${i + 1}</span>
-          ${e.rounds ? html`<label><input type="number" min="0" step="any" inputmode="decimal" value="${s.reps || ''}" placeholder="0" data-change="set-number" data-key="reps" data-x="${x}" data-i="${i}" aria-label="Minutes, round ${i + 1}"><span>min</span></label>
-          <button class="btn round-go" data-action="round-start" data-x="${x}" data-i="${i}" ${s.done || (round?.x === x && round?.i === i) ? 'disabled' : ''} aria-label="Start round ${i + 1}">${icon('play')} Start</button>` : html`<label><input type="number" min="0" step="any" inputmode="decimal" value="${s.weight || ''}" placeholder="0" data-change="set-number" data-key="weight" data-x="${x}" data-i="${i}" aria-label="Weight, set ${i + 1}"><span>${unit}</span></label>
-          <label><input type="number" min="0" inputmode="numeric" value="${s.reps || ''}" placeholder="0" data-change="set-number" data-key="reps" data-x="${x}" data-i="${i}" aria-label="Reps, set ${i + 1}"><span>reps</span></label>`}
+          ${e.rounds ? html`<label><input type="text" data-number autocomplete="off" min="0" step="any" inputmode="decimal" value="${s.reps || ''}" placeholder="0" data-change="set-number" data-key="reps" data-x="${x}" data-i="${i}" aria-label="Minutes, round ${i + 1}"><span>min</span></label>
+          <button class="btn round-go" data-action="round-start" data-x="${x}" data-i="${i}" ${s.done || (round?.x === x && round?.i === i) ? 'disabled' : ''} aria-label="Start round ${i + 1}">${icon('play')} Start</button>` : html`<label><input type="text" data-number autocomplete="off" min="0" step="any" inputmode="decimal" value="${s.weight || ''}" placeholder="0" data-change="set-number" data-key="weight" data-x="${x}" data-i="${i}" aria-label="Weight, set ${i + 1}"><span>${unit}</span></label>
+          <label><input type="text" data-number autocomplete="off" min="0" inputmode="numeric" value="${s.reps || ''}" placeholder="0" data-change="set-number" data-key="reps" data-x="${x}" data-i="${i}" aria-label="Reps, set ${i + 1}"><span>reps</span></label>`}
           <button class="set-tick ${s.done ? 'on' : ''}" data-action="set-tick" data-x="${x}" data-i="${i}" role="checkbox" aria-checked="${s.done}" aria-label="${e.rounds ? 'Round' : 'Set'} ${i + 1} done">${icon('tick')}</button>
         </li>`)}
       </ul>

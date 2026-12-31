@@ -1,14 +1,16 @@
 import { store } from '../store.js';
-import { html, icon, bar } from '../ui.js';
-import { todayKey, weekStart, fmtDate, pct, sum, fmtMoney, fmtMinutes, plural, monthKey, fmtMonth } from '../util.js';
+import { html, icon, bar, openForm } from '../ui.js';
+import { todayKey, weekStart, fmtDate, pct, sum, fmtMoney, fmtMinutes, plural, monthKey, fmtMonth, fmtExact } from '../util.js';
 import { taskView, sortTasks, doneOn } from '../logic/tasks.js';
 import { isDone, isDueToday, currentStreak, goalOf, countOn } from '../logic/habits.js';
 import { computeXP, levelInfo, levelTitle } from '../logic/leveling.js';
 import { monthTotals } from '../logic/money.js';
 import { mealTotals, workoutSets } from '../logic/fitness.js';
 import { go, refresh, startTimer, stopTimer, timerElapsed, clock, ACTIVITIES } from '../app.js';
-import { toggleTask, taskRow } from './tasks.js';
-import { toggleHabit, habitCheck } from './habits.js';
+import { addTask, toggleTask, taskRow } from './tasks.js';
+import { addBook } from './books.js';
+import { addWorkout } from './workouts.js';
+import { addHabit, toggleHabit, habitCheck } from './habits.js';
 import { moodPicker, setMood } from './journal.js';
 import { entryFor, hasText } from '../logic/journal.js';
 import { logSleep } from './sleep.js';
@@ -25,7 +27,7 @@ import { statementNudge } from '../logic/bills.js';
 import { setsDone, setsLeft } from '../logic/training.js';
 import { alertMark, newAlerts, paydayNudge } from '../logic/budgets.js';
 import { monthNudge } from '../logic/month.js';
-import { alertText } from './wealth.js';
+import { addMoney, alertText } from './wealth.js';
 import { checkinDue } from '../logic/checkin.js';
 import { reviewNudge } from '../logic/review.js';
 import { dueCards } from '../logic/cards.js';
@@ -39,14 +41,20 @@ function greeting(name) {
   return name ? `${part}, ${name}` : part;
 }
 
+/** What the Start buttons of the first steps open. */
+const FIRST = {
+  name: () => openForm({ title: 'What should Nexus call you?', fields: [{ name: 'name', label: 'Your name', required: true, placeholder: 'Your name' }], onSubmit: ({ name }) => { store.setProfile({ name }); } }),
+  task: addTask, habit: addHabit, book: addBook, workout: addWorkout, expense: () => addMoney('expense'),
+};
+
 function gettingStarted(state) {
   const steps = [
-    { done: !!state.profile.name, label: 'Add your name', page: 'settings' },
-    { done: state.tasks.length > 0, label: 'Add a task for today', page: 'tasks' },
-    { done: state.habits.length > 0, label: 'Create a habit', page: 'habits' },
-    { done: state.books.length > 0, label: 'Add a book you are reading', page: 'books' },
-    { done: state.workouts.length > 0, label: 'Log a workout', page: 'workouts' },
-    { done: state.transactions.length > 0, label: 'Track an expense', page: 'wealth' },
+    { done: !!state.profile.name, label: 'Add your name', step: 'name' },
+    { done: state.tasks.length > 0, label: 'Add a task for today', step: 'task' },
+    { done: state.habits.length > 0, label: 'Create a habit', step: 'habit' },
+    { done: state.books.length > 0, label: 'Add a book you are reading', step: 'book' },
+    { done: state.workouts.length > 0, label: 'Log a workout', step: 'workout' },
+    { done: state.transactions.length > 0, label: 'Track an expense', step: 'expense' },
   ];
   const done = steps.filter(s => s.done).length;
   if (done >= 4) return '';
@@ -56,7 +64,7 @@ function gettingStarted(state) {
     <ol class="steps">${steps.map(s => html`<li class="${s.done ? 'done' : ''}">
       <span class="step-mark">${s.done ? icon('tick') : ''}</span>
       <span>${s.label}</span>
-      ${s.done ? '' : html`<button class="btn sm" data-action="go" data-page="${s.page}">Start</button>`}
+      ${s.done ? '' : html`<button class="btn sm" data-action="first" data-step="${s.step}" aria-label="Start: ${s.label}">Start</button>`}
     </li>`)}</ol>
     <p class="muted small">Want to look around first? <button class="link" data-action="go" data-page="settings">Load example data in Settings</button>.</p>
     <p class="muted small">By using Nexus you agree to the <a href="#/legal?doc=terms">Terms of Use</a>. The <a href="#/legal?doc=privacy">Privacy Policy</a> says what happens to your data. Nexus does not give financial or medical advice.</p>
@@ -210,7 +218,7 @@ export default {
 
         ${panel('Habits', habitsToday.length ? html`<ul class="dash-habits">${habitsToday.map(h => html`<li>
             ${habitCheck(h, today)}
-            <span class="${isDone(h, today) ? 'struck' : ''}">${h.name}${goalOf(h) > 1 && !isDone(h, today) ? html` <small class="muted">${countOn(h, today)} of ${goalOf(h)} ${h.unit || ''}</small>` : ''}</span>
+            <span class="${isDone(h, today) ? 'struck' : ''}">${h.name}${goalOf(h) > 1 && !isDone(h, today) ? html` <small class="muted">${fmtExact(countOn(h, today))} of ${fmtExact(goalOf(h))} ${h.unit || ''}</small>` : ''}</span>
             <span class="streak small ${currentStreak(h, today) ? 'hot' : ''}">${icon('flame')} ${currentStreak(h, today)}</span>
           </li>`)}</ul>` : state.habits.length ? html`<p class="muted small">No habits due today.</p>` : html`<p class="muted small">Not sure where to start? Pick one small habit.</p><button class="btn sm" data-action="ideas" data-tab="habits">${icon('spark')} See ideas</button>`,
           { action: html`<button class="btn sm" data-action="go" data-page="habits">${state.habits.length ? 'All habits' : 'Create'}</button>` })}
@@ -245,6 +253,7 @@ export default {
   },
   actions: {
     go: el => go(el.dataset.page),
+    first: el => { FIRST[el.dataset.step](); },
     'checkin-skip': () => { store.setSettings({ checkInDone: todayKey() }); },
     say: () => { openSay(); },
     quick: el => {

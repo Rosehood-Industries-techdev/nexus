@@ -95,7 +95,7 @@ export default {
           ${panel(ownTitle || 'Your day', html`
             <div class="question"><p>${icon('spark')} ${questionFor(date, skip)}</p>
               <div class="chips">${canSpeak ? html`<button class="chip btn-chip" data-action="voice">${icon('mic')} Speak</button>` : ''}<button class="chip btn-chip" data-action="answer">Write about this</button><button class="chip btn-chip" data-action="another">Another question</button>${hasText(entry) ? '' : html`<button class="chip btn-chip" data-action="template">Use a template</button>`}</div></div>
-            <textarea id="journal-body" class="journal-body" data-input="write" data-focus-key="journal-body" placeholder="Write as much or as little as you like…" aria-label="Your journal for this day">${entry?.body || ''}</textarea>
+            <textarea id="journal-body" class="journal-body" data-day="${date}" data-input="write" data-focus-key="journal-body" placeholder="Write as much or as little as you like…" aria-label="Your journal for this day">${entry?.body || ''}</textarea>
             ${album(entry, date)}`,
             { action: html`<span class="small muted" id="journal-status" aria-live="polite">${hasText(entry) ? 'Saved' : ''}</span>` })}
           ${memories.length ? panel('On this day', html`<ul class="memories">${memories.map(({ entry: e, ago }) => html`<li>
@@ -136,7 +136,7 @@ export default {
     },
     template: () => { saveEntry(store, current(), { body: TEMPLATE }); document.getElementById('journal-body').focus(); },
     write: el => {
-      pending = { date: current(), body: el.value };
+      pending = { date: el.dataset.day, body: el.value }; // the day on screen, also when it is past midnight
       const status = document.getElementById('journal-status');
       if (status) status.textContent = 'Saving…';
       clearTimeout(timer);

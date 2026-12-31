@@ -1,7 +1,7 @@
 import { store } from '../store.js';
 import { html, icon, empty, bar, openForm, fieldError } from '../ui.js';
 import { readingProgress } from '../logic/reading.js';
-import { pct, plural, todayKey, fmtDate, fmtNumber, matches, sum } from '../util.js';
+import { pct, plural, todayKey, fmtDate, fmtNumber, matches, sum, fmtExact } from '../util.js';
 import { refresh } from '../app.js';
 import { cardsFromBook } from './book-cards.js';
 import { pageHeader, primaryButton, stat, segmented, removeWithUndo, openFromParams, stars } from './common.js';
@@ -134,7 +134,7 @@ export default {
         ${stat('Reading now', state.books.filter(b => b.status === 'reading').length)}
         ${stat(`Finished in ${year}`, finishedThisYear)}
         ${stat('Pages read', fmtNumber(pagesRead))}
-        ${stat('Average rating', rated.length ? (sum(rated, b => b.rating) / rated.length).toFixed(1) : '–', rated.length ? `from ${rated.length} rated` : 'Rate finished books')}
+        ${stat('Average rating', rated.length ? fmtExact(Math.round(sum(rated, b => b.rating) / rated.length * 10) / 10) : '–', rated.length ? `from ${rated.length} rated` : 'Rate finished books')}
       </div>
       ${state.books.length ? html`
         ${goalPanel(state)}

@@ -1,6 +1,6 @@
 import { store } from '../store.js';
 import { html, icon, openForm, lineChart } from '../ui.js';
-import { todayKey, addDays, fmtDate, relDay } from '../util.js';
+import { todayKey, addDays, fmtDate, relDay, fmtExact } from '../util.js';
 import { MUSCLES, muscleLoad } from '../logic/fitness.js';
 import { musclesOf } from '../logic/exercises.js';
 import { bodyMap } from '../bodymap.js';
@@ -36,7 +36,7 @@ function muscleDetail(state, days) {
     .flatMap(w => (w.exercises || []).filter(e => musclesOf(e).includes(selected)).map(e => ({ ...e, date: w.date })))
     .sort((a, b) => b.date.localeCompare(a.date));
   return html`<h3 class="detail-title">${MUSCLES[selected]}</h3>
-    ${hits.length ? html`<ul class="plain-list">${hits.map(e => html`<li><span>${e.name}</span><span class="muted small">${e.sets}×${e.reps}${e.rounds ? ' min' : ''}${e.weight ? ` @ ${e.weight}` : ''} · ${relDay(e.date)}</span></li>`)}</ul>`
+    ${hits.length ? html`<ul class="plain-list">${hits.map(e => html`<li><span>${e.name}</span><span class="muted small">${e.sets}×${e.reps}${e.rounds ? ' min' : ''}${e.weight ? ` @ ${fmtExact(e.weight)}` : ''} · ${relDay(e.date)}</span></li>`)}</ul>`
       : html`<p class="muted small">Not trained in this period.</p>`}`;
 }
 
@@ -51,14 +51,14 @@ export default {
     const weights = [...state.weights].sort((a, b) => a.date.localeCompare(b.date));
     const latest = weights.at(-1);
     const monthAgo = weights.filter(w => w.date <= addDays(todayKey(), -30)).at(-1) || weights[0];
-    const change = latest && monthAgo && latest !== monthAgo ? (latest.weight - monthAgo.weight).toFixed(1) : null;
+    const change = latest && monthAgo && latest !== monthAgo ? Math.round((latest.weight - monthAgo.weight) * 10) / 10 : null;
 
     return html`
       ${pageHeader({ eyebrow: 'Health', title: 'Body', subtitle: 'See which muscles you have trained and track your weight.', actions: primaryButton('weight', 'Log weight') })}
       <div class="stats">
-        ${stat('Current weight', latest ? `${latest.weight} ${unit}` : '–', latest ? relDay(latest.date) : 'No weigh-ins yet')}
-        ${stat('Change (30 days)', change == null ? '–' : `${change > 0 ? '+' : ''}${change} ${unit}`)}
-        ${stat('Body fat', latest?.bodyFat ? `${latest.bodyFat}%` : '–')}
+        ${stat('Current weight', latest ? `${fmtExact(latest.weight)} ${unit}` : '–', latest ? relDay(latest.date) : 'No weigh-ins yet')}
+        ${stat('Change (30 days)', change == null ? '–' : `${change > 0 ? '+' : ''}${fmtExact(change)} ${unit}`)}
+        ${stat('Body fat', latest?.bodyFat ? `${fmtExact(latest.bodyFat)}%` : '–')}
         ${stat('Muscles trained', `${trained.length} of ${Object.keys(MUSCLES).length - 1}`, `last ${days} days`)}
       </div>
       <div class="grid-2-1">
@@ -77,9 +77,9 @@ export default {
         </div>
       </div>
       ${panel('Weight trend', html`
-        ${lineChart(weights.slice(-30).map(w => ({ label: fmtDate(w.date), value: Number(w.weight) })), { format: v => `${v} ${unit}` })}
+        ${lineChart(weights.slice(-30).map(w => ({ label: fmtDate(w.date), value: Number(w.weight) })), { format: v => `${fmtExact(v)} ${unit}` })}
         ${weights.length ? html`<ul class="plain-list compact">${weights.slice(-6).reverse().map(w => html`<li>
-          <span>${fmtDate(w.date)}</span><span>${w.weight} ${unit}${w.bodyFat ? html` <span class="muted small">· ${w.bodyFat}% fat</span>` : ''}</span>
+          <span>${fmtDate(w.date)}</span><span>${fmtExact(w.weight)} ${unit}${w.bodyFat ? html` <span class="muted small">· ${fmtExact(w.bodyFat)}% fat</span>` : ''}</span>
           <button class="icon-btn" data-action="edit-weight" data-id="${w.id}" aria-label="Edit weigh-in from ${fmtDate(w.date)}">${icon('edit')}</button></li>`)}</ul>` : ''}`)}`;
   },
   mount(root) {

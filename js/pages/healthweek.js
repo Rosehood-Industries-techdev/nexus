@@ -17,13 +17,13 @@ const shownWeek = () => week || (todayKey() === thisWeek() ? addDays(thisWeek(),
 export const showHealthWeek = start => { go('healthweek'); setTimeout(() => { week = start; refresh(); }, 0); };
 
 const whole = v => fmtNumber(Math.round(v));
-const short = v => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : whole(v));
+const short = v => (v >= 1000 ? `${fmtExact(Math.round(v / 100) / 10)}k` : whole(v));
 const ROWS = [
-  ['Sleep', d => d.sleep !== null && Math.round(d.sleep * 10) / 10],
+  ['Sleep', d => d.sleep !== null && fmtExact(Math.round(d.sleep * 10) / 10)],
   ['Sets', d => (d.sets || (d.workouts ? icon('tick') : false))],
   ['kcal', d => d.calories !== null && short(d.calories)],
   ['Protein', d => d.protein !== null && whole(d.protein)],
-  ['Water', d => d.water !== null && Math.round(d.water / 100) / 10],
+  ['Water', d => d.water !== null && fmtExact(Math.round(d.water / 100) / 10)],
 ];
 
 /** What stands out, in plain sentences. Only facts from the user's own log. */

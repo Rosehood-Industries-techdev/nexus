@@ -43,8 +43,8 @@ export default {
         ${more ? html`<div class="find-row">
           <label>In or out<select data-change="set" data-key="type">${options({ '': 'Both', expense: 'Money out', income: 'Money in' }, f.type)}</select></label>
           <label>Order<select data-change="set" data-key="sort">${options({ new: 'Newest first', old: 'Oldest first', big: 'Biggest first' }, f.sort)}</select></label>
-          <label>At least<input type="number" min="0" step="any" inputmode="decimal" value="${f.min}" placeholder="0" data-change="set" data-key="min"></label>
-          <label>At most<input type="number" min="0" step="any" inputmode="decimal" value="${f.max}" placeholder="No limit" data-change="set" data-key="max"></label></div>` : ''}
+          <label>At least<input type="text" data-number autocomplete="off" min="0" step="any" inputmode="decimal" value="${f.min}" placeholder="0" data-change="set" data-key="min"></label>
+          <label>At most<input type="text" data-number autocomplete="off" min="0" step="any" inputmode="decimal" value="${f.max}" placeholder="No limit" data-change="set" data-key="max"></label></div>` : ''}
         <div class="panel-actions"><button class="btn sm" data-action="more" aria-expanded="${more}">${more ? 'Fewer filters' : 'More filters'}</button>${narrowed ? html`<button class="btn sm" data-action="clear">Clear</button>` : ''}</div>
       </section>
       ${list.length ? html`<div class="stats find-stats">

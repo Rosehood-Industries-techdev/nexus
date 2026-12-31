@@ -1,6 +1,7 @@
 // The directory of ready-made workout plans. Each exercise is [name, sets, reps], or [name, rounds, 'minutes'] when it goes by time.
 // The muscles come from the name (logic/exercises.js). No weights: everyone fills in their own, and Nexus remembers them.
 import { musclesFor } from './exercises.js';
+import { fmtExact } from '../util.js';
 
 const plan = (name, tip, rest, ...exercises) => ({
   name, tip, rest,
@@ -78,4 +79,4 @@ export const ALL_PLANS = PLAN_GROUPS.flatMap(g => g.plans);
 export const planToKeep = ({ name, rest, exercises }) => ({ name, rest, exercises: exercises.map(e => ({ ...e, muscles: [...e.muscles] })) });
 
 /** "3 × 10", or "2 × 30 s" and "1 × 20 min" when it goes by time. */
-export const planAmount = e => `${e.sets} × ${!e.rounds ? e.reps : e.reps < 1 ? `${Math.round(e.reps * 60)} s` : `${e.reps} min`}`;
+export const planAmount = e => `${e.sets} × ${!e.rounds ? e.reps : e.reps < 1 ? `${Math.round(e.reps * 60)} s` : `${fmtExact(e.reps)} min`}`;

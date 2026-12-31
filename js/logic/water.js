@@ -1,5 +1,5 @@
 // Water: one record a day, { date, drinks: [ml, ml, …] }.
-import { addDays } from '../util.js';
+import { addDays, fmtExact } from '../util.js';
 
 const n = v => Math.max(0, Number(v) || 0);
 export const MOST_AT_ONCE = 5000; // ml, to catch a typing mistake
@@ -7,7 +7,7 @@ export const MOST_AT_ONCE = 5000; // ml, to catch a typing mistake
 export const waterOn = (waters, date) => waters.filter(w => w.date === date).reduce((t, w) => t + (w.drinks || []).reduce((s, ml) => s + n(ml), 0), 0);
 
 /** "750 ml", or "1.25 L" from a litre up. */
-export const fmtWater = ml => (n(ml) < 1000 ? `${Math.round(n(ml))} ml` : `${Math.round(n(ml) / 10) / 100} L`);
+export const fmtWater = ml => (n(ml) < 1000 ? `${Math.round(n(ml))} ml` : `${fmtExact(n(ml) / 1000)} L`);
 
 export function addWater(store, date, ml) {
   const amount = Math.min(MOST_AT_ONCE, Math.round(n(ml)));

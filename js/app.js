@@ -10,7 +10,7 @@ import { startUpdates } from './updates.js';
 import { startWidget } from './widget.js';
 import { startShared } from './shared.js';
 import { tidyPhotos } from './photos.js';
-import { matches, fmtDate, fmtMinutes } from './util.js';
+import { matches, fmtDate, fmtMinutes, todayKey } from './util.js';
 import { finishTimer } from './logic/timer.js';
 import { computeXP, levelInfo } from './logic/leveling.js';
 
@@ -98,7 +98,43 @@ function onRoute() {
 /** Re-renders the current page; pages call this after changing local view state such as a filter. */
 export const refresh = () => render();
 
+// Leaving a text field saves it, and that draws the page again. When a tap is what made the user leave it, the button under
+// the finger would be replaced before the tap arrives. So drawing waits until the tap is over.
+let pressing = false;
+let waiting = false;
+let pressTimer = null;
+function pressDone() {
+  clearTimeout(pressTimer);
+  pressing = false;
+  if (waiting) setTimeout(() => { if (waiting && !document.querySelector('dialog[open]')) render(); }, 0);
+}
+function watchPresses() {
+  document.addEventListener('mousedown', () => { pressing = true; clearTimeout(pressTimer); pressTimer = setTimeout(pressDone, 700); }, true);
+  document.addEventListener('click', pressDone, true);
+}
+
+/** Makes amounts and tab names that are too wide for their place a little smaller, so they stay on one line (large text on the phone). */
+function fitText() {
+  for (const el of document.querySelectorAll('.stat-value, #tabs .tab span')) {
+    el.style.fontSize = el.style.whiteSpace = '';
+    if (el.textContent.length > 18) continue;
+    el.style.whiteSpace = 'nowrap';
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    let ratio = 1;
+    for (let i = 0; i < 4 && el.scrollWidth > el.clientWidth + 1; i++) {
+      const step = el.clientWidth / el.scrollWidth;
+      ratio *= step;
+      size *= step * 0.98;
+      el.style.fontSize = `${size}px`;
+    }
+    if (ratio < 0.4) el.style.fontSize = el.style.whiteSpace = '';
+  }
+}
+
 function render({ scrollTop = false } = {}) {
+  if (pressing && !scrollTop) { waiting = true; return; }
+  waiting = false;
+  shownDay = todayKey();
   const page = PAGES[route.page];
   const main = $('#main');
   const scroll = scrollTop ? 0 : window.scrollY;
@@ -122,6 +158,16 @@ function navLink(page, iconName, label) {
   return html`<a href="#/${page === 'dashboard' ? '' : page}" class="nav-link ${current ? 'active' : ''}" ${current ? html`aria-current="page"` : ''}>${icon(iconName)}<span>${label}</span></a>`;
 }
 
+/** Replaces what is in `el` only if it changed, so buttons stay the same ones under a finger. Returns whether it did. */
+const written = new WeakMap();
+function write(el, content) {
+  const text = String(content);
+  if (written.get(el) === text) return false;
+  el.innerHTML = text;
+  written.set(el, text);
+  return true;
+}
+
 const pageUrl = page => `#/${page === 'dashboard' ? '' : page}`;
 
 function renderNav() {
@@ -129,26 +175,44 @@ function renderNav() {
   const section = groupOf(route.page);
   if (section) lastPage[section.group] = route.page;
   const lvl = levelInfo(computeXP(state).total);
-  $('#nav').innerHTML = String(html`
+  write($('#nav'), html`
     ${NAV.map(item => (item.page ? navLink(item.page, item.icon, item.label) : html`
       <div class="nav-group">
         <span class="nav-heading">${item.group}</span>
         ${item.items.map(([p, i, l]) => navLink(p, i, l))}
       </div>`))}
   `);
-  $('#nav-footer').innerHTML = String(html`
+  write($('#nav-footer'), html`
     <a href="#/leveling" class="level-chip" title="Level ${lvl.level}: ${lvl.current} of ${lvl.needed} XP to the next level">
       <span class="level-badge">${lvl.level}</span>
       <span class="level-meta"><strong>${state.profile.name || 'Your profile'}</strong><small>Level ${lvl.level} · ${lvl.progress}%</small></span>
     </a>
     ${navLink('settings', 'gear', 'Settings')}
   `);
-  $('#section-tabs').hidden = !section;
-  $('#section-tabs').innerHTML = section ? String(html`${section.items.filter(([p]) => !hasOwnTab(p)).map(([p, , l]) => html`<a href="${pageUrl(p)}" class="${p === route.page ? 'on' : ''}" ${p === route.page ? html`aria-current="page"` : ''}>${l}</a>`)}`) : '';
-  $('#tabs').innerHTML = String(html`${TABS.map(([p, i, l, group]) => {
+  const bar = $('#section-tabs');
+  bar.hidden = !section;
+  const redrawn = write(bar, section ? html`${section.items.filter(([p]) => !hasOwnTab(p)).map(([p, , l]) => html`<a href="${pageUrl(p)}" class="${p === route.page ? 'on' : ''}" ${p === route.page ? html`aria-current="page"` : ''}>${l}</a>`)}` : '');
+  // The page that is open must be in sight, also when its tab is far to the right.
+  const on = redrawn && bar.querySelector('.on');
+  if (on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
+  write($('#tabs'), html`${TABS.map(([p, i, l, group]) => {
     const current = group ? section?.group === group : route.page === p;
     return html`<a href="${pageUrl(lastPage[group] || p)}" class="tab ${current ? 'active' : ''}" ${current ? html`aria-current="page"` : ''}>${icon(i)}<span>${l}</span></a>`;
   })}`);
+  fitText();
+}
+
+/* ---------- A new day ---------- */
+let shownDay = todayKey();
+/** Nexus may stay open for days: once the date changes, the page is drawn again for today. */
+function newDay({ returning = false } = {}) {
+  if (shownDay === todayKey() || document.querySelector('dialog[open]')) return;
+  const field = document.activeElement?.closest?.('#main input, #main textarea, #main select');
+  if (field && !returning) return; // someone is typing: wait until they are done
+  field?.blur(); // saves what was typed yesterday
+  const typed = [...document.querySelectorAll('#main input[data-enter][data-focus-key]')].filter(el => el.value).map(el => [el.dataset.focusKey, el.value]);
+  render();
+  for (const [key, text] of typed) { const el = document.querySelector(`#main [data-focus-key="${key}"]`); if (el && !el.value) el.value = text; }
 }
 
 /* ---------- Event delegation: pages declare actions instead of wiring listeners ---------- */
@@ -279,6 +343,7 @@ export function stopTimer() {
   toast(done.minutes ? `Saved ${fmtMinutes(done.minutes)} of ${ACTIVITIES[done.activity].toLowerCase()}.` : 'Session was under a minute, so it was not saved.');
 }
 function tick() {
+  newDay();
   const timer = store.state.timer;
   const pill = $('#timer-pill');
   pill.hidden = !timer;
@@ -307,6 +372,13 @@ function boot() {
   $('#timer-pill').addEventListener('click', () => go('dashboard'));
   setupSearch();
   setupQuickAdd();
+  watchPresses();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') newDay({ returning: true }); });
+  window.addEventListener('resize', () => {
+    fitText();
+    // Turning the phone makes Android forget the colour of the clock and the battery.
+    if (isNative) setTimeout(() => setStatusBarTheme(lastStatusBarTheme === 'dark'), 300);
+  });
 
   store.subscribe(({ error }) => {
     if (error) {

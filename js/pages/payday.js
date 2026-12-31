@@ -1,6 +1,6 @@
 import { store } from '../store.js';
 import { html, icon, empty, bar, openForm, fieldError, toast } from '../ui.js';
-import { fmtDate, fmtMoney, daysBetween, pct, plural, sum, todayKey } from '../util.js';
+import { fmtDate, fmtMoney, daysBetween, pct, plural, readNumber, sum, todayKey } from '../util.js';
 import { currentPlan, latestPay, paydayNudge, planProgress, proposePlan } from '../logic/budgets.js';
 import { pageHeader, panel, primaryButton, stat } from './common.js';
 
@@ -58,7 +58,7 @@ function share(pay, old) {
   below.setAttribute('aria-live', 'polite');
   body.append(below);
   const show = () => {
-    const saving = sum(goals, g => dialog.querySelector(`[name="goal-${g.id}"]`).value);
+    const saving = sum(goals, g => readNumber(dialog.querySelector(`[name="goal-${g.id}"]`).value));
     const left = free - saving;
     const days = Math.max(1, daysBetween(pay.start, pay.end));
     below.innerHTML = String(html`<div class="plan-left ${left < 0 || (p.usual && left < p.usual * 0.95) ? 'warn' : ''}"><span>Left to live on</span><strong>${money(left)}</strong><span class="small">${left > 0 ? `${money(left / days)} a day for ${days} days` : 'Your pay does not cover this.'}</span>

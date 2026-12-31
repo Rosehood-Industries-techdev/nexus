@@ -1,7 +1,7 @@
 // "Tell Nexus": say or type what you did, check how Nexus understood it, and save it all in one go. Opens from the + on every page.
 import { store } from '../store.js';
 import { html, icon, openDialog, toast } from '../ui.js';
-import { fmtMoney, fmtTime, plural, relDay, todayKey } from '../util.js';
+import { fmtMoney, fmtTime, plural, relDay, todayKey, fmtExact } from '../util.js';
 import { MOODS } from '../logic/journal.js';
 import { categoryList } from '../logic/money.js';
 import { fmtHours } from '../logic/sleep.js';
@@ -19,10 +19,10 @@ const SHOW = {
   income: e => ['down', `Income · ${money(e.amount)}`, e.note],
   water: e => ['drop', `Water · ${fmtWater(e.ml)}`],
   sleep: e => ['moon', `Sleep · ${fmtHours(e.hours)}`, e.bed ? `${fmtTime(e.bed)} to ${fmtTime(e.up)}` : ''],
-  weight: e => ['body', `Weight · ${e.weight} ${store.state.settings.weightUnit}`],
+  weight: e => ['body', `Weight · ${fmtExact(e.weight)} ${store.state.settings.weightUnit}`],
   meal: e => ['meal', `${TYPES[e.type]} · ${e.name}`, e.calories ? `${Math.round(e.calories)} kcal` : ''],
   workout: e => ['dumbbell', `Workout · ${e.name}`, [e.duration ? `${e.duration} min` : '', e.notes].filter(Boolean).join(', ')],
-  habit: e => ['flame', `Habit · ${e.name}`, e.amount > 1 ? `+ ${e.amount}` : 'Done'],
+  habit: e => ['flame', `Habit · ${e.name}`, e.amount > 1 ? `+ ${fmtExact(e.amount)}` : 'Done'],
   mood: e => [`mood${e.mood}`, `Mood · ${MOODS[e.mood]}`],
   task: e => ['check', `Task · ${e.title}`, e.remindAt ? fmtTime(e.remindAt) : ''],
   journal: e => ['calendar', 'Journal', e.body],

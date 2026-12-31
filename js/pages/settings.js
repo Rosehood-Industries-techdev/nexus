@@ -1,5 +1,6 @@
 import { store, COLLECTIONS } from '../store.js';
 import { html, icon, confirmDialog, openDialog, toast } from '../ui.js';
+import { CURRENCIES } from '../logic/currency.js';
 import { newsBetween } from '../logic/news.js';
 import { todayKey, dateKey, relDay, plural } from '../util.js';
 import { backUp, shareBackupFile, saveFile, choosePlace, updatePlace, forgetPlace, placeName, restoreBackup, openBackup } from '../backup.js';
@@ -22,7 +23,6 @@ import { links } from '../logic/support.js';
 import { openSupport } from './support.js';
 
 const ACCENTS = { violet: 'Violet', blue: 'Blue', emerald: 'Emerald', rose: 'Rose', amber: 'Amber' };
-const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'NZD', 'JPY', 'CHF', 'INR', 'ZAR', 'BRL', 'MXN', 'SGD', 'PHP', 'NGN', 'KES'];
 
 const when = at => { const d = new Date(at); return `${relDay(dateKey(d))}, ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`; };
 /** Phone app: what is backed up by itself, where, and the way back. */
@@ -109,23 +109,23 @@ export default {
           </div>
           <div class="setting">
             <label for="s-cal"><strong>Daily calorie target</strong><span class="muted small">Set to 0 to hide the target.</span></label>
-            <input id="s-cal" type="number" min="0" step="50" value="${s.calorieTarget}" data-change="calorieTarget">
+            <input id="s-cal" type="text" data-number autocomplete="off" inputmode="decimal" min="0" step="50" value="${s.calorieTarget}" data-change="calorieTarget">
           </div>
           <div class="setting">
             <label for="s-protein"><strong>Daily protein target (g)</strong></label>
-            <input id="s-protein" type="number" min="0" step="5" value="${s.proteinTarget}" data-change="proteinTarget">
+            <input id="s-protein" type="text" data-number autocomplete="off" inputmode="decimal" min="0" step="5" value="${s.proteinTarget}" data-change="proteinTarget">
           </div>
           <div class="setting">
             <label for="s-sleep"><strong>Sleep goal (hours a night)</strong><span class="muted small">Set to 0 for no goal.</span></label>
-            <input id="s-sleep" type="number" min="0" max="14" step="0.25" value="${s.sleepTarget}" data-change="sleepTarget">
+            <input id="s-sleep" type="text" data-number autocomplete="off" inputmode="decimal" min="0" max="14" step="0.25" value="${s.sleepTarget}" data-change="sleepTarget">
           </div>
           <div class="setting">
             <label for="s-water"><strong>Water goal (ml a day)</strong><span class="muted small">Set to 0 for no goal. If a doctor told you how much to drink, use that.</span></label>
-            <input id="s-water" type="number" min="0" max="10000" step="50" value="${s.waterTarget}" data-change="waterTarget">
+            <input id="s-water" type="text" data-number autocomplete="off" inputmode="decimal" min="0" max="10000" step="50" value="${s.waterTarget}" data-change="waterTarget">
           </div>
           <div class="setting">
             <label for="s-glass"><strong>Your glass (ml)</strong><span class="muted small">What one tap on the water button adds.</span></label>
-            <input id="s-glass" type="number" min="10" max="2000" step="10" value="${s.waterGlass}" data-change="waterGlass">
+            <input id="s-glass" type="text" data-number autocomplete="off" inputmode="decimal" min="10" max="2000" step="10" value="${s.waterGlass}" data-change="waterGlass">
           </div>`)}
 
         ${panel('Budget warnings', html`<div class="setting">

@@ -1,6 +1,6 @@
 import { store } from '../store.js';
 import { html, icon, openForm, readForm, fieldError, bar, barChart, toast } from '../ui.js';
-import { todayKey, addDays, parseKey, relDay, fmtNumber, pct, plural } from '../util.js';
+import { todayKey, addDays, parseKey, relDay, fmtNumber, pct, plural, readNumber, fmtExact } from '../util.js';
 import { mealTotals } from '../logic/fitness.js';
 import { NUTRIENTS, foodNamed, portionOf, rememberFood, shown, toPer100 } from '../logic/meals.js';
 import { MOST_AT_ONCE, addWater, fmtWater, undoWater, waterOn, waterWeek } from '../logic/water.js';
@@ -73,14 +73,14 @@ function edit(meal, defaults = {}) {
   const paint = () => {
     const per100 = elements.mode.value === 'per100';
     for (const name of ['grams', 'per']) { elements[name].closest('.field').hidden = !per100; elements[name].disabled = !per100; }
-    const suffix = per100 ? ` per ${Number(elements.per.value) || 100} g` : '';
+    const suffix = per100 ? ` per ${Number(readNumber(elements.per.value)) || 100} g` : '';
     label('calories', `${elements.energy.value === 'kj' ? 'Kilojoules' : 'Calories'}${suffix}`);
     label('protein', `Protein${suffix || ' (g)'}`);
     label('carbs', `Carbs${suffix || ' (g)'}`);
     label('fat', `Fat${suffix || ' (g)'}`);
     const now = readMeal(readForm(dialog.querySelector('form'), fields));
     total.hidden = !per100 || !now.grams || !NUTRIENTS.some(key => now[key] !== null);
-    if (!total.hidden) total.textContent = `${fmtNumber(now.grams)} g is ${[now.calories !== null && `${fmtNumber(now.calories)} kcal`, now.protein !== null && `${now.protein} g protein`, now.carbs !== null && `${now.carbs} g carbs`, now.fat !== null && `${now.fat} g fat`].filter(Boolean).join(', ')}`;
+    if (!total.hidden) total.textContent = `${fmtNumber(now.grams)} g is ${[now.calories !== null && `${fmtNumber(now.calories)} kcal`, now.protein !== null && `${fmtExact(now.protein)} g protein`, now.carbs !== null && `${fmtExact(now.carbs)} g carbs`, now.fat !== null && `${fmtExact(now.fat)} g fat`].filter(Boolean).join(', ')}`;
   };
 
   // Suggest foods and meals logged before. Picking one fills in its numbers, but never replaces one the user typed.
@@ -196,7 +196,7 @@ export default {
             if (!items.length) return '';
             return html`<h3 class="group-title">${label}</h3><ul class="plain-list">${items.map(m => html`<li>
               <button class="link" data-action="edit" data-id="${m.id}">${m.name}</button>
-              <span class="muted small">${m.grams ? `${fmtNumber(m.grams)} g · ` : m.servings ? `${plural(m.servings, 'serving')} · ` : ''}${m.calories ? `${fmtNumber(m.calories)} kcal` : ''}${m.protein ? ` · ${m.protein} g protein` : ''}</span></li>`)}</ul>`;
+              <span class="muted small">${m.grams ? `${fmtNumber(m.grams)} g · ` : m.servings ? `${plural(m.servings, 'serving')} · ` : ''}${m.calories ? `${fmtNumber(m.calories)} kcal` : ''}${m.protein ? ` · ${fmtExact(m.protein)} g protein` : ''}</span></li>`)}</ul>`;
           })}`
           : html`<div class="empty compact"><div class="empty-icon">${icon('meal')}</div><p>Nothing logged ${current === today ? 'today' : 'this day'}.</p><button class="btn primary" data-action="add">${icon('plus')} Log a meal</button></div>`)}
         <div class="stack">
@@ -208,8 +208,8 @@ export default {
             ${macro('Fat', totals.fat, 0, 'g')}
             <p class="muted small">Change your targets in Settings.</p>`)}
           ${recipesPanel(state.recipes, state.foods)}
-          ${recent.length ? panel('Log again', html`<div class="chips">${recent.map(m => html`<button class="chip btn-chip" data-action="again" data-id="${m.id}">${icon('plus')} ${m.name}</button>`)}</div>`) : ''}
-          ${foods.length ? panel('Your foods', html`<ul class="plain-list compact">${(allFoods ? foods : foods.slice(0, 6)).map(f => html`<li><button class="link food" data-action="eat" data-id="${f.id}">${f.name}<span class="muted small">${[f.per100.calories !== null && `${fmtNumber(f.per100.calories)} kcal`, f.per100.protein !== null && `${shown(f.per100).protein} g protein`].filter(Boolean).join(' · ')}</span></button><button class="icon-btn" data-action="food" data-id="${f.id}" aria-label="Edit ${f.name}">${icon('edit')}</button></li>`)}</ul>${foods.length > 6 ? html`<button class="link small" data-action="all-foods">${allFoods ? 'Show fewer' : `Show all ${foods.length}`}</button>` : ''}`, { sub: 'Per 100 g. Tap one to log it.' }) : ''}
+          ${recent.length ? panel('Log again', html`<div class="chips">${recent.map(m => html`<button class="chip btn-chip" data-action="again" data-id="${m.id}">${icon('plus')} <span>${m.name}</span></button>`)}</div>`) : ''}
+          ${foods.length ? panel('Your foods', html`<ul class="plain-list compact">${(allFoods ? foods : foods.slice(0, 6)).map(f => html`<li><button class="link food" data-action="eat" data-id="${f.id}">${f.name}<span class="muted small">${[f.per100.calories !== null && `${fmtNumber(f.per100.calories)} kcal`, f.per100.protein !== null && `${fmtExact(shown(f.per100).protein)} g protein`].filter(Boolean).join(' · ')}</span></button><button class="icon-btn" data-action="food" data-id="${f.id}" aria-label="Edit ${f.name}">${icon('edit')}</button></li>`)}</ul>${foods.length > 6 ? html`<button class="link small" data-action="all-foods">${allFoods ? 'Show fewer' : `Show all ${foods.length}`}</button>` : ''}`, { sub: 'Per 100 g. Tap one to log it.' }) : ''}
         </div>
       </div>
       ${panel('Last 7 days', barChart(week, [{ key: 'calories', label: 'Calories', cls: 's1' }], { height: 150, format: v => `${fmtNumber(v)} kcal` }), { sub: calorieTarget ? `Target ${fmtNumber(calorieTarget)} kcal a day` : '' })}`;

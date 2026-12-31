@@ -1,4 +1,5 @@
 // UI toolkit: escaped HTML templates, icons, dialogs, a form builder, toasts and small SVG charts.
+import { numberProblem, readNumber } from './util.js';
 
 /* ---------- Safe templates ---------- */
 class Safe {
@@ -76,12 +77,49 @@ export const empty = ({ iconName = 'spark', title, text, action }) => html`
     ${action ? html`<button class="btn primary" data-action="${action.id}">${icon('plus')} ${action.label}</button>` : ''}
   </div>`;
 
+/* ---------- Number fields ---------- */
+// <input type="number"> silently drops the comma on many phones, so 12,5 became 125. Number fields are therefore text fields
+// marked data-number: a comma and a point both work, and code that listens to "change" gets a plain number.
+if (globalThis.document) {
+  const typed = event => (event.target.matches?.('input[data-number]') ? event.target : null);
+  document.addEventListener('input', event => {
+    const el = typed(event);
+    if (!el || !/[^\d.,\s\u00a0\u202f'’−–-]/.test(el.value)) return;
+    const at = el.selectionStart;
+    const clean = s => s.replace(/[^\d.,\s\u00a0\u202f'’−–-]/g, '');
+    const caret = clean(el.value.slice(0, at)).length;
+    el.value = clean(el.value);
+    el.setSelectionRange(caret, caret);
+  }, true);
+  document.addEventListener('change', event => {
+    const el = typed(event);
+    if (!el) return;
+    const plain = readNumber(el.value);
+    if (plain !== null) el.value = plain;
+    else if (!el.closest('dialog')) el.value = ''; // in a form the mistake stays, with a message on saving
+  }, true);
+}
+/** Marks the number fields that cannot be saved as they are. */
+function checkNumbers(form) {
+  for (const el of form.querySelectorAll('input[data-number]')) {
+    if (el.dataset.wrong) { el.setCustomValidity(''); delete el.dataset.wrong; }
+    if (el.disabled) continue;
+    const problem = numberProblem(el.value, { min: el.getAttribute('min'), max: el.getAttribute('max'), step: el.getAttribute('step') });
+    if (!problem) continue;
+    el.setCustomValidity(problem);
+    el.dataset.wrong = '1';
+    el.addEventListener('input', () => { if (el.dataset.wrong) { el.setCustomValidity(''); delete el.dataset.wrong; } }, { once: true });
+  }
+}
+
 /* ---------- Dialogs ---------- */
+/** Everything filled in on a form, to see whether the user changed something. */
+const filledIn = form => JSON.stringify([[...form.elements].filter(el => el.matches('input, textarea, select')).map(el => (/checkbox|radio/.test(el.type) ? el.checked : el.value)), form.querySelectorAll('.slip-list li').length]);
 /**
  * Opens a modal <dialog>. `body` is html; the first form inside is submitted by the primary button.
  * onSubmit(form) may return false to keep the dialog open. Resolves when the dialog closes.
  */
-export function openDialog({ title, body, submitLabel = 'Save', onSubmit, onDelete, deleteLabel = 'Delete', wide = false, onOpen }) {
+export function openDialog({ title, body, submitLabel = 'Save', cancelLabel = 'Cancel', onSubmit, onDelete, deleteLabel = 'Delete', wide = false, onOpen }) {
   return new Promise(resolve => {
     const dialog = document.createElement('dialog');
     dialog.className = `dialog${wide ? ' wide' : ''}`;
@@ -95,7 +133,7 @@ export function openDialog({ title, body, submitLabel = 'Save', onSubmit, onDele
         <footer class="dialog-foot">
           ${onDelete ? html`<button type="button" class="btn danger-text" data-delete>${icon('trash')} ${deleteLabel}</button>` : ''}
           <span class="spacer"></span>
-          <button type="button" class="btn" data-close>Cancel</button>
+          <button type="button" class="btn" data-close>${cancelLabel}</button>
           ${onSubmit ? html`<button type="submit" class="btn primary">${submitLabel}</button>` : ''}
         </footer>
       </form>`);
@@ -103,16 +141,32 @@ export function openDialog({ title, body, submitLabel = 'Save', onSubmit, onDele
     const form = dialog.querySelector('form');
     const close = result => { dialog.close(); dialog.remove(); resolve(result); };
 
-    dialog.addEventListener('cancel', event => { event.preventDefault(); close(null); });
+    // Back, the cross and a tap beside the form are easily hit by accident, so they ask before typed text is lost. Cancel does not.
+    let untouched = '';
+    let asking = false;
+    const leave = async () => {
+      if (asking) return;
+      if (!onSubmit || filledIn(form) === untouched) { close(null); return; }
+      asking = true;
+      const sure = await confirmDialog('What you filled in has not been saved.', { title: 'Close without saving?', confirmLabel: 'Close it', cancelLabel: 'Keep editing' });
+      asking = false;
+      if (sure && dialog.isConnected) close(null);
+    };
+    dialog.addEventListener('cancel', event => { if (event.target !== dialog) return; event.preventDefault(); leave(); });
+    // A press that starts in a text field and slips outside is not a tap beside the form.
+    let pressedOn = null;
+    dialog.addEventListener('pointerdown', event => { pressedOn = event.target; });
     dialog.addEventListener('click', event => {
-      if (event.target === dialog) close(null); // click on the backdrop
-      if (event.target.closest('[data-close]')) close(null);
+      if (event.target === dialog) { if (pressedOn === dialog) leave(); return; }
+      const button = event.target.closest('[data-close]');
+      if (button) button.closest('.dialog-head') ? leave() : close(null);
     });
     dialog.querySelector('[data-delete]')?.addEventListener('click', async () => {
       if ((await onDelete()) !== false) close('deleted');
     });
     form.addEventListener('submit', async event => {
       event.preventDefault();
+      checkNumbers(form);
       if (!form.checkValidity()) {
         form.querySelectorAll(':invalid').forEach(reveal);
         form.reportValidity();
@@ -122,6 +176,7 @@ export function openDialog({ title, body, submitLabel = 'Save', onSubmit, onDele
     });
     dialog.showModal();
     onOpen?.(dialog);
+    setTimeout(() => { untouched = filledIn(form); }, 0); // the page may still fill in a few things right after opening
     (dialog.querySelector('[autofocus]') || dialog.querySelector('.dialog-body input, .dialog-body textarea, .dialog-body select'))?.focus();
   });
 }
@@ -147,7 +202,7 @@ function field(f, values) {
     case 'checkbox':
       return html`<label class="check-field ${f.half ? 'half' : ''}"><input type="checkbox" id="${id}" name="${f.name}" ${v ? raw('checked') : ''}> <span>${f.label}</span></label>`;
     default:
-      control = html`<input type="${f.type || 'text'}" ${common} value="${v}" ${f.min != null ? html`min="${f.min}"` : ''} ${f.max != null ? html`max="${f.max}"` : ''} ${f.inputmode || f.type === 'number' ? html`inputmode="${f.inputmode || 'decimal'}"` : ''} ${f.step != null ? html`step="${f.step}"` : ''} ${f.list ? html`list="${f.list}"` : ''} autocomplete="off">`;
+      control = html`<input ${f.type === 'number' ? raw('type="text" data-number') : html`type="${f.type || 'text'}"`} ${common} value="${v}" ${f.min != null ? html`min="${f.min}"` : ''} ${f.max != null ? html`max="${f.max}"` : ''} ${f.inputmode || f.type === 'number' ? html`inputmode="${f.inputmode || 'decimal'}"` : ''} ${f.step != null ? html`step="${f.step}"` : ''} ${f.list ? html`list="${f.list}"` : ''} autocomplete="off">`;
   }
   return html`<div class="field ${f.half ? 'half' : ''} ${f.type === 'number' ? 'number' : ''}">
     <label for="${id}">${f.label}${f.required || f.type === 'select' ? '' : html` <span class="optional">optional</span>`}</label>
@@ -171,7 +226,7 @@ export function readForm(form, fields) {
     const el = form.elements[f.name];
     if (!el) continue;
     if (f.type === 'checkbox') data[f.name] = el.checked;
-    else if (f.type === 'number') data[f.name] = el.value === '' ? null : Number(el.value);
+    else if (f.type === 'number') data[f.name] = readNumber(el.value) ? Number(readNumber(el.value)) : null;
     else data[f.name] = el.value.trim();
   }
   return data;
@@ -202,9 +257,9 @@ export function openForm({ title, fields, values = {}, submitLabel, onSubmit, on
   return openDialog({ title, body: formFields(fields, values, { openMore }), submitLabel, wide, onDelete, deleteLabel, onSubmit: form => onSubmit(readForm(form, fields), form) });
 }
 
-export function confirmDialog(message, { title = 'Are you sure?', confirmLabel = 'Delete', danger = true } = {}) {
+export function confirmDialog(message, { title = 'Are you sure?', confirmLabel = 'Delete', cancelLabel, danger = true } = {}) {
   return new Promise(resolve => {
-    openDialog({ title, body: html`<p class="confirm-text">${message}</p>`, submitLabel: confirmLabel, onSubmit: () => { resolve(true); } })
+    openDialog({ title, body: html`<p class="confirm-text">${message}</p>`, submitLabel: confirmLabel, cancelLabel, onSubmit: () => { resolve(true); } })
       .then(result => { if (result !== 'saved') resolve(false); });
     const btn = document.querySelector('dialog.dialog:last-of-type button[type=submit]');
     if (btn && danger) btn.classList.add('danger');

@@ -4,6 +4,7 @@
 import { uid } from './util.js';
 import { COLLECTIONS } from './collections.js';
 import { STORAGE_KEY } from './store-key.js';
+import { localCurrency } from './logic/currency.js';
 import { deviceBackedStorage } from './native.js';
 import { convertWeights } from './logic/fitness.js';
 
@@ -90,7 +91,9 @@ function memoryStorage() {
   return { getItem: k => (map.has(k) ? map.get(k) : null), setItem: (k, v) => map.set(k, String(v)), removeItem: k => map.delete(k) };
 }
 
-export function createStore(storage = memoryStorage()) {
+/** `newUser`: settings for someone who has nothing saved yet, such as the currency of their country. */
+export function createStore(storage = memoryStorage(), { newUser = {} } = {}) {
+  const fresh = () => { const blank = blankState(); return { ...blank, settings: { ...blank.settings, ...newUser } }; };
   let foundDamage = false;
   let state = load();
   const listeners = new Set();
@@ -98,7 +101,7 @@ export function createStore(storage = memoryStorage()) {
   function load() {
     let raw = null;
     try { raw = storage.getItem(STORAGE_KEY); } catch { /* storage unavailable */ }
-    if (!raw) return blankState();
+    if (!raw) return fresh();
     let data = null;
     try { data = JSON.parse(raw); } catch { /* cut off or corrupt */ }
     const isDocument = !!data && typeof data === 'object' && !Array.isArray(data);
@@ -225,4 +228,4 @@ function browserStorage() {
   }
 }
 
-export const store = createStore(deviceBackedStorage(browserStorage(), STORAGE_KEY));
+export const store = createStore(deviceBackedStorage(browserStorage(), STORAGE_KEY), { newUser: { currency: localCurrency() } });

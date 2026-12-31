@@ -3,6 +3,17 @@
 import { isNewer } from './updates.js';
 
 export const NEWS = [
+  { version: '1.1.23', items: [
+    'Amounts with a comma work: type 12,50 or 12.50, both are twelve and a half. Before, some phones dropped the comma.',
+    'Check amounts you typed with a comma before this update. They may be saved too high.',
+    'If Nexus stays open overnight, it now shows the new day in the morning.',
+    'The first tap after typing in Settings is no longer lost.',
+    'Nexus asks before it closes a form you have filled in, so a tap beside it no longer loses your work.',
+    'Tell Nexus understands "spent 45 on taxi and 30 on lunch" and "went to bed at 22:30 and woke up at 6".',
+    'The Start buttons on Home open the form straight away, and the tab of the open page is always in sight.',
+    'New users start with the currency of their own country. Yours stays as it is.',
+    'Numbers look the same on every page, and large text fits better.',
+  ] },
   { version: '1.1.22', items: [
     'Nexus is getting ready for the Google Play Store. That version is updated by Google Play and has no internet access at all.',
     'The privacy policy and terms now explain both versions. Nothing changes in how your data is kept.',

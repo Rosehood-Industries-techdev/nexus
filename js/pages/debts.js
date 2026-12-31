@@ -113,7 +113,7 @@ function planPanel(list) {
   const line = (title, sub, r) => html`<li><span><strong>${title}</strong>${sub ? html`<span class="muted small goal-sub">${sub}</span>` : ''}</span><span class="debt-end">${r ? html`<strong>${fmtMonth(monthIn(today, r.months))}</strong><span class="muted small goal-sub">${r.interest ? `about ${money(r.interest)} interest` : 'no interest'}</span>` : html`<span class="small warn-text">never at this pace</span>`}</span></li>`;
   const names = r => r?.order.map(o => list.find(x => x.debt.id === o.id).debt.name).join(', ');
   return panel('When will it all be paid?', html`
-    <label class="field debt-extra"><span>Extra you could pay each month</span><input type="number" min="0" step="any" inputmode="decimal" value="${extra || ''}" placeholder="0" data-change="extra" data-focus-key="debt-extra"></label>
+    <label class="field debt-extra"><span>Extra you could pay each month</span><input type="text" data-number autocomplete="off" min="0" step="any" inputmode="decimal" value="${extra || ''}" placeholder="0" data-change="extra" data-focus-key="debt-extra"></label>
     <ul class="plain-list">${line('Only the monthly payments', '', now)}${ways.filter(([, t]) => t).map(([order, title]) => { const r = plan(list, { order, extra }); return line(title, many && r ? `Done in this order: ${names(r)}` : '', r); })}</ul>
     <p class="muted small">${many ? 'In the last two, the extra goes to one debt at a time. When that is done, its payment goes to the next one. ' : ''}These are estimates: banks work out interest in their own way, and fees are not in here.</p>`);
 }

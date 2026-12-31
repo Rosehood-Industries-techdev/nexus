@@ -72,6 +72,37 @@ export function fmtMoney(amount, currency = 'USD') {
 export const fmtNumber = n => new Intl.NumberFormat().format(Math.round(Number(n) || 0));
 /** The same with up to two decimals, for weights like 72.5. */
 export const fmtExact = n => new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(Number(n) || 0);
+/**
+ * A number as people type it, "12,5" or "1 250,50" or "1,250.50", as plain "12.5". '' for nothing, null if it is not a number.
+ * One comma with exactly three digits behind it is a thousand: "1,250". "0,250" is a quarter.
+ */
+export function readNumber(text) {
+  let s = String(text ?? '').replace(/[\s\u00a0\u202f'’]/g, '').replace(/^[−–]/, '-');
+  if (!s) return '';
+  const last = Math.max(s.lastIndexOf(','), s.lastIndexOf('.'));
+  if (last >= 0) {
+    const mark = s[last], other = mark === ',' ? '.' : ',';
+    const thousands = s.split(mark).length > 2 || (mark === ',' && !s.includes(other) && /^-?[1-9]\d{0,2},\d{3}$/.test(s));
+    const whole = thousands ? s : s.slice(0, last);
+    if (/[.,]/.test(whole) && !/^-?\d{1,3}(?:([.,])\d{3})(?:\1\d{3})*$/.test(whole)) return null;
+    s = thousands ? s.replace(/[.,]/g, '') : `${whole.replace(/[.,]/g, '')}.${s.slice(last + 1)}`;
+  }
+  return /^-?(?:\d+\.?\d*|\.\d+)$/.test(s) ? String(Number(s)) : null;
+}
+/** What is wrong with a typed number, in words for the user, or ''. `step` works as in HTML: 1 unless it is given. */
+export function numberProblem(text, { min, max, step } = {}) {
+  const plain = readNumber(text);
+  if (plain === '') return '';
+  if (plain === null) return 'Write a number, like 12.50.';
+  const v = Number(plain);
+  const given = x => x !== undefined && x !== null && x !== '';
+  if (given(min) && v < Number(min)) return `This must be ${fmtExact(min)} or more.`;
+  if (given(max) && v > Number(max)) return `This must be ${fmtExact(max)} or less.`;
+  if (step === 'any') return '';
+  const size = Number(step) || 1;
+  if (Math.abs(v / size - Math.round(v / size)) < 1e-6) return '';
+  return size === 1 ? 'Write a whole number.' : size === 0.01 ? 'Use at most two decimals.' : `Use steps of ${fmtExact(size)}.`;
+}
 export function fmtMinutes(minutes) {
   const m = Math.round(Number(minutes) || 0);
   if (m < 60) return `${m}m`;

@@ -1,6 +1,6 @@
 import { store } from '../store.js';
 import { html, icon, openForm, fieldError, ring, bar, toast } from '../ui.js';
-import { todayKey, addDays, fmtDate, parseKey, pct, plural, fmtTime } from '../util.js';
+import { todayKey, addDays, fmtDate, parseKey, pct, plural, fmtTime, fmtExact } from '../util.js';
 import { isDone, isQuit, isRest, goalOf, countOn, setCount, setDone, currentStreak, bestStreak, completionRate, daysFree, daysFrom, longestFree, weekCount, weekTarget, isDueToday, streakUnit } from '../logic/habits.js';
 import { canRemind, reminderSaved } from '../reminders.js';
 import { hardHabit } from '../logic/ideas.js';
@@ -64,7 +64,7 @@ const BY_ONE = 20; // up to this goal a tap adds one; above it Nexus asks how mu
 function askCount(h, key) {
   openForm({
     title: h.name,
-    fields: [{ name: 'count', label: `${h.unit ? h.unit.charAt(0).toUpperCase() + h.unit.slice(1) : 'How much'} ${key === todayKey() ? 'today' : `on ${fmtDate(key)}`}`, type: 'number', min: 0, step: 'any', required: true, hint: `The goal is ${goalOf(h)}.` }],
+    fields: [{ name: 'count', label: `${h.unit ? h.unit.charAt(0).toUpperCase() + h.unit.slice(1) : 'How much'} ${key === todayKey() ? 'today' : `on ${fmtDate(key)}`}`, type: 'number', min: 0, step: 'any', required: true, hint: `The goal is ${fmtExact(goalOf(h))}.` }],
     values: { count: countOn(h, key) || '' },
     onSubmit: ({ count }) => { store.update('habits', h.id, now => setCount(now, key, count)); },
   });
@@ -110,7 +110,7 @@ export function habitCheck(h, today = todayKey()) {
   const done = isDone(h, today);
   const goal = goalOf(h);
   const count = countOn(h, today);
-  if (goal > 1) return html`<button class="habit-check counts c-${h.color || 'violet'} ${done ? 'on' : ''}" style="--part:${Math.min(100, (count / goal) * 100)}%" data-action="toggle" data-id="${h.id}" aria-label="${h.name}: ${count} of ${goal} ${h.unit || ''} today. ${goal > BY_ONE ? 'Change' : done ? 'Start again' : 'Add one'}">${done ? icon('tick') : html`<span>${count || '+'}</span>`}</button>`;
+  if (goal > 1) return html`<button class="habit-check counts c-${h.color || 'violet'} ${done ? 'on' : ''}" style="--part:${Math.min(100, (count / goal) * 100)}%" data-action="toggle" data-id="${h.id}" aria-label="${h.name}: ${fmtExact(count)} of ${fmtExact(goal)} ${h.unit || ''} today. ${goal > BY_ONE ? 'Change' : done ? 'Start again' : 'Add one'}">${done ? icon('tick') : html`<span>${count ? fmtExact(count) : '+'}</span>`}</button>`;
   return html`<button class="habit-check c-${h.color || 'violet'} ${done ? 'on' : ''}" data-action="toggle" data-id="${h.id}" role="checkbox" aria-checked="${done}" aria-label="${done ? 'Undo' : 'Complete'} ${h.name} for today">${done ? icon('tick') : ''}</button>`;
 }
 
@@ -149,7 +149,7 @@ function card(h, today) {
         <span class="streak ${streak ? 'hot' : ''}" title="Best: ${plural(bestStreak(h), unit)}">${icon('flame')} ${streak}</span>
       </div>
       <p class="muted small">${h.category ? `${h.category} · ` : ''}${h.frequency === 'weekly' ? `${weekCount(h, today)} of ${weekTarget(h, today)} days this week` : 'Every day'} · ${completionRate(h, 30, today)}% last 30 days${h.remindAt ? html` · <span title="Reminder">${icon('bell')} ${fmtTime(h.remindAt)}</span>` : ''}</p>
-      ${goal > 1 ? html`<div class="count-line"><span class="small"><strong>${countOn(h, today)}</strong> of ${goal} ${h.unit || ''} today</span>${countOn(h, today) ? html`<button class="btn sm" data-action="less" data-id="${h.id}">${goal > BY_ONE ? 'Clear' : 'Take one off'}</button>` : ''}</div>` : ''}
+      ${goal > 1 ? html`<div class="count-line"><span class="small"><strong>${fmtExact(countOn(h, today))}</strong> of ${fmtExact(goal)} ${h.unit || ''} today</span>${countOn(h, today) ? html`<button class="btn sm" data-action="less" data-id="${h.id}">${goal > BY_ONE ? 'Clear' : 'Take one off'}</button>` : ''}</div>` : ''}
       <div class="week-strip" role="group" aria-label="Last 7 days">
         ${days.map(d => {
           const on = isDone(h, d);
