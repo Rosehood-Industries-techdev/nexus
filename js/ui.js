@@ -112,6 +112,22 @@ function checkNumbers(form) {
   }
 }
 
+/* ---------- A double tap on a button that closes a form ---------- */
+// The second tap would land on whatever was behind the form, such as the bottom bar, and open another page.
+const SECOND_TAP = 400; // ms
+const NEAR = 40; // pixels
+let lastTap = null; // where the last tap was
+let closedAt = -Infinity;
+if (globalThis.document) {
+  for (const type of ['mousedown', 'click']) document.addEventListener(type, event => {
+    if (!event.detail) return; // a key press or a program, not a finger
+    if (lastTap && performance.now() - closedAt < SECOND_TAP && Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < NEAR) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    } else if (type === 'click') lastTap = { x: event.clientX, y: event.clientY };
+  }, true);
+}
+
 /* ---------- Dialogs ---------- */
 /** Everything filled in on a form, to see whether the user changed something. */
 const filledIn = form => JSON.stringify([[...form.elements].filter(el => el.matches('input, textarea, select')).map(el => (/checkbox|radio/.test(el.type) ? el.checked : el.value)), form.querySelectorAll('.slip-list li').length]);
@@ -139,7 +155,7 @@ export function openDialog({ title, body, submitLabel = 'Save', cancelLabel = 'C
       </form>`);
     document.body.append(dialog);
     const form = dialog.querySelector('form');
-    const close = result => { dialog.close(); dialog.remove(); resolve(result); };
+    const close = result => { closedAt = performance.now(); dialog.close(); dialog.remove(); resolve(result); };
 
     // Back, the cross and a tap beside the form are easily hit by accident, so they ask before typed text is lost. Cancel does not.
     let untouched = '';
@@ -164,15 +180,18 @@ export function openDialog({ title, body, submitLabel = 'Save', cancelLabel = 'C
     dialog.querySelector('[data-delete]')?.addEventListener('click', async () => {
       if ((await onDelete()) !== false) close('deleted');
     });
+    let saving = false;
     form.addEventListener('submit', async event => {
       event.preventDefault();
+      if (saving) return; // a second tap while the first is still being saved
       checkNumbers(form);
       if (!form.checkValidity()) {
         form.querySelectorAll(':invalid').forEach(reveal);
         form.reportValidity();
         return;
       }
-      if ((await onSubmit?.(form)) !== false) close('saved');
+      saving = true;
+      try { if ((await onSubmit?.(form)) !== false) close('saved'); } finally { saving = false; }
     });
     dialog.showModal();
     onOpen?.(dialog);

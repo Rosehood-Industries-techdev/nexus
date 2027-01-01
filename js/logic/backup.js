@@ -64,3 +64,22 @@ export function backupNudge(state, now = Date.now()) {
 }
 
 export const snoozeUntil = (now = Date.now()) => new Date(now + SNOOZE_DAYS * DAY).toISOString();
+
+/* ---------- Before going back to a backup ---------- */
+/**
+ * What to tell the user first: { text, less }. `found` comes from inspectBackup(), `now` is how many items Nexus holds,
+ * `day` is when the backup was made. `less`: the backup holds so much less that it may be the wrong file.
+ */
+export function restoreWarning({ count, broken }, now, day = null) {
+  const items = n => `${n} ${n === 1 ? 'item' : 'items'}`;
+  const less = now > 0 && count < now / 2;
+  return {
+    less,
+    text: [
+      `This backup${day ? ` from ${day}` : ''} ${count ? `has ${items(count)}` : 'is empty'}. Nexus ${now ? `has ${items(now)}` : 'is empty'} now.`,
+      broken ? `${broken === 1 ? 'One item is' : `${broken} items are`} damaged and will be left out.` : '',
+      less ? 'That is much less, so check that this is the right file.' : '',
+      now ? 'Everything in Nexus is replaced by the backup. Continue?' : 'Continue?',
+    ].filter(Boolean).join(' '),
+  };
+}

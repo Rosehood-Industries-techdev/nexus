@@ -58,6 +58,8 @@ export function blankState() {
   return state;
 }
 
+const isItem = item => !!item && typeof item === 'object' && !Array.isArray(item);
+
 /** Fills in anything missing so older or partial documents always have the full shape. */
 export function normalize(data) {
   const base = blankState();
@@ -72,7 +74,7 @@ export function normalize(data) {
   delete state.photoFiles; // photos in a backup are files of their own (js/photos.js)
   const own = type => (Array.isArray(state.money.categories?.[type]) ? state.money.categories[type].filter(c => typeof c === 'string') : []);
   state.money.categories = { expense: own('expense'), income: own('income') };
-  for (const name of COLLECTIONS) state[name] = Array.isArray(data[name]) ? data[name] : [];
+  for (const name of COLLECTIONS) state[name] = Array.isArray(data[name]) ? data[name].filter(isItem) : []; // one broken item must not stop a page
   return state;
 }
 
@@ -84,6 +86,19 @@ export function validateBackup(data) {
     if (data[name] !== undefined && !Array.isArray(data[name])) throw new Error(`The backup's "${name}" section is damaged.`);
   }
   return normalize(data);
+}
+
+/**
+ * Looks inside a backup before it replaces anything: { data, count, broken, at }. `broken` is how many items cannot be read.
+ * Throws a readable error if there is nothing in it to go back to. Every real backup has its lists, also when they are empty.
+ */
+export function inspectBackup(data) {
+  const valid = validateBackup(data);
+  const lists = COLLECTIONS.filter(name => Array.isArray(data[name]));
+  const count = lists.reduce((total, name) => total + valid[name].length, 0);
+  const broken = lists.reduce((total, name) => total + data[name].length, 0) - count;
+  if (!lists.length || (broken && !count)) throw new Error('This backup is damaged: there is nothing in it that can be read. Your data was not changed.');
+  return { data: valid, count, broken, at: Number.isNaN(Date.parse(data.exportedAt)) ? null : data.exportedAt };
 }
 
 function memoryStorage() {
@@ -105,7 +120,7 @@ export function createStore(storage = memoryStorage(), { newUser = {} } = {}) {
     let data = null;
     try { data = JSON.parse(raw); } catch { /* cut off or corrupt */ }
     const isDocument = !!data && typeof data === 'object' && !Array.isArray(data);
-    const complete = isDocument && COLLECTIONS.every(name => data[name] === undefined || Array.isArray(data[name]));
+    const complete = isDocument && COLLECTIONS.every(name => data[name] === undefined || (Array.isArray(data[name]) && data[name].every(isItem)));
     // The next save replaces what is stored, so put the original aside first.
     if (!complete) keepDamaged(raw);
     return isDocument ? normalize(data) : blankState();

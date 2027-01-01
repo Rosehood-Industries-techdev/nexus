@@ -1,6 +1,6 @@
 // Offline support. Every app file is cached on install; afterwards files are served from the cache
 // straight away and refreshed in the background, so new versions arrive on the next visit.
-const CACHE = 'nexus-v43';
+const CACHE = 'nexus-v44';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'icon.svg', 'TERMS.md', 'PRIVACY.md', 'THIRD_PARTY_NOTICES.md', 'css/app.css',
   'js/vendor/capacitor.js', 'js/vendor/pdf.js', 'js/vendor/pdf.worker.js', 'js/pdf.js', 'js/boot.js', 'js/native.js', 'js/store-key.js', 'js/reminders.js', 'js/quick-add.js', 'js/collections.js', 'js/backup.js', 'js/updates.js', 'js/widget.js', 'js/shared.js', 'js/photos.js', 'js/voice.js', 'js/lock.js',

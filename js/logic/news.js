@@ -3,6 +3,10 @@
 import { isNewer } from './updates.js';
 
 export const NEWS = [
+  { version: '1.1.24', items: [
+    'Restoring a backup is safer: Nexus first shows how much is in the file, and refuses one that is damaged and has nothing to restore.',
+    'A double tap on Save no longer opens another page by accident.',
+  ] },
   { version: '1.1.23', items: [
     'Amounts with a comma work: type 12,50 or 12.50, both are twelve and a half. Before, some phones dropped the comma.',
     'Check amounts you typed with a comma before this update. They may be saved too high.',

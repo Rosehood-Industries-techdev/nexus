@@ -1,15 +1,15 @@
-import { store, COLLECTIONS } from '../store.js';
+import { store, COLLECTIONS, inspectBackup } from '../store.js';
 import { html, icon, confirmDialog, openDialog, toast } from '../ui.js';
 import { CURRENCIES } from '../logic/currency.js';
 import { newsBetween } from '../logic/news.js';
-import { todayKey, dateKey, relDay, plural } from '../util.js';
+import { todayKey, dateKey, fmtDate, relDay, plural } from '../util.js';
 import { backUp, shareBackupFile, saveFile, choosePlace, updatePlace, forgetPlace, placeName, restoreBackup, openBackup } from '../backup.js';
 import { canLock, canScan, toggleScan, choosePin, removePin, lockNow } from '../lock.js';
 import { LEAST_DAY, minutesOf } from '../logic/water.js';
 import { refresh } from '../app.js';
 import { LOCK_AFTER } from '../logic/lock.js';
 import { checkNow, checkedAt, installUpdate, newVersion, update } from '../updates.js';
-import { snoozeUntil } from '../logic/backup.js';
+import { itemCount, restoreWarning, snoozeUntil } from '../logic/backup.js';
 import { sampleData } from '../sample.js';
 import { convertWeights } from '../logic/fitness.js';
 import { pageHeader, panel, segmented } from './common.js';
@@ -345,8 +345,9 @@ export default {
       if (!file) return;
       try {
         const data = JSON.parse(await file.text());
-        if (data?.app !== 'nexus') throw new Error('This file is not a Nexus backup.');
-        if (!(await confirmDialog('This replaces all the data currently in Nexus with the backup. Continue?', { title: 'Restore backup?', confirmLabel: 'Restore', danger: false }))) return;
+        const found = inspectBackup(data);
+        const { text, less } = restoreWarning(found, itemCount(store.state), found.at && fmtDate(dateKey(found.at)));
+        if (!(await confirmDialog(text, { title: 'Restore backup?', confirmLabel: 'Restore', danger: less }))) return;
         await restoreBackup(data);
       } catch (error) {
         toast(error instanceof SyntaxError ? 'That file is not valid JSON.' : error.message, { timeout: 7000 });

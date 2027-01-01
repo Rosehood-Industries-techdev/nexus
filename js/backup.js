@@ -1,5 +1,5 @@
 // Saving, sharing and restoring backup files, by hand or automatically. Used by Settings and the dashboard's reminder.
-import { store, validateBackup } from './store.js';
+import { store, inspectBackup } from './store.js';
 import { toast } from './ui.js';
 import { todayKey } from './util.js';
 import { photosForBackup, restorePhotos } from './photos.js';
@@ -163,7 +163,7 @@ export async function forgetPlace() {
 
 /** Replaces everything with a backup, after setting aside what was there. Throws a readable error if it is not a backup. */
 export async function restoreBackup(data) {
-  validateBackup(data);
+  inspectBackup(data);
   const now = store.exportData();
   if (isNative && itemCount(store.state) && !store.state.backup?.examples) await saveOnPhone(now, null, { before: true });
   const failed = await restorePhotos(data.photoFiles);
