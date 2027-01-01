@@ -122,7 +122,7 @@ export default {
     }
 
     return html`
-      ${pageHeader({ eyebrow: 'Journal', title: 'Tasks', subtitle: overdue ? `${overdue} overdue. Pick one and clear it first.` : 'Plan the day and keep moving.', actions: primaryButton('add', 'New task') })}
+      ${pageHeader({ eyebrow: 'My day', title: 'Tasks', subtitle: overdue ? `${overdue} overdue. Pick one and clear it first.` : 'Plan the day and keep moving.', actions: primaryButton('add', 'New task') })}
       <div class="panel">
         <div class="quick-add">
           <button class="icon-btn" data-action="quick" aria-label="Add this task">${icon('plus')}</button>

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { html } from '../js/ui.js';
 import { numberProblem, readNumber } from '../js/util.js';
 import { CURRENCIES, localCurrency } from '../js/logic/currency.js';
 import { readSpoken } from '../js/logic/spoken.js';
@@ -60,7 +61,11 @@ test('going to bed and waking up is one night', () => {
 });
 
 test('minutes do not tick off a habit in pages', () => {
-  assert.equal(read('read for 30 minutes')[0].kind, 'unknown');
+  assert.equal(read('read for 30 minutes')[0].kind, 'focus', 'it is reading time');
   assert.equal(read('read 20 pages')[0].kind, 'habit');
   assert.equal(read('meditated for 15 minutes')[0].kind, 'habit');
+});
+
+test('a state that is off is written out for screen readers', () => {
+  assert.equal(String(html`<b aria-checked="${false}" class="${false}">${false}</b>`), '<b aria-checked="false" class=""></b>');
 });

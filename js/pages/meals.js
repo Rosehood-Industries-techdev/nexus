@@ -153,7 +153,7 @@ function waterPanel(state, date) {
     ${ml ? html`<button class="link small" data-action="water-undo">Take the last one off</button>` : ''}
     ${canRemind && goal && !state.settings.waterReminders ? html`<button class="link small water-remind" data-action="water-remind">${icon('bell')} Remind me when I am behind</button>` : ''}
     ${week.some(d => d.ml) ? html`<h3 class="group-title">Last 7 days</h3>${barChart(week.map(d => ({ label: parseKey(d.date).toLocaleDateString(undefined, { weekday: 'short' }), ml: d.ml })), [{ key: 'ml', label: 'Water', cls: 's1' }], { height: 110, format: fmtWater })}` : ''}`,
-  { sub: goal ? `Goal ${fmtWater(goal)} a day. Change it in Settings.` : '' });
+  { sub: goal ? html`Goal ${fmtWater(goal)} a day. <a href="#/settings?at=water">Change it</a>` : '' });
 }
 
 export const addMeal = () => edit(null, { date: todayKey() });
@@ -206,7 +206,7 @@ export default {
             ${macro('Protein', totals.protein, proteinTarget, 'g')}
             ${macro('Carbs', totals.carbs, 0, 'g')}
             ${macro('Fat', totals.fat, 0, 'g')}
-            <p class="muted small">Change your targets in Settings.</p>`)}
+            <p class="muted small"><a href="#/settings?at=calories">Change your targets</a></p>`)}
           ${recipesPanel(state.recipes, state.foods)}
           ${recent.length ? panel('Log again', html`<div class="chips">${recent.map(m => html`<button class="chip btn-chip" data-action="again" data-id="${m.id}">${icon('plus')} <span>${m.name}</span></button>`)}</div>`) : ''}
           ${foods.length ? panel('Your foods', html`<ul class="plain-list compact">${(allFoods ? foods : foods.slice(0, 6)).map(f => html`<li><button class="link food" data-action="eat" data-id="${f.id}">${f.name}<span class="muted small">${[f.per100.calories !== null && `${fmtNumber(f.per100.calories)} kcal`, f.per100.protein !== null && `${fmtExact(shown(f.per100).protein)} g protein`].filter(Boolean).join(' · ')}</span></button><button class="icon-btn" data-action="food" data-id="${f.id}" aria-label="Edit ${f.name}">${icon('edit')}</button></li>`)}</ul>${foods.length > 6 ? html`<button class="link small" data-action="all-foods">${allFoods ? 'Show fewer' : `Show all ${foods.length}`}</button>` : ''}`, { sub: 'Per 100 g. Tap one to log it.' }) : ''}

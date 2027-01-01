@@ -194,12 +194,12 @@ export default {
     const avg = doing.length ? Math.round(doing.reduce((t, h) => t + completionRate(h, 30, today), 0) / doing.length) : 0;
 
     if (!habits.length) {
-      return html`${pageHeader({ eyebrow: 'Journal', title: 'Habits', subtitle: 'Small things, done often.' })}
+      return html`${pageHeader({ eyebrow: 'My day', title: 'Habits', subtitle: 'Small things, done often.' })}
         ${panel('Not sure where to start?', html`${firstHabits()}<div class="panel-actions"><button class="btn" data-action="ideas" data-tab="habits">${icon('spark')} More ideas</button>${primaryButton('add', 'Make my own')}</div>`, { sub: 'Pick one that is easy even on a bad day. One is enough to begin with.' })}`;
     }
 
     return html`
-      ${pageHeader({ eyebrow: 'Journal', title: 'Habits', subtitle: new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }), actions: html`${doing.length ? html`<button class="btn" data-action="${offToday ? 'back' : 'off'}">${icon('calendar')} ${offToday ? 'End days off' : 'Days off'}</button>` : ''}${primaryButton('add', 'New habit')}` })}
+      ${pageHeader({ eyebrow: 'My day', title: 'Habits', subtitle: new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }), actions: html`${doing.length ? html`<button class="btn" data-action="${offToday ? 'back' : 'off'}">${icon('calendar')} ${offToday ? 'End days off' : 'Days off'}</button>` : ''}${primaryButton('add', 'New habit')}` })}
       <div class="habits-top">
         <section class="panel today-ring">
           ${ring(pct(doneToday, due.length), { size: 132, label: `${doneToday}/${due.length}`, sub: 'done today' })}

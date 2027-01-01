@@ -43,7 +43,7 @@ export default {
     const running = start === thisWeek();
     const found = patterns(state, today);
     return html`
-      ${pageHeader({ eyebrow: 'Journal', title: 'Weekly review', subtitle: 'How your week went, on one page.' })}
+      ${pageHeader({ eyebrow: 'My day', title: 'Weekly review', subtitle: 'How your week went, on one page.' })}
       <div class="day-nav">
         <button class="icon-btn" data-action="prev" aria-label="Week before">${icon('left')}</button>
         <strong>${fmtDate(start)} – ${fmtDate(addDays(start, 6))}</strong>

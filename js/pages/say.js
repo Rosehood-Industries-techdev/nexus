@@ -1,7 +1,7 @@
 // "Tell Nexus": say or type what you did, check how Nexus understood it, and save it all in one go. Opens from the + on every page.
 import { store } from '../store.js';
 import { html, icon, openDialog, toast } from '../ui.js';
-import { fmtMoney, fmtTime, plural, relDay, todayKey, fmtExact } from '../util.js';
+import { fmtMoney, fmtMinutes, fmtTime, plural, relDay, todayKey, fmtExact } from '../util.js';
 import { MOODS } from '../logic/journal.js';
 import { categoryList } from '../logic/money.js';
 import { fmtHours } from '../logic/sleep.js';
@@ -15,13 +15,17 @@ const TYPES = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack:
 const money = v => fmtMoney(v, store.state.settings.currency);
 /** [icon, what it is, the details] */
 const SHOW = {
-  expense: e => ['wallet', `Expense · ${money(e.amount)}`, e.note],
+  expense: e => ['wallet', `${e.saved ? 'Saved' : 'Expense'} · ${money(e.amount)}`, [e.note, e.goal && `for your goal ${store.find('goals', e.goal)?.name}`, e.debt && `pays off ${store.find('debts', e.debt)?.name}`].filter(Boolean).join(' · ')],
   income: e => ['down', `Income · ${money(e.amount)}`, e.note],
   water: e => ['drop', `Water · ${fmtWater(e.ml)}`],
   sleep: e => ['moon', `Sleep · ${fmtHours(e.hours)}`, e.bed ? `${fmtTime(e.bed)} to ${fmtTime(e.up)}` : ''],
   weight: e => ['body', `Weight · ${fmtExact(e.weight)} ${store.state.settings.weightUnit}`],
   meal: e => ['meal', `${TYPES[e.type]} · ${e.name}`, e.calories ? `${Math.round(e.calories)} kcal` : ''],
   workout: e => ['dumbbell', `Workout · ${e.name}`, [e.duration ? `${e.duration} min` : '', e.notes].filter(Boolean).join(', ')],
+  lift: e => ['dumbbell', `Exercise · ${e.name}`, `${e.sets} × ${e.reps}${e.weight ? ` at ${fmtExact(e.weight)} ${store.state.settings.weightUnit}` : ''}`],
+  focus: e => ['play', `${{ study: 'Study', reading: 'Reading', work: 'Deep work' }[e.activity]} · ${fmtMinutes(e.minutes)}`],
+  book: e => ['book', `Book · ${e.name}`, `${e.more ? `+ ${plural(e.more, 'page')}, now on` : 'Now on'} page ${e.page}`],
+  done: e => ['tick', `Done · ${e.name}`, 'Ticks off this task'],
   habit: e => ['flame', `Habit · ${e.name}`, e.amount > 1 ? `+ ${fmtExact(e.amount)}` : 'Done'],
   mood: e => [`mood${e.mood}`, `Mood · ${MOODS[e.mood]}`],
   task: e => ['check', `Task · ${e.title}`, e.remindAt ? fmtTime(e.remindAt) : ''],
@@ -68,7 +72,7 @@ export function openSay({ listen = canSpeak } = {}) {
       const draw = () => {
         entries = readSpoken(box.value, store.state).map(e => (['expense', 'income'].includes(e.kind) ? { ...e, category: choiceOf(e).category || spokenCategory(store.state, e) } : e));
         found.innerHTML = String(entries.length ? html`<p class="muted small">Check it before you save. You can change the words above.</p><ul class="said-list">${entries.map((e, i) => row(e, i, choiceOf(e)))}</ul>`
-          : html`<p class="muted small">Money, meals, water, sleep, weight, workouts, habits, your mood and tasks all work. Start with “note” or “journal” to write something down.</p>`);
+          : html`<p class="muted small">Money, meals, water, sleep, weight, workouts, sets, study time, books, habits, your mood and tasks all work. Say “I called the dentist” to tick off a task. Start with “note” or “journal” to write something down.</p>`);
         count();
       };
       const set = (i, patch) => { const e = entries[i]; choices.set(e.text, { ...choiceOf(e), ...patch }); };

@@ -82,7 +82,7 @@ export default {
     const rated = notes.filter(n => isEntry(n) && n.mood && n.journalDate > addDays(today, -30) && n.journalDate <= today).sort((a, b) => a.journalDate.localeCompare(b.journalDate));
     const inMonth = notes.filter(n => isEntry(n) && monthKey(n.journalDate) === monthKey(today)).length;
     return html`
-      ${pageHeader({ eyebrow: 'Journal', title: 'Journal', subtitle: 'A page for every day.' })}
+      ${pageHeader({ eyebrow: 'My day', title: 'Journal', subtitle: 'A page for every day.' })}
       <div class="day-nav">
         <button class="icon-btn" data-action="prev" aria-label="Previous day">${icon('left')}</button>
         <strong>${parseKey(date).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</strong>

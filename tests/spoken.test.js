@@ -67,11 +67,64 @@ test('spoken sentences become entries', () => {
 });
 
 test('what is not clear is never guessed', () => {
-  for (const text of ['I had a long day', 'We ran out of milk', 'I walked to the shop', "I didn't go to the gym", 'I spent two hours on maths', 'I owe Sam R50', 'I feel like pizza', 'I got two new shirts', 'I was smoking', 'I am good at this', 'I made 3 new friends', 'The weather is lovely', 'I never drank 2 glasses of water']) {
+  for (const text of ['I had a long day', 'We ran out of milk', 'I walked to the shop', "I didn't go to the gym", 'I spent two hours in traffic', 'I owe Sam R50', 'I feel like pizza', 'I got two new shirts', 'I was smoking', 'I am good at this', 'I made 3 new friends', 'The weather is lovely', 'I never drank 2 glasses of water']) {
     assert.deepEqual(readSpoken(text, state, now).map(e => e.kind), ['unknown'], `${text}: ${read(text)}`);
   }
   assert.deepEqual(read('Okay so um.'), []);
   assert.deepEqual(read(''), []);
+});
+
+test('sets, study time, savings, books and finished tasks', () => {
+  const more = {
+    ...state,
+    goals: [{ id: 'g1', name: 'Holiday' }], debts: [{ id: 'd1', name: 'Car loan', way: 'owe' }, { id: 'd2', name: 'Sam', way: 'owed' }],
+    books: [{ id: 'b1', title: 'Deep Work', status: 'reading', pages: 296, pagesRead: 182 }, { id: 'b2', title: 'Dune', status: 'reading', pages: 500, pagesRead: 10 }],
+    tasks: ['Call the dentist', 'Finish the report', 'Buy milk', 'Pay the rent', 'Gym'].map((title, i) => ({ id: `t${i}`, title, status: 'todo' })),
+    habits: [{ id: 'h', name: 'Read 20 pages', frequency: 'daily', completions: [] }],
+  };
+  const kinds = { lift: e => `${e.name} ${e.sets}x${e.reps} ${e.weight}`, focus: e => `${e.activity} ${e.minutes}`, expense: e => `${e.amount} ${e.note} ${e.goal || e.debt || ''}`.trim(), book: e => `${e.id} ${e.page}`, done: e => e.id, habit: e => e.id, mood: e => e.mood };
+  const say = text => readSpoken(text, more, now).map(e => `${e.kind} ${kinds[e.kind]?.(e) ?? ''}`.trim());
+  for (const [text, want] of Object.entries({
+    'I did bench press 3 sets of 10 at 60 kg': ['lift Bench press 3x10 60'],
+    'squats 3 by 8 with 80 kilos and deadlifts 3x5 at 100': ['lift Squats 3x8 80', 'lift Deadlifts 3x5 100'],
+    'Did 3 sets of 12 push-ups': ['lift Push-ups 3x12 0'],
+    'I had 3 x 2 meetings': ['unknown'],
+    'Studied biology for two hours': ['focus study 120'],
+    'Spent two hours on homework and read for 30 minutes': ['focus study 120', 'focus reading 30'],
+    'I worked for 8 hours': ['unknown'],
+    'I had a terrible day': ['mood 1'],
+    'I had a long day': ['unknown'],
+    'Put 500 into my holiday savings': ['expense 500 Holiday savings g1'],
+    'Paid 3000 off my car loan': ['expense 3000 Car loan d1'],
+    'Put 20 litres in the car': ['unknown'],
+    'Transferred 300 to Sam': ['unknown'],
+    'Read 20 pages of Deep Work': ['habit h', 'book b1 202'],
+    'Read 10 pages of Dune': ['book b2 20'],
+    "I'm on page 200 of Deep Work": ['book b1 200'],
+    'On page 900 of Dune': ['unknown'],
+    'I called the dentist and finished the report': ['done t0', 'done t1'],
+    'Bought milk': ['done t2'],
+    "I didn't pay the rent": ['unknown'],
+    'I called Sam': ['unknown'],
+  })) assert.deepEqual(say(text), want, text);
+});
+
+test('the new kinds are saved where they belong, and undo takes them back', () => {
+  const store = createStore();
+  const goal = store.add('goals', { name: 'Holiday', target: 1000 });
+  const book = store.add('books', { title: 'Dune', status: 'reading', pages: 100, pagesRead: 90 });
+  const task = store.add('tasks', { title: 'Call the dentist', status: 'todo', due: today, repeat: 'weekly', subtasks: [] });
+  const before = JSON.stringify(store.state);
+  const entries = readSpoken('Bench press 3x10 at 60 and squats 3x8 at 80, studied for an hour. Read 20 pages of Dune. I called the dentist. Put 500 into my holiday savings.', store.state, now)
+    .map(e => ({ ...e, category: e.kind === 'expense' ? 'Savings' : undefined }));
+  const undo = saveSpoken(store, entries);
+  const s = store.state;
+  assert.deepEqual(s.workouts.map(w => w.exercises.map(x => [x.name, x.sets, x.reps, x.weight, x.muscles[0]])), [[['Bench press', 3, 10, 60, 'chest'], ['Squats', 3, 8, 80, 'quads']]]);
+  assert.deepEqual([s.sessions[0].activity, s.sessions[0].minutes], ['study', 60]);
+  assert.deepEqual([store.find('books', book.id).pagesRead, store.find('books', book.id).status], [100, 'finished']);
+  assert.deepEqual([store.find('tasks', task.id).status, s.tasks.length, s.transactions[0].goal], ['done', 2, goal.id]);
+  undo();
+  assert.equal(JSON.stringify(store.state), before);
 });
 
 test('number words', () => {

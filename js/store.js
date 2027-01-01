@@ -16,6 +16,7 @@ export const DAMAGED_KEY = 'nexus:damaged';
 export { COLLECTIONS };
 
 export const DEFAULT_SETTINGS = {
+  homeOpen: [], // panels on Home that stay open on a phone
   theme: 'dark',          // dark | light | system
   accent: 'violet',       // violet | blue | emerald | rose | amber
   currency: 'USD',
@@ -67,6 +68,7 @@ export function normalize(data) {
   const state = { ...base, ...data, version: DATA_VERSION };
   state.profile = { ...base.profile, ...(data.profile || {}) };
   state.settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}) };
+  if (!Array.isArray(state.settings.homeOpen)) state.settings.homeOpen = [];
   state.money = { ...BLANK_MONEY, ...(data.money || {}) };
   if (!Array.isArray(state.money.hidden)) state.money.hidden = [];
   if (!Array.isArray(state.money.quiet)) state.money.quiet = [];

@@ -43,3 +43,10 @@ test('the question before restoring says what will happen', () => {
   assert.match(ask(0, 100).text, /is empty.*right file/);
   assert.match(ask(5, 0, 1).text, /Nexus is empty now\. One item is damaged and will be left out\. Continue\?$/);
 });
+
+test('a fresh start, and settings that make no sense, have a usable Home', () => {
+  assert.deepEqual(createStore().state.settings.homeOpen, []);
+  const s = createStore();
+  s.importData({ ...made(), settings: { homeOpen: 'x' } });
+  assert.deepEqual(s.state.settings.homeOpen, []);
+});

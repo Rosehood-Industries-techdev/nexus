@@ -6,13 +6,14 @@ import { todayKey, dateKey, fmtDate, relDay, plural } from '../util.js';
 import { backUp, shareBackupFile, saveFile, choosePlace, updatePlace, forgetPlace, placeName, restoreBackup, openBackup } from '../backup.js';
 import { canLock, canScan, toggleScan, choosePin, removePin, lockNow } from '../lock.js';
 import { LEAST_DAY, minutesOf } from '../logic/water.js';
-import { refresh } from '../app.js';
+import { refresh, clearParams } from '../app.js';
+import { GROUPS, settingAt } from '../logic/settings-index.js';
 import { LOCK_AFTER } from '../logic/lock.js';
 import { checkNow, checkedAt, installUpdate, newVersion, update } from '../updates.js';
 import { itemCount, restoreWarning, snoozeUntil } from '../logic/backup.js';
 import { sampleData } from '../sample.js';
 import { convertWeights } from '../logic/fitness.js';
-import { pageHeader, panel, segmented } from './common.js';
+import { pageHeader, segmented } from './common.js';
 import { canRemind, reminderStatus, turnOnReminders, allowExactReminders } from '../reminders.js';
 import { isNative } from '../native.js';
 import { photoHolders } from '../logic/photos.js';
@@ -72,21 +73,43 @@ function waterDay(patch) {
   store.setSettings(patch);
 }
 
+/** The parts of the page that are open. Everything starts closed, so the page is a short list. */
+const open = new Set();
+function group(key, sub, body, { tone = '' } = {}) {
+  const on = open.has(key);
+  return html`<section class="panel set ${on ? 'open' : ''}" data-group="${key}">
+    <h2><button class="set-head" data-action="group" data-key="${key}" aria-expanded="${on}" aria-label="${GROUPS[key]}"><span>${GROUPS[key]}<small class="${tone || 'muted'}">${sub}</small></span>${icon('right')}</button></h2>
+    ${on ? html`<div class="set-body">${body()}</div>` : ''}
+  </section>`;
+}
+
+/** What this device can do, for the search. */
+export const settingsHere = () => [canRemind && 'reminders', isNative && 'native', canLock && 'lock', canLock && canScan && store.state.lock && 'scan', isNative && !update.byStore && 'update', links().length && !update.byStore && 'support'].filter(Boolean);
+
+function backupStatus({ settings, backup }) {
+  const { auto, copy, lastAt, examples } = backup || {};
+  if (!isNative) return [`Last backup: ${lastAt ? relDay(dateKey(new Date(lastAt))).toLowerCase() : 'never'}`];
+  if (copy?.error || (settings.autoBackup && !examples && auto?.error)) return ['A backup needs a look', 'bad-text'];
+  return [auto?.at ? `Last backup: ${when(auto.at)}` : 'Backups, restoring and deleting'];
+}
+
 export default {
   title: 'Settings',
-  render({ state }) {
+  leave() { open.clear(); },
+  render({ state, params }) {
+    const wanted = settingAt(params.at);
+    if (wanted) open.add(wanted.group);
     const s = state.settings;
+    const [backedUp, backupTone] = backupStatus(state);
     const photoNote = photoHolders(state).some(t => t.photos?.length) ? ', with your photos' : '';
     return html`
       ${pageHeader({ title: 'Settings', subtitle: 'Make Nexus yours. Everything is stored on this device.' })}
       <div class="settings">
-        ${panel('Profile', html`
+        ${group('you', state.profile.name ? `${state.profile.name} · theme and colour` : 'Name, theme and colour', () => html`
           <div class="setting">
             <label for="s-name"><strong>Your name</strong><span class="muted small">Used for greetings on the dashboard.</span></label>
             <input id="s-name" value="${state.profile.name}" placeholder="Your name" data-change="name" autocomplete="given-name">
-          </div>`)}
-
-        ${panel('Appearance', html`
+          </div>
           <div class="setting">
             <div><strong>Theme</strong><span class="muted small">System follows your device setting.</span></div>
             ${segmented('theme', { dark: 'Dark', light: 'Light', system: 'System' }, s.theme, 'Theme')}
@@ -97,8 +120,7 @@ export default {
               ${Object.entries(ACCENTS).map(([k, v]) => html`<button class="swatch a-${k} ${s.accent === k ? 'on' : ''}" role="radio" aria-checked="${s.accent === k}" aria-label="${v}" title="${v}" data-action="accent" data-value="${k}">${s.accent === k ? icon('tick') : ''}</button>`)}
             </div>
           </div>`)}
-
-        ${panel('Units and goals', html`
+        ${group('goals', `${s.currency}, ${s.weightUnit}, and your goals for food, sleep and water`, () => html`
           <div class="setting">
             <label for="s-currency"><strong>Currency</strong><span class="muted small">For the Wealth page.</span></label>
             <select id="s-currency" data-change="currency">${CURRENCIES.map(c => html`<option ${c === s.currency ? 'selected' : ''}>${c}</option>`)}</select>
@@ -127,19 +149,17 @@ export default {
             <label for="s-glass"><strong>Your glass (ml)</strong><span class="muted small">What one tap on the water button adds.</span></label>
             <input id="s-glass" type="text" data-number autocomplete="off" inputmode="decimal" min="10" max="2000" step="10" value="${s.waterGlass}" data-change="waterGlass">
           </div>`)}
-
-        ${panel('Budget warnings', html`<div class="setting">
+        ${group('money', 'Budget warnings and your own categories', () => html`<div class="setting">
             <div><strong>Warn me when a budget is nearly used up</strong><span class="muted small">When you log an expense, and on the dashboard.</span></div>
             ${segmented('budget-warn', { 0: 'Off', 70: '70%', 80: '80%', 90: '90%' }, String(s.budgetWarnAt), 'Warn me about budgets')}
-          </div>`)}
-
-        ${panel('Your money categories', html`
+          </div>
+          <h3 class="group-title">Your categories</h3>
+          <p class="muted small">Used next to the ones Nexus already has.</p>
           ${[['expense', 'Spending'], ['income', 'Income']].map(([type, label]) => html`<div class="setting">
             <div><strong>${label}</strong><span class="muted small">${state.money.categories[type].length ? 'Tap one to rename or delete it.' : 'None of your own yet.'}</span></div>
             <div class="panel-actions">${state.money.categories[type].map(c => html`<button class="btn sm" data-action="category-edit" data-type="${type}" data-name="${c}">${c}</button>`)}<button class="btn sm" data-action="category-add" data-type="${type}" aria-label="Add a category for ${label.toLowerCase()}">${icon('plus')} Add</button></div>
-          </div>`)}`, { sub: 'Used next to the ones Nexus already has.' })}
-
-        ${panel('Evening check-in', html`
+          </div>`)}`)}
+        ${group('reminders', canRemind ? `Notifications are ${reminderStatus.on ? 'on' : 'off'}` : `Evening check-in: ${s.checkIn === 'off' ? 'off' : 'on'}`, () => html`
           <div class="setting">
             <div><strong>Ask how my day was</strong><span class="muted small">One short page for your mood, habits, tasks and a few words.</span></div>
             ${segmented('check-in', { off: 'Off', home: 'On Home', ...(canRemind && { remind: 'Remind me' }) }, s.checkIn, 'Evening check-in')}
@@ -147,14 +167,13 @@ export default {
           ${s.checkIn === 'off' ? '' : html`<div class="setting">
             <label for="s-checkin"><strong>From</strong></label>
             <input id="s-checkin" type="time" value="${s.checkInAt}" data-change="checkInAt">
-          </div>`}`)}
-
-        ${canRemind ? panel('Reminders', html`
-          <div class="setting">
+          </div>`}
+          ${canRemind ? html`<h3 class="group-title">Reminders</h3>
+          <div class="setting set-notifications">
             <div><strong>Notifications</strong><span class="muted small">For tasks and habits with a reminder time, and the money reminders below. Your phone shows them, with no internet needed.</span></div>
             ${reminderStatus.on ? html`<span class="pill valid">On</span>` : html`<button class="btn" data-action="reminders-on">${icon('bell')} Turn on</button>`}
           </div>
-          <div class="setting">
+          <div class="setting set-exact">
             <div><strong>Right on time</strong><span class="muted small">Without this, Android may show reminders some minutes late to save battery.</span></div>
             ${reminderStatus.exact ? html`<span class="pill valid">On</span>` : html`<button class="btn" data-action="reminders-exact">Allow</button>`}
           </div>
@@ -178,9 +197,8 @@ export default {
             <div><strong>Your day</strong><span class="muted small">Water reminders stay between these times.</span></div>
             <div class="time-pair"><input type="time" value="${s.waterFrom}" data-change="waterFrom" aria-label="Water reminders from"><span>to</span><input type="time" value="${s.waterUntil}" data-change="waterUntil" aria-label="Water reminders until"></div>
           </div>` : ''}
-          <p class="muted small">Reminders are set 30 days ahead each time you open Nexus.</p>`) : ''}
-
-        ${isNative ? panel('Home screen widgets', html`
+          <p class="muted small">Reminders are set 30 days ahead each time you open Nexus.</p>` : ''}`)}
+        ${isNative ? group('widgets', 'Today and the focus timer', () => html`
           <div class="setting">
             <div><strong>Today</strong><span class="muted small">Your habits and tasks for today on your phone's home screen. Tap one to tick it off, and again to undo.</span></div>
             <button class="btn" data-action="widget-add">${icon('plus')} Add widget</button>
@@ -193,8 +211,7 @@ export default {
             <div><strong>Show Today with the app lock on</strong><span class="muted small">Anyone who can see your home screen can then read these names and tick them off without your PIN.</span></div>
             ${segmented('widget-locked', { off: 'Hide', on: 'Show' }, s.widgetWhenLocked ? 'on' : 'off', 'Widget with the app lock on')}
           </div>` : ''}`) : ''}
-
-        ${canLock ? panel('Privacy', html`
+        ${canLock ? group('privacy', state.lock ? 'On' : 'Off', () => html`
           <div class="setting">
             <div><strong>App lock</strong><span class="muted small">${state.lock ? 'Nexus asks for your PIN when it opens.' : 'Ask for a PIN when Nexus opens.'}</span></div>
             ${state.lock ? html`<div class="panel-actions"><button class="btn" data-action="lock-now">${icon('lock')} Lock now</button><button class="btn" data-action="pin-set">Change PIN</button><button class="btn" data-action="pin-off">Turn off</button></div>` : html`<button class="btn" data-action="pin-set">${icon('lock')} Set a PIN</button>`}
@@ -208,25 +225,7 @@ export default {
             ${segmented('lock-after', LOCK_AFTER, String(state.lock.after), 'Lock after leaving')}
           </div>` : ''}
           <p class="muted small">The lock keeps other people using this device out of Nexus. Backup files are not locked, so keep them somewhere private.</p>`) : ''}
-
-        ${panel('Updates', html`
-          <div class="setting">
-            <div><strong>What is new</strong><span class="muted small">What each version of Nexus brought.</span></div>
-            <button class="btn" data-action="news">${icon('spark')} Read</button>
-          </div>
-          ${isNative && update.byStore ? html`<div class="setting">
-            <div><strong>Nexus ${update.current}</strong><span class="muted small">Google Play keeps Nexus up to date. This version has no internet access.</span></div>
-          </div>` : ''}
-          ${isNative && !update.byStore ? html`<div class="setting">
-            <div><strong>${newVersion() ? `Nexus ${newVersion().version} is out` : `Nexus ${update.current}`}</strong><span class="muted small">${newVersion() ? `You have ${update.current}. Your data stays as it is, and Nexus makes a backup first.${newVersion().items?.length ? ` New: ${newVersion().items.join(' ')}` : ''}` : checkedAt() ? `Last checked: ${when(checkedAt())}.` : 'Not checked yet.'}</span></div>
-            ${newVersion() ? html`<button class="btn primary" data-action="update" ${update.busy ? 'disabled' : ''}>${icon('down')} ${update.busy || 'Update'}</button>` : html`<button class="btn" data-action="update-check" ${update.busy ? 'disabled' : ''}>${update.busy || 'Check now'}</button>`}
-          </div>
-          <div class="setting">
-            <div><strong>Look for new versions</strong><span class="muted small">Once a day, on Nexus's GitHub page. This is the only time Nexus goes online, and nothing about you or your data is sent.</span></div>
-            ${segmented('update-auto', { off: 'Off', on: 'On' }, s.updateCheck ? 'on' : 'off', 'Look for new versions')}
-          </div>` : ''}`)}
-
-        ${panel('Your data', html`
+        ${group('data', backedUp, () => html`
           ${isNative ? '' : html`<p class="small"><strong>Last backup:</strong> ${state.backup?.lastAt ? relDay(dateKey(new Date(state.backup.lastAt))) : 'never'}</p>`}
           ${isNative ? html`
           <p class="muted small">Nexus keeps everything on this phone, in the app's private storage. It works without internet, and none of your data is sent anywhere unless you choose a place for a copy below. Uninstalling the app deletes the data, so keep a copy outside this phone.</p>
@@ -261,13 +260,28 @@ export default {
           <div class="setting danger-zone">
             <div><strong>Delete everything</strong><span class="muted small">Removes all your data from this device. Settings are kept.</span></div>
             <button class="btn danger" data-action="reset">${icon('trash')} Delete all data</button>
-          </div>`)}
-
-        ${links().length && !update.byStore ? panel('Support Nexus', html`<div class="setting">
+          </div>`, { tone: backupTone })}
+        ${group('updates', newVersion() && !update.byStore ? `Nexus ${newVersion().version} is out` : `Nexus ${update.current}`, () => html`
+          <div class="setting">
+            <div><strong>What is new</strong><span class="muted small">What each version of Nexus brought.</span></div>
+            <button class="btn" data-action="news">${icon('spark')} Read</button>
+          </div>
+          ${isNative && update.byStore ? html`<div class="setting">
+            <div><strong>Nexus ${update.current}</strong><span class="muted small">Google Play keeps Nexus up to date. This version has no internet access.</span></div>
+          </div>` : ''}
+          ${isNative && !update.byStore ? html`<div class="setting">
+            <div><strong>${newVersion() ? `Nexus ${newVersion().version} is out` : `Nexus ${update.current}`}</strong><span class="muted small">${newVersion() ? `You have ${update.current}. Your data stays as it is, and Nexus makes a backup first.${newVersion().items?.length ? ` New: ${newVersion().items.join(' ')}` : ''}` : checkedAt() ? `Last checked: ${when(checkedAt())}.` : 'Not checked yet.'}</span></div>
+            ${newVersion() ? html`<button class="btn primary" data-action="update" ${update.busy ? 'disabled' : ''}>${icon('down')} ${update.busy || 'Update'}</button>` : html`<button class="btn" data-action="update-check" ${update.busy ? 'disabled' : ''}>${update.busy || 'Check now'}</button>`}
+          </div>
+          <div class="setting">
+            <div><strong>Look for new versions</strong><span class="muted small">Once a day, on Nexus's GitHub page. This is the only time Nexus goes online, and nothing about you or your data is sent.</span></div>
+            ${segmented('update-auto', { off: 'Off', on: 'On' }, s.updateCheck ? 'on' : 'off', 'Look for new versions')}
+          </div>` : ''}`, { tone: newVersion() && !update.byStore ? 'accent-text' : '' })}
+        ${group('about', 'Terms, privacy and notices', () => html`${links().length && !update.byStore ? html`<div class="setting">
             <div><strong>Support the developer</strong><span class="muted small">Nexus is free. If it helps you, you can leave a tip.</span></div>
             <button class="btn" data-action="support">${icon('heart')} Support the developer</button>
-          </div>`) : ''}
-        ${panel('Terms and privacy', html`<div class="setting">
+          </div>` : ''}
+          <div class="setting">
             <div><strong>Terms of Use</strong><span class="muted small">What you can expect from Nexus, and what not.</span></div>
             <a class="btn" href="#/legal?doc=terms">Read</a>
           </div>
@@ -282,7 +296,24 @@ export default {
         <p class="muted small center">Nexus · works offline · version ${update.current}<br>© 2026 Rosehood Industries – Tech Development Sector</p>
       </div>`;
   },
+  mount(root, { params }) {
+    const wanted = settingAt(params.at);
+    if (!wanted) return;
+    clearParams();
+    setTimeout(() => {
+      const el = root.querySelector(`[data-group="${wanted.group}"]`)?.querySelector(wanted.show);
+      const row = el?.closest('.setting') || root.querySelector(`[data-group="${wanted.group}"]`);
+      row?.scrollIntoView({ block: 'center' });
+      row?.classList.add('found');
+    }, 0);
+  },
   actions: {
+    group: el => {
+      const { key } = el.dataset;
+      open.has(key) ? open.delete(key) : open.add(key);
+      refresh();
+      document.querySelector(`.set-head[data-key="${key}"]`)?.focus({ preventScroll: true });
+    },
     name: el => store.setProfile({ name: el.value.trim() }),
     theme: el => store.setSettings({ theme: el.dataset.value }),
     accent: el => store.setSettings({ accent: el.dataset.value }),

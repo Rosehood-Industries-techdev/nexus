@@ -216,12 +216,12 @@ export default {
     const selected = all.find(n => n.id === selectedId);
 
     if (!all.length) {
-      return html`${pageHeader({ eyebrow: 'Journal', title: 'Notes', subtitle: 'Ideas, lists, meeting notes and anything worth keeping.' })}
+      return html`${pageHeader({ eyebrow: 'My day', title: 'Notes', subtitle: 'Ideas, lists, meeting notes and anything worth keeping.' })}
         ${empty({ iconName: 'note', title: 'Your notes live here', text: 'Write freely. Notes save as you type and support simple Markdown.', action: { id: 'new', label: 'Write your first note' } })}`;
     }
 
     return html`
-      ${pageHeader({ eyebrow: 'Journal', title: 'Notes', subtitle: 'Ideas, lists, meeting notes and anything worth keeping.', actions: primaryButton('new', 'New note') })}
+      ${pageHeader({ eyebrow: 'My day', title: 'Notes', subtitle: 'Ideas, lists, meeting notes and anything worth keeping.', actions: primaryButton('new', 'New note') })}
       <div class="notes-layout ${selected ? 'has-selection' : ''}">
         <aside class="notes-list panel">
           <label class="search-field">${icon('search')}<input type="search" placeholder="Search notes" value="${query}" data-input="search" data-focus-key="note-search" aria-label="Search notes"></label>

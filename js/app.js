@@ -41,20 +41,21 @@ import debts from './pages/debts.js';
 import legal from './pages/legal.js';
 import payments from './pages/payments.js';
 import leveling from './pages/leveling.js';
-import settings from './pages/settings.js';
+import settings, { settingsHere } from './pages/settings.js';
+import { GROUPS, findSettings } from './logic/settings-index.js';
 
 export const PAGES = { dashboard, books, skills, languages, certificates, cards, journal, review, checkin, notes, tasks, habits, workouts, body, meals, records, healthweek, sleep, wealth, goals, payday, month, debts, payments, legal, statements, leveling, settings };
 
 const NAV = [
   { page: 'dashboard', icon: 'home', label: 'Dashboard' },
   { group: 'Mind', items: [['books', 'book', 'Books'], ['skills', 'spark', 'Skills'], ['languages', 'globe', 'Languages'], ['cards', 'cards', 'Flashcards'], ['certificates', 'award', 'Certificates']] },
-  { group: 'Journal', items: [['journal', 'calendar', 'Journal'], ['notes', 'note', 'Notes'], ['tasks', 'check', 'Tasks'], ['habits', 'flame', 'Habits'], ['review', 'chart', 'Review'], ['checkin', 'moon', 'Check-in']] },
+  { group: 'My day', items: [['journal', 'calendar', 'Journal'], ['notes', 'note', 'Notes'], ['tasks', 'check', 'Tasks'], ['habits', 'flame', 'Habits'], ['review', 'chart', 'Review'], ['checkin', 'moon', 'Check-in']] },
   { group: 'Health', items: [['workouts', 'dumbbell', 'Workouts'], ['body', 'body', 'Body'], ['meals', 'meal', 'Meals'], ['sleep', 'moon', 'Sleep'], ['records', 'trophy', 'Records'], ['healthweek', 'chart', 'Week']] },
   { group: 'Progress', items: [['wealth', 'wallet', 'Wealth'], ['payments', 'search', 'Find'], ['payday', 'calendar', 'Payday'], ['goals', 'target', 'Goals'], ['debts', 'down', 'Debts'], ['month', 'chart', 'Overview'], ['statements', 'bank', 'Statements'], ['leveling', 'zap', 'Leveling']] },
 ];
 // Bottom bar on phones: [first page to open, icon, label, group in NAV]. The group's other pages are tabs at the top of the page.
 // Without a group, the button is for that page alone, which is then left out of its group's tabs.
-const TABS = [['dashboard', 'home', 'Home'], ['tasks', 'check', 'Journal', 'Journal'], ['habits', 'flame', 'Habits'], ['workouts', 'dumbbell', 'Health', 'Health'], ['books', 'book', 'Mind', 'Mind'], ['wealth', 'wallet', 'Wealth', 'Progress']];
+const TABS = [['dashboard', 'home', 'Home'], ['tasks', 'check', 'My day', 'My day'], ['habits', 'flame', 'Habits'], ['workouts', 'dumbbell', 'Health', 'Health'], ['books', 'book', 'Mind', 'Mind'], ['wealth', 'wallet', 'Wealth', 'Progress']];
 const hasOwnTab = page => TABS.some(([p, , , group]) => p === page && !group);
 const groupOf = page => (hasOwnTab(page) ? undefined : NAV.find(item => item.items?.some(([p]) => p === page)));
 const lastPage = {}; // group name -> the page last open in it, so the bottom bar goes back there
@@ -236,8 +237,9 @@ function searchResults(query) {
   if (!query.trim()) return [];
   const s = store.state;
   const out = [];
-  const push = (type, label, sub, page, id) => out.push({ type, label, sub, page, id });
+  const push = (type, label, sub, page, id, at) => out.push({ type, label, sub, page, id, at });
   Object.entries(PAGES).forEach(([key, p]) => { if (matches(query, p.title)) push('Page', p.title, 'Go to page', key); });
+  findSettings(query, settingsHere()).slice(0, 6).forEach(x => push('Setting', x.label, GROUPS[x.group], 'settings', null, x.at));
   s.tasks.forEach(t => matches(query, t.title, t.project, t.notes) && push('Task', t.title, t.status === 'done' ? 'Done' : t.project || 'Task', 'tasks', t.id));
   s.notes.forEach(n => matches(query, n.title, n.body, (n.tags || []).join(' ')) && (n.journalDate ? push('Journal', String(n.body || n.title).replace(/[#*]/g, '').trim().slice(0, 60) || 'Mood', fmtDate(n.journalDate), 'journal', n.id) : push('Note', n.title || 'Untitled note', (n.tags || []).join(', '), 'notes', n.id)));
   s.books.forEach(b => matches(query, b.title, b.author) && push('Book', b.title, b.author, 'books', b.id));
@@ -275,7 +277,7 @@ function setupSearch() {
     input.value = '';
     close();
     input.blur();
-    go(r.page, r.id ? { open: r.id } : {});
+    go(r.page, r.at ? { at: r.at } : r.id ? { open: r.id } : {});
   };
 
   input.addEventListener('input', () => {
@@ -407,7 +409,7 @@ function boot() {
   setTimeout(tidyPhotos, 8000);
   startAutoBackup(() => { if (route.page === 'settings' && !document.querySelector('dialog[open]')) render(); });
   startUpdates(() => { if (['settings', 'dashboard'].includes(route.page) && !document.querySelector('dialog[open]')) render(); });
-  if (store.foundDamage) toast('Some saved data could not be read. Nexus kept a copy: see Settings, Your data.', { timeout: 12000 });
+  if (store.foundDamage) toast('Some saved data could not be read. Nexus kept a copy: see Settings, Backup and data.', { timeout: 12000 });
   onDeviceSaveError(() => toast('Could not save to the device storage. Your data is still in the app; export a backup to be safe.', { timeout: 9000 }));
 
   // The phone app ships its files inside the app, so it needs no service worker.

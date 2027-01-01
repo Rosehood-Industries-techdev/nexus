@@ -9,8 +9,10 @@ class Safe {
 export const raw = s => new Safe(String(s));
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const value = v => (v == null || v === false ? '' : v instanceof Safe ? v.s : Array.isArray(v) ? v.map(value).join('') : esc(v));
+/** In aria-checked and the like "false" must be written out: left empty, a screen reader does not know there is a state. */
+const SAYS = /\saria-[a-z]+="$/;
 /** Tagged template: interpolated values are escaped unless they are themselves html`` results. */
-export const html = (strings, ...vals) => new Safe(strings.reduce((out, s, i) => out + s + (i < vals.length ? value(vals[i]) : ''), ''));
+export const html = (strings, ...vals) => new Safe(strings.reduce((out, s, i) => out + s + (i >= vals.length ? '' : vals[i] === false && SAYS.test(s) ? 'false' : value(vals[i])), ''));
 
 /* ---------- Icons (24px grid, stroke drawn) ---------- */
 const PATHS = {

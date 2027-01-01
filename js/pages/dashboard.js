@@ -34,6 +34,25 @@ import { dueCards } from '../logic/cards.js';
 import { stat, panel, segmented } from './common.js';
 
 let activity = 'study';
+let allNotices = false; // the user asked to see every notice, not just the first
+const MOST_NOTICES = 1;
+const MOST_HABITS = 8;
+
+/** A panel that is one line on a phone until it is tapped open. On a wide screen there is room, so it is always open. */
+function folding(key, title, sub, body, { action = '', always = false } = {}) {
+  const on = always || store.state.settings.homeOpen.includes(key);
+  return html`<section class="panel fold ${on ? '' : 'folded'}">
+    <header class="panel-head"><h2><span class="fold-title">${title}</span>${always ? html`<span class="fold-always">${title}</span>` : html`<button class="fold-btn" data-action="fold" data-key="${key}" aria-expanded="${on}"><span>${title}${on ? '' : html`<small class="muted">${sub}</small>`}</span>${icon('right')}</button>`}</h2>${action}</header>
+    <div class="fold-body">${body}</div>
+  </section>`;
+}
+
+/** The notices for today, the most pressing first. Only one is shown at once, so the day itself stays near the top. */
+function noticesPanel(state) {
+  const list = notices(state).filter(n => String(n).trim());
+  const more = list.length - MOST_NOTICES;
+  return html`${allNotices ? list : list.slice(0, MOST_NOTICES)}${more > 0 ? html`<button class="btn sm more-notices" data-action="notices" aria-expanded="${allNotices}">${allNotices ? 'Show fewer' : `${plural(more, 'more notice')}`}</button>` : ''}`;
+}
 
 function greeting(name) {
   const h = new Date().getHours();
@@ -66,7 +85,7 @@ function gettingStarted(state) {
       <span>${s.label}</span>
       ${s.done ? '' : html`<button class="btn sm" data-action="first" data-step="${s.step}" aria-label="Start: ${s.label}">Start</button>`}
     </li>`)}</ol>
-    <p class="muted small">Want to look around first? <button class="link" data-action="go" data-page="settings">Load example data in Settings</button>.</p>
+    <p class="muted small">Want to look around first? <button class="link" data-action="go" data-page="settings" data-at="sample">Load example data in Settings</button>.</p>
     <p class="muted small">By using Nexus you agree to the <a href="#/legal?doc=terms">Terms of Use</a>. The <a href="#/legal?doc=privacy">Privacy Policy</a> says what happens to your data. Nexus does not give financial or medical advice.</p>
   </section>`;
 }
@@ -104,7 +123,7 @@ function backupPanel(state) {
     ${icon('lock')}
     <div><strong>${nudge.problem ? 'Your backup copy needs a look' : 'Keep a backup outside this phone'}</strong>
     <p class="muted small">${nudge.problem || 'Nexus saves backups on this phone by itself, but they are lost with the phone. Choose a place such as Google Drive and Nexus keeps a copy there too.'}</p></div>
-    <div class="panel-actions"><button class="btn primary sm" data-action="go" data-page="settings">Open Settings</button><button class="btn sm" data-action="backup-later">Later</button></div>
+    <div class="panel-actions"><button class="btn primary sm" data-action="go" data-page="settings" data-at="copy">Open Settings</button><button class="btn sm" data-action="backup-later">Later</button></div>
   </section>`;
   return html`<section class="panel nudge">
     ${icon('lock')}
@@ -131,22 +150,41 @@ function moneyPanels(state) {
   const alerts = newAlerts(state, today);
   const pay = paydayNudge(state, today);
   const month = monthNudge(state);
-  return html`${alerts.length ? html`<section class="panel nudge budget-nudge">
+  return [alerts.length ? html`<section class="panel nudge budget-nudge">
       ${icon('bell')}
       <div><strong>${alerts.length === 1 ? `${alerts[0].category} ${alerts[0].level === 'over' ? 'is over budget' : 'is close to its budget'}` : `${alerts.length} budgets need a look`}</strong>
       ${alerts.length === 1 ? html`<p class="muted small">${alertText(alerts[0], money)}</p>` : html`<ul class="muted small sort-list">${alerts.slice(0, 4).map(a => html`<li>${a.category}: ${alertText(a, money)}</li>`)}</ul>`}</div>
       <div class="panel-actions"><button class="btn primary sm" data-action="go" data-page="wealth">Open Wealth</button><button class="btn sm" data-action="budgets-seen">Got it</button></div>
-    </section>` : ''}
-    ${pay ? html`<section class="panel nudge">${icon('wallet')}<div><strong>Your pay is in: ${money(pay.amount)}</strong><p class="muted small">Share it out between bills, savings and what you need until ${fmtDate(pay.end)}.</p></div>
-      <div class="panel-actions"><button class="btn primary sm" data-action="go" data-page="payday">Plan it</button><button class="btn sm" data-action="pay-skip" data-start="${pay.start}">Not now</button></div></section>` : ''}
-    ${month ? html`<section class="panel nudge">${icon('chart')}<div><strong>${fmtMonth(month)} in review</strong><p class="muted small">See where your money went last month.</p></div><button class="btn primary sm" data-action="go" data-page="month">Open</button></section>` : ''}`;
+    </section>` : '',
+    pay ? html`<section class="panel nudge">${icon('wallet')}<div><strong>Your pay is in: ${money(pay.amount)}</strong><p class="muted small">Share it out between bills, savings and what you need until ${fmtDate(pay.end)}.</p></div>
+      <div class="panel-actions"><button class="btn primary sm" data-action="go" data-page="payday">Plan it</button><button class="btn sm" data-action="pay-skip" data-start="${pay.start}">Not now</button></div></section>` : '',
+    month ? html`<section class="panel nudge">${icon('chart')}<div><strong>${fmtMonth(month)} in review</strong><p class="muted small">See where your money went last month.</p></div><button class="btn primary sm" data-action="go" data-page="month">Open</button></section>` : ''];
+}
+
+function notices(state) {
+  const [alerts, pay, month] = moneyPanels(state);
+  const backup = backupPanel(state);
+  const failing = !!backupNudge(state)?.problem;
+  return [
+    state.training ? html`<section class="panel nudge">${icon('dumbbell')}<div><strong>${state.training.name} is going on</strong><p class="muted small">${setsDone(state.training)} of ${plural(setsDone(state.training) + setsLeft(state.training), 'set')} done.</p></div><button class="btn primary sm" data-action="go" data-page="workouts">Continue</button></section>` : '',
+    failing ? backup : '',
+    updatePanel(),
+    newsPanel(),
+    checkinDue(state) ? html`<section class="panel nudge">${icon('moon')}<div><strong>How was your day?</strong><p class="muted small">Mood, habits, tasks and a few words. It takes about a minute.</p></div><div class="panel-actions"><button class="btn primary sm" data-action="go" data-page="checkin">Check in</button><button class="btn sm" data-action="checkin-skip">Not today</button></div></section>` : '',
+    alerts,
+    pay,
+    failing ? '' : backup,
+    statementPanel(state),
+    reviewNudge(state) ? html`<section class="panel nudge">${icon('chart')}<div><strong>Look back on your week</strong><p class="muted small">Mood, sleep, habits, workouts and focus on one page.</p></div><button class="btn primary sm" data-action="go" data-page="review">Open</button></section>` : '',
+    month,
+  ];
 }
 
 function focusPanel(state) {
   const timer = state.timer;
   const today = todayKey();
   const todays = state.sessions.filter(s => s.date === today);
-  return panel('Focus timer', html`
+  return folding('focus', 'Focus timer', todays.length ? `${fmtMinutes(sum(todays, s => s.minutes))} today` : 'Study, read or work', html`
     ${timer ? html`
       <div class="timer running">
         <span class="timer-activity">${ACTIVITIES[timer.activity]}</span>
@@ -158,11 +196,12 @@ function focusPanel(state) {
         <strong class="timer-clock">0:00</strong>
         <button class="btn primary" data-action="start">${icon('play')} Start ${ACTIVITIES[activity].toLowerCase()}</button>
       </div>`}
-    <p class="muted small center">${todays.length ? `Today: ${fmtMinutes(sum(todays, s => s.minutes))} across ${plural(todays.length, 'session')}` : 'Time you track here earns XP.'}</p>`);
+    <p class="muted small center">${todays.length ? `Today: ${fmtMinutes(sum(todays, s => s.minutes))} across ${plural(todays.length, 'session')}` : 'Time you track here earns XP.'}</p>`, { always: !!timer });
 }
 
 export default {
   title: 'Dashboard',
+  leave() { allNotices = false; },
   render({ state }) {
     const today = todayKey();
     const xp = computeXP(state);
@@ -171,6 +210,8 @@ export default {
     const doneToday = state.tasks.filter(t => doneOn(t, today)).length;
     const habitsToday = state.habits.filter(h => isDueToday(h, today) || isDone(h, today));
     const habitsDone = habitsToday.filter(h => isDone(h, today)).length;
+    // With many habits, those still to do come first.
+    const shownHabits = habitsToday.length > MOST_HABITS ? [...habitsToday].sort((a, b) => isDone(a, today) - isDone(b, today)).slice(0, MOST_HABITS) : habitsToday;
     const weekFocus = sum(state.sessions.filter(s => s.date >= weekStart(today)), s => s.minutes);
     const reading = state.books.filter(b => b.status === 'reading').slice(0, 3);
     const money = monthTotals(state.transactions, monthKey());
@@ -194,17 +235,12 @@ export default {
         </a>
       </header>
 
-      ${updatePanel()}${newsPanel()}${backupPanel(state)}
-      ${statementPanel(state)}
-      ${moneyPanels(state)}
-      ${checkinDue(state) ? html`<section class="panel nudge">${icon('moon')}<div><strong>How was your day?</strong><p class="muted small">Mood, habits, tasks and a few words. It takes about a minute.</p></div><div class="panel-actions"><button class="btn primary sm" data-action="go" data-page="checkin">Check in</button><button class="btn sm" data-action="checkin-skip">Not today</button></div></section>` : ''}
-      ${reviewNudge(state) ? html`<section class="panel nudge">${icon('chart')}<div><strong>Look back on your week</strong><p class="muted small">Mood, sleep, habits, workouts and focus on one page.</p></div><button class="btn primary sm" data-action="go" data-page="review">Open</button></section>` : ''}
-      ${state.training ? html`<section class="panel nudge">${icon('dumbbell')}<div><strong>${state.training.name} is going on</strong><p class="muted small">${setsDone(state.training)} of ${plural(setsDone(state.training) + setsLeft(state.training), 'set')} done.</p></div><button class="btn primary sm" data-action="go" data-page="workouts">Continue</button></section>` : ''}
+      ${noticesPanel(state)}
       ${gettingStarted(state)}
 
       <div class="stats">
-        ${stat('Tasks due', dueTasks.length, doneToday ? `${doneToday} done today` : 'today')}
-        ${stat('Habits', `${habitsDone}/${habitsToday.length}`, 'done today')}
+        ${stat('Tasks due', dueTasks.length, doneToday ? `${doneToday} done today` : 'today', 'wide-only')}
+        ${stat('Habits', `${habitsDone}/${habitsToday.length}`, 'done today', 'wide-only')}
         ${stat('Focus this week', fmtMinutes(weekFocus))}
         ${stat('Workouts this week', weekWorkouts.length, `${sum(weekWorkouts, workoutSets)} sets`)}
       </div>
@@ -216,11 +252,11 @@ export default {
           ${dueTasks.length > 6 ? html`<button class="link small" data-action="go" data-page="tasks">See all ${dueTasks.length} tasks</button>` : ''}`,
           { cls: 'span-2', action: html`<button class="btn sm" data-action="go" data-page="tasks">Open tasks</button>` })}
 
-        ${panel('Habits', habitsToday.length ? html`<ul class="dash-habits">${habitsToday.map(h => html`<li>
+        ${panel('Habits', habitsToday.length ? html`<ul class="dash-habits">${shownHabits.map(h => html`<li>
             ${habitCheck(h, today)}
             <span class="${isDone(h, today) ? 'struck' : ''}">${h.name}${goalOf(h) > 1 && !isDone(h, today) ? html` <small class="muted">${fmtExact(countOn(h, today))} of ${fmtExact(goalOf(h))} ${h.unit || ''}</small>` : ''}</span>
             <span class="streak small ${currentStreak(h, today) ? 'hot' : ''}">${icon('flame')} ${currentStreak(h, today)}</span>
-          </li>`)}</ul>` : state.habits.length ? html`<p class="muted small">No habits due today.</p>` : html`<p class="muted small">Not sure where to start? Pick one small habit.</p><button class="btn sm" data-action="ideas" data-tab="habits">${icon('spark')} See ideas</button>`,
+          </li>`)}</ul>${habitsToday.length > MOST_HABITS ? html`<button class="link small" data-action="go" data-page="habits">See all ${habitsToday.length} habits</button>` : ''}` : state.habits.length ? html`<p class="muted small">No habits due today.</p>` : html`<p class="muted small">Not sure where to start? Pick one small habit.</p><button class="btn sm" data-action="ideas" data-tab="habits">${icon('spark')} See ideas</button>`,
           { action: html`<button class="btn sm" data-action="go" data-page="habits">${state.habits.length ? 'All habits' : 'Create'}</button>` })}
 
         ${focusPanel(state)}
@@ -230,14 +266,14 @@ export default {
           <div class="sleep-line"><span>${icon('moon')} ${night ? `Slept ${fmtHours(night.hours)}${night.rested ? ` · ${RESTED[night.rested]}` : ''}` : 'Last night’s sleep'}</span><button class="btn sm" data-action="sleep">${night ? 'Edit' : 'Log'}</button></div>
           <div class="sleep-line"><span>${icon('drop')} ${water ? `Water: ${fmtWater(water)}` : 'Water'}${state.settings.waterTarget ? html` <small class="muted">of ${fmtWater(state.settings.waterTarget)}</small>` : ''}</span><button class="btn sm" data-action="water" aria-label="Add ${fmtWater(state.settings.waterGlass)} of water">+ ${fmtWater(state.settings.waterGlass)}</button></div>`)}
 
-        ${panel('Reading', html`${reading.length ? html`<ul class="dash-books">${reading.map(b => html`<li>
+        ${folding('reading', 'Reading', [reading.length ? plural(reading.length, 'book') : 'No book right now', waiting ? `${plural(waiting, 'flashcard')} waiting` : ''].filter(Boolean).join(' · '), html`${reading.length ? html`<ul class="dash-books">${reading.map(b => html`<li>
             <div class="cat-head"><span>${b.title}</span><span class="small muted">${pct(b.pagesRead, b.pages)}%</span></div>
             ${bar(pct(b.pagesRead, b.pages))}
           </li>`)}</ul>` : html`<p class="muted small">Books you are reading show here.</p>`}
           ${state.cards.length ? html`<div class="sleep-line"><span>${icon('cards')} ${waiting ? `${plural(waiting, 'flashcard')} waiting` : 'Flashcards done for today'}</span>${waiting ? html`<button class="btn sm" data-action="go" data-page="cards">Start</button>` : ''}</div>` : ''}`,
           { action: html`<button class="btn sm" data-action="go" data-page="books">Books</button>` })}
 
-        ${panel('This month', html`
+        ${folding('month', 'This month', `${fmtMoney(money.net, cur)} left over · ${Math.round(food.calories)} kcal today`, html`
           <dl class="summary">
             <div><dt>Income</dt><dd class="good-text">${fmtMoney(money.income, cur)}</dd></div>
             <div><dt>Spending</dt><dd>${fmtMoney(money.expense, cur)}</dd></div>
@@ -252,7 +288,14 @@ export default {
       </div>`;
   },
   actions: {
-    go: el => go(el.dataset.page),
+    go: el => go(el.dataset.page, el.dataset.at ? { at: el.dataset.at } : {}),
+    notices: () => { allNotices = !allNotices; refresh(); },
+    fold: el => {
+      const { key } = el.dataset;
+      const { homeOpen } = store.state.settings;
+      store.setSettings({ homeOpen: homeOpen.includes(key) ? homeOpen.filter(k => k !== key) : [...homeOpen, key] });
+      document.querySelector(`.fold-btn[data-key="${key}"]`)?.focus({ preventScroll: true });
+    },
     first: el => { FIRST[el.dataset.step](); },
     'checkin-skip': () => { store.setSettings({ checkInDone: todayKey() }); },
     say: () => { openSay(); },

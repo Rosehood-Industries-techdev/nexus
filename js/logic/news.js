@@ -3,6 +3,16 @@
 import { isNewer } from './updates.js';
 
 export const NEWS = [
+  { version: '1.1.25', items: [
+    'Search now finds settings too. Try "backup", "dark mode" or "PIN".',
+    'Settings is a short list. Tap a part to open it.',
+    'Home is shorter: one notice at a time, and Focus timer, Reading and This month open with a tap.',
+    'Tell Nexus understands sets, such as "bench press 3 sets of 10 at 60 kg", and time, such as "studied for two hours".',
+    'Say "I called the dentist" and Nexus ticks off that task. "Read 20 pages of" a book moves your page on.',
+    'Say "put 500 into my holiday savings" and it counts for your goal with that name.',
+    'Grey text is easier to read, and small buttons are easier to tap.',
+    'The Journal button at the bottom is now called My day: your tasks, notes, journal, review and check-in.',
+  ] },
   { version: '1.1.24', items: [
     'Restoring a backup is safer: Nexus first shows how much is in the file, and refuses one that is damaged and has nothing to restore.',
     'A double tap on Save no longer opens another page by accident.',

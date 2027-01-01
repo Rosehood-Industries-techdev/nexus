@@ -11,6 +11,8 @@ import { readWhen, taskFrom, taskLines } from './note-tasks.js';
 import { categoryFinder, SKIP } from './statement.js';
 import { hoursBetween } from './sleep.js';
 import { addWater, MOST_AT_ONCE } from './water.js';
+import { completeTask } from './tasks.js';
+import { exerciseName, musclesFor } from './exercises.js';
 
 /* ---------- Numbers ---------- */
 const SMALL = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
@@ -76,7 +78,15 @@ const about = text => tidy(text.replace(/\s+/g, ' ').trim().replace(/^(?:on|for|
 
 /** "30 on lunch" right after an expense is the next one. */
 const NEXT_EXPENSE = new RegExp(`^(?:another )?(?:R ?|[$€£] ?)?${NUM}${NO_MONEY}(?: ?(?:rands?|bucks|dollars?|euros?|pounds?))? (?:on|for) \\S`, 'i');
-function money(text, after) {
+/** The one goal or debt whose own name was said, such as "holiday" in "my holiday savings". */
+function named(text, list, filler) {
+  const said = new Set(stems(text));
+  const fits = list.filter(x => { const words = stems(String(x.name || '').replace(filler, ' ')); return words.length && words.every(w => said.has(w)); });
+  return fits.length === 1 ? fits[0] : null;
+}
+const goalNamed = (text, goals = []) => named(text, goals, /\b(?:savings?|goal|fund)\b/gi);
+const debtNamed = (text, debts = []) => named(text, debts.filter(d => d.way !== 'owed'), /(?!)/g);
+function money(text, after, goals, debts) {
   const plain = text.replace(ME, '');
   if (after?.kind === 'expense' && NEXT_EXPENSE.test(plain)) {
     const c = cash(plain, '^(?:another )?(?<keep>)');
@@ -89,12 +99,22 @@ function money(text, after) {
     const c = cash(plain.slice(income[0].length), said === 'got' || said === 'made' ? null : '(?<keep>)');
     return c && !(said === 'got' && /^\s*(?:for|of)\b/i.test(c.after) === false && !/\bfrom\b/i.test(c.after) && c.after.trim()) ? { kind: 'income', amount: c.amount, note: about(`${c.before} ${c.after.replace(/\b(?:came|went|is|was) (?:in|paid|through)\b/i, '')}`) } : null;
   }
+  const into = plain.match(new RegExp(`^(?:put|moved|added|transferred|paid) (.*?${NUM}.*?) (?:into|in|to|towards?) (.+)$`, 'i'));
+  if (into) {
+    const c = cash(into[1], '(?<keep>)');
+    const goal = goalNamed(into[3], goals);
+    if (c && !/[\p{L}]/u.test(c.before + c.after) && (goal || (/\b(?:savings?|goal|emergency fund)\b/i.test(into[3]) && !/^paid/i.test(plain)))) return { kind: 'expense', amount: c.amount, note: about(into[3]), saved: true, ...(goal && { goal: goal.id }) };
+  }
   const saved = plain.match(/^(?:saved|put away|put aside|invested)\b\s*/i);
   const spent = saved || plain.match(/^(?:had to pay|spent|paid|paying|bought|got)\b\s*/i);
   if (spent) {
     const word = spent[0].trim().toLowerCase();
     const c = cash(plain.slice(spent[0].length), word === 'bought' || word === 'got' ? '\\bfor (?<keep>)' : '(?<keep>)');
-    return c ? { kind: 'expense', amount: c.amount, note: about(`${c.before.replace(/\bfor $/i, '')} ${c.after}`) || (saved ? 'Savings' : ''), saved: !!saved } : null;
+    if (!c) return null;
+    const what = `${c.before.replace(/\bfor $/i, '')} ${c.after}`.trim();
+    const debt = !saved && word !== 'bought' && word !== 'got' && debtNamed(what, debts);
+    const goal = saved && goalNamed(what, goals);
+    return { kind: 'expense', amount: c.amount, note: about(debt ? what.replace(/^(?:off|towards?|onto|into)\s+/i, '') : what) || (saved ? 'Savings' : ''), saved: !!saved, ...(goal && { goal: goal.id }), ...(debt && { debt: debt.id }) };
   }
   const cost = plain.match(/^(.+?) costs? (?:me |us )?/i);
   const c = cost ? cash(plain.slice(cost[0].length), '^(?<keep>)') : cash(plain) || (/^\d[\d ,.]* (?:on|for) (?!breakfast|lunch|dinner)/i.test(plain) ? cash(plain, '^(?<keep>)') : null);
@@ -175,6 +195,9 @@ function habit(text, habits) {
   // "Read for 30 minutes" does not say that "Read 20 pages" is done.
   const wants = found.h.name.match(MEASURE)?.[1], got = text.match(MEASURE)?.[1];
   if (wants && got && measure(wants) !== measure(got)) return null;
+  // Nor do 10 pages when the habit is 20.
+  const least = value(found.h.name.match(new RegExp(NUM))?.[1] || '0'), did = value(text.match(MEASURE)?.[0].match(new RegExp(NUM))?.[1] || '0');
+  if (wants && got && goalOf(found.h) <= 1 && did < least) return null;
   const amount = goalOf(found.h) > 1 ? value(text.match(new RegExp(NUM))?.[1] || '1') : 1;
   return { kind: 'habit', id: found.h.id, name: found.h.name, amount };
 }
@@ -194,10 +217,83 @@ function workout(text) {
   return { kind: 'workout', name: sport[0], duration: minutes || null, notes: far ? `${value(far[1])} km` : '' };
 }
 
+/* Sets and weights: "bench press 3 sets of 10 at 60 kg", "squats 80 kilos 3x8". */
+const KG = '(?:kg|kgs|kilos?|kilograms?)', LB = '(?:lbs?|pounds?)';
+const TIMES = new RegExp('\\b(\\d{1,2}) ?(?:sets?(?: of)? ?|x ?|by ?)(\\d{1,3})\\b(?: ?(?:reps?|times))?', 'i');
+const LOAD = new RegExp(`(?:\\b(?:at|with|of|on) )?${NUM} ?(${KG}|${LB})\\b`, 'i');
+function lift(text, unit) {
+  const plain = text.replace(ME, '').replace(/^(?:did|do|done|finished|lifted|managed)\s+/i, '');
+  const sets = plain.match(TIMES);
+  if (!sets || !Number(sets[1]) || !Number(sets[2])) return null;
+  let rest = plain.replace(sets[0], ' ');
+  const load = rest.match(LOAD);
+  if (load) rest = rest.replace(load[0], ' ');
+  const bare = !load && rest.match(new RegExp(`\\b(?:at|with) ${NUM}\\s*$`, 'i'));
+  if (bare) rest = rest.replace(bare[0], ' ');
+  const name = about(rest.replace(/\b(?:each|per side)\b/gi, ' '));
+  // More numbers, or a whole story, is not the name of an exercise.
+  if (!name || /\d/.test(name) || name.split(' ').length > 5) return null;
+  if (!load && !/\b(?:sets?|reps?)\b/i.test(sets[0]) && !musclesFor(name).length) return null; // "3 x 2 meetings"
+  const said = load?.[2] ? (/^k/i.test(load[2]) ? 'kg' : 'lb') : unit;
+  const amount = load || bare ? value((load || bare)[1]) * (said === unit ? 1 : said === 'kg' ? 2.20462 : 1 / 2.20462) : 0;
+  return { kind: 'lift', name: exerciseName(name) || name, sets: Number(sets[1]), reps: Number(sets[2]), weight: Math.round(amount * 10) / 10 };
+}
+
+/* Time spent: "studied biology for two hours", "read for 30 minutes". */
+const LEARN = /\b(?:homework|assignments?|maths?|revision|essays?|exams?|tests?|biology|physics|chemistry|history|geography|accounting|english|afrikaans|science|lectures?|class(?:es)?|course|school ?work|study(?:ing)?|studies)\b/i;
+function focus(text) {
+  const plain = text.replace(ME, '');
+  const time = plain.match(new RegExp(`${NUM}[ -]?(minutes?|mins?|hours?|hrs?)\\b(?: (?:and )?(\\d{1,2}) ?(?:minutes?|mins?)\\b)?`, 'i'));
+  if (!time) return null;
+  const activity = /^(?:studied|revised|was studying|been studying)\b/i.test(plain) || (/^(?:spent|did|worked)\b/i.test(plain) && LEARN.test(plain)) ? 'study'
+    : /^(?:read|was reading|been reading)\b/i.test(plain) || (/^spent\b/i.test(plain) && /\breading\b/i.test(plain)) ? 'reading'
+      : /^(?:worked on|was working on|been working on)\b/i.test(plain) ? 'work' : null;
+  const minutes = Math.round(value(time[1]) * (/^h/i.test(time[2]) ? 60 : 1)) + Number(time[3] || 0);
+  return activity && minutes > 0 && minutes <= 960 ? { kind: 'focus', activity, minutes } : null;
+}
+
+/* Books the user is reading: "read 20 pages of Deep Work", "I'm on page 120 of Deep Work". */
+function book(text, books = [], { byName = false } = {}) {
+  const on = text.match(/\b(?:on|at|to|reached) page (\d{1,4})\b/i);
+  const read = !on && text.replace(ME, '').match(/^read (?:another )?(\d{1,4}) (?:more )?pages?\b/i);
+  if (!on && !read) return null;
+  const said = new Set(stems(text));
+  const reading = books.filter(b => b.status === 'reading');
+  const named = reading.filter(b => { const words = stems(b.title.split(/[:(–]/)[0]); return words.length && words.every(w => said.has(w)); });
+  const loose = /\b(?:of|in|from) (?!my book|the book)\S/i.test(text.replace(/page \d+/i, ''));
+  const found = named.length === 1 ? named[0] : !byName && !loose && reading.length === 1 && !named.length ? reading[0] : null;
+  if (!found) return null;
+  const last = Number(found.pages) || Infinity;
+  const page = on ? Number(on[1]) : (Number(found.pagesRead) || 0) + Number(read[1]);
+  return page > 0 && (!on || page <= last) ? { kind: 'book', id: found.id, name: found.title, page: Math.min(page, last), ...(read && { more: Number(read[1]) }) } : null;
+}
+
+/* Something on the list that is done now: "I called the dentist", "finished the report". */
+const PAST = { bought: 'buy', paid: 'pay', sent: 'send', wrote: 'write', written: 'write', made: 'make', took: 'take', taken: 'take', got: 'get', met: 'meet', brought: 'bring', went: 'go', did: 'do', fed: 'feed', built: 'build', found: 'find', sold: 'sell', spoke: 'speak', gave: 'give', swept: 'sweep', hung: 'hang', rang: 'ring', chose: 'choose' };
+const DONE = /^(?:(?:have )?(?:finished|completed|done(?: with)?|ticked off|crossed off|mark(?:ed)?|tick(?:ed)?(?: off)?)\b\s*)/i;
+const taskStems = text => stems(text.replace(/[\p{L}]+/gu, w => PAST[w.toLowerCase()] || w));
+function doneTask(text, tasks = []) {
+  const plain = text.replace(ME, '');
+  const told = DONE.test(plain) || /\b(?:is|are) (?:done|finished)$/i.test(plain);
+  const first = plain.match(/^[\p{L}]+/u)?.[0].toLowerCase() || '';
+  if (!told && !PAST[first] && !/ed$/.test(first)) return null;
+  const said = taskStems(plain.replace(DONE, '').replace(/\s+(?:as|is|are) (?:done|finished)$/i, ''));
+  const fits = tasks.filter(t => t.status !== 'done').filter(t => {
+    const words = taskStems(told ? t.title.replace(/^(?:finish|complete|do)\s+(?=\S)/i, '') : t.title);
+    // Every word of the task was said, and hardly anything else. A task of one word needs "done" to go with it.
+    return words.length && (words.length > 1 || told) && words.every(w => said.includes(w)) && said.length <= words.length + 1;
+  });
+  const names = new Set(fits.map(t => t.title.toLowerCase()));
+  if (names.size !== 1) return null; // none, or more than one it could be
+  const [found] = [...fits].sort((a, b) => String(a.due || '9').localeCompare(String(b.due || '9')));
+  return { kind: 'done', id: found.id, name: found.title };
+}
+
 const FEELINGS = [[2, 'not (?:so |too |very |that )?(?:good|great|well|happy)'], [5, 'great|amazing|awesome|fantastic|wonderful|excellent|brilliant'], [4, 'good|happy|nice|lekker|calm'], [3, 'ok|okay|fine|alright|all right|so-so|meh|average'], [1, 'awful|terrible|horrible|depressed|miserable'], [2, 'low|sad|down|tired|stressed|bad|anxious|exhausted|upset|sick']];
 const VERY = /^(?:(?:really|very|so|a bit|a little|pretty|quite|super|kind of)\s+)+/i;
 function mood(text) {
-  const m = text.trim().replace(LEAD, '').match(/^(?:(?:i|i am|i['’]m|im|i was|i['’]ve been)\s+)?(?:feel|feeling|felt)\s+(.+)$/i) || text.trim().match(/^(?:my day|the day|today|it) (?:is|was|has been) (.+)$/i);
+  const m = text.trim().replace(LEAD, '').match(/^(?:(?:i|i am|i['’]m|im|i was|i['’]ve been)\s+)?(?:feel|feeling|felt)\s+(.+)$/i) || text.trim().match(/^(?:my day|the day|today|it)(?: (?:is|was|has been)|['’]s been) (?:a (?=.+ day\b))?(.+)$/i)
+    || text.trim().replace(LEAD, '').match(/^(?:i(?:['’]ve| have)? )?(?:had|having) an? (.+?) (?:day|morning|afternoon|evening)\b(?: (?:today|so far|at work|at school))?$/i);
   if (!m) {
     const am = text.trim().replace(LEAD, '').match(/^(?:i am|i['’]?m|i was|i['’]ve been) (.+?)(?: (?:now|today|tonight))?$/i);
     const words = am?.[1].replace(VERY, '');
@@ -243,8 +339,8 @@ function readPart(said, about, carried, after) {
   if (NOT.test(text)) return { kind: 'unknown', text: said };
   const { day, rest, night } = pastDay(digits(text), today);
   const s = state.settings;
-  const found = sleep(rest) || weight(rest, s.weightUnit) || water(rest.replace(ME, m => (/had/i.test(m) ? 'had ' : '')), s.waterGlass) || money(rest, after)
-    || meal(rest, state.foods, now.getHours(), after, state.recipes) || habit(rest, state.habits) || workout(rest) || mood(said) || mood(rest);
+  const found = lift(rest, s.weightUnit) || sleep(rest) || weight(rest, s.weightUnit) || water(rest.replace(ME, m => (/had/i.test(m) ? 'had ' : '')), s.waterGlass) || money(rest, after, state.goals, state.debts)
+    || meal(rest, state.foods, now.getHours(), after, state.recipes) || habit(rest, state.habits) || book(rest, state.books) || focus(rest) || workout(rest) || mood(said) || mood(rest) || doneTask(rest, state.tasks);
   // A night belongs to the day you wake up.
   if (found) return { ...found, day: found.kind === 'sleep' && night ? today : day || carried || today, text: said, dayless: !day };
   return { ...(plainTask(text, now) || { kind: 'unknown' }), text: said };
@@ -264,7 +360,13 @@ export function readSpoken(input, state, now = new Date()) {
   const text = String(input || '').replace(/\b([ap])\.m\.?/gi, '$1m').trim();
   const entries = [];
   const about = { state, now };
-  const push = entry => { if (/[\p{L}\p{N}]/u.test(entry.text.replace(LEAD, ''))) entries.push({ ...entry, text: tidy(entry.text) }); };
+  const push = entry => {
+    if (!/[\p{L}\p{N}]/u.test(entry.text.replace(LEAD, ''))) return;
+    entries.push({ ...entry, text: tidy(entry.text) });
+    // "Read 20 pages of Deep Work" is the habit, and the book too.
+    const read = entry.kind === 'habit' && book(digits(entry.text.replace(LEAD, '')), state.books, { byName: true });
+    if (read) entries.push({ ...read, day: entry.day, text: `${tidy(entry.text)} (book)` });
+  };
   const sentences = text.split(BREAK);
   for (let i = 0; i < sentences.length; i += 2) {
     const sentence = sentences[i].trim();
@@ -321,10 +423,19 @@ export function spokenCategory(state, entry) {
 export function saveSpoken(store, entries) {
   const before = store.state;
   const quiet = { silent: true };
+  const lifts = new Map(); // the exercises of one day are one workout
   for (const e of entries) {
     const s = store.state;
     if (e.kind === 'task') store.add('tasks', { title: e.title, due: e.due, remindAt: e.remindAt, repeat: e.repeat, priority: 'medium', status: 'todo', subtasks: [], notes: '' }, quiet);
-    else if (e.kind === 'expense' || e.kind === 'income') store.add('transactions', { type: e.kind, amount: e.amount, category: e.category, note: e.note, date: e.day, photos: [] }, quiet);
+    else if (e.kind === 'expense' || e.kind === 'income') store.add('transactions', { type: e.kind, amount: e.amount, category: e.category, note: e.note, date: e.day, photos: [], ...(e.goal && e.category === 'Savings' && { goal: e.goal }), ...(e.debt && { debt: e.debt }) }, quiet);
+    else if (e.kind === 'lift') {
+      const exercise = { name: e.name, muscles: musclesFor(e.name), sets: e.sets, reps: e.reps, weight: e.weight };
+      const id = lifts.get(e.day);
+      if (id) store.update('workouts', id, w => ({ exercises: [...w.exercises, exercise] }), quiet);
+      else lifts.set(e.day, store.add('workouts', { name: 'Workout', date: e.day, duration: null, notes: '', exercises: [exercise] }, quiet).id);
+    } else if (e.kind === 'focus') store.add('sessions', { activity: e.activity, minutes: e.minutes, date: e.day }, quiet);
+    else if (e.kind === 'book') store.update('books', e.id, b => ({ pagesRead: e.page, ...(b.pages && e.page >= b.pages && { status: 'finished', finishedAt: e.day }) }), quiet);
+    else if (e.kind === 'done') { if (store.find('tasks', e.id)?.status !== 'done') completeTask(store, e.id, e.day && e.day !== dateKey(new Date()) ? { at: new Date(`${e.day}T12:00`), day: e.day } : {}); }
     else if (e.kind === 'water') addWater(store, e.day, e.ml);
     else if (e.kind === 'weight') store.add('weights', { date: e.day, weight: e.weight, bodyFat: null, note: '' }, quiet);
     else if (e.kind === 'meal') store.add('meals', { name: e.name, type: e.type, date: e.day, calories: e.calories, protein: e.protein, carbs: e.carbs, fat: e.fat, grams: e.grams, per100: e.per100, ...(e.servings && { servings: e.servings }) }, quiet);
