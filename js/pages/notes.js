@@ -5,8 +5,9 @@ import { go, refresh, clearParams } from '../app.js';
 import { canSpeak, endVoice, toggleVoice } from '../voice.js';
 import { isEntry } from '../logic/journal.js';
 import { compareNote, oldLinks, tickLines } from '../logic/note-tasks.js';
-import { isPlan, readPlan } from '../logic/plan-text.js';
+import { isPlan, readPlan, scheduleLines } from '../logic/plan-text.js';
 import { completeTask, reopenTask } from '../logic/tasks.js';
+import { momentOf } from '../logic/reminders.js';
 import { canRemind, reminderSaved } from '../reminders.js';
 import { pageHeader, primaryButton, removeWithUndo } from './common.js';
 import { reviewPlan } from './plan-review.js';
@@ -85,7 +86,7 @@ function openNote(id) {
 }
 
 /** Adds the tasks written in the open note to the task list. Done when the user leaves the note, so half a line never becomes a task. */
-function takeTasks() {
+function takeTasks({ ask = true } = {}) {
   flushSave();
   const n = store.find('notes', selectedId);
   if (!n) return;
@@ -94,6 +95,9 @@ function takeTasks() {
   const plans = found.add.filter(a => isPlan(a.link.line));
   found.add = found.add.filter(a => !plans.includes(a));
   if (document.hidden) found.links = found.links.filter(l => !plans.some(p => p.link === l));
+  const asking = ask && !document.hidden;
+  const list = newSchedule(n, asking);
+  if (asking && (plans.length || list.length)) setTimeout(() => review([...plans.flatMap(p => readPlan(p.link.line)), ...list]), 0);
   if (JSON.stringify(found.links) === JSON.stringify(links)) return;
   const quiet = { silent: true };
   const open = id => store.find('tasks', id)?.status === 'todo';
@@ -104,7 +108,18 @@ function takeTasks() {
   links = found.links;
   store.update('notes', n.id, { taskLinks: links });
   tellAdded(found.add.map(a => a.task), found.change.map(c => c.patch).filter(p => p.remindAt));
-  if (plans.length && !document.hidden) setTimeout(() => review(plans.flatMap(p => readPlan(p.link.line))), 0);
+}
+
+/** Lines such as "Run - 4 Jan - 04:40" that are still to come and not in Tasks. Each line is asked about once. */
+function newSchedule(n, asking) {
+  const now = new Date();
+  const lines = scheduleLines(n.body, now);
+  const seen = new Set(n.scheduleSeen || []);
+  const fresh = lines.filter(l => !seen.has(l.line));
+  if (!asking || !fresh.length) return [];
+  store.update('notes', n.id, { scheduleSeen: lines.map(l => l.line) }, { silent: true });
+  const known = l => store.state.tasks.some(t => t.due === l.due && t.title.toLowerCase() === l.title.toLowerCase());
+  return fresh.filter(l => momentOf(l.due, l.remindAt) > now && !known(l)).map(({ title, due, remindAt }) => ({ title, due, remindAt, repeat: 'none', timed: true }));
 }
 
 async function review(tasks, options) {
@@ -114,7 +129,7 @@ async function review(tasks, options) {
 /** Looks for tasks in the whole open note, leaving out the lines that already are one. */
 function findTasks() {
   endVoice();
-  takeTasks();
+  takeTasks({ ask: false }); // the whole note is shown below
   const n = store.find('notes', selectedId);
   const task = link => link.id && store.find('tasks', link.id);
   const own = links.filter(task);

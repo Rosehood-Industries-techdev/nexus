@@ -18,7 +18,7 @@ export function taskView(tasks, view, today = todayKey()) {
   }
 }
 
-/** Overdue first, then by due date, then by priority. Tasks without a date go last. */
+/** Overdue first, then by due date, then by priority, then by reminder time. Tasks without a date go last. */
 export function sortTasks(tasks) {
   return [...tasks].sort((a, b) => {
     if (a.due !== b.due) {
@@ -26,7 +26,7 @@ export function sortTasks(tasks) {
       if (!b.due) return -1;
       return a.due.localeCompare(b.due);
     }
-    return (PRIORITY_ORDER[a.priority] ?? 1) - (PRIORITY_ORDER[b.priority] ?? 1);
+    return (PRIORITY_ORDER[a.priority] ?? 1) - (PRIORITY_ORDER[b.priority] ?? 1) || (a.due ? (a.remindAt || '99').localeCompare(b.remindAt || '99') : 0);
   });
 }
 

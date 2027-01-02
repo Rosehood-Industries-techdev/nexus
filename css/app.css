@@ -755,6 +755,7 @@ body:has(.round) .fab { display: none; }
 .plan-item { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .plan-item [type=checkbox] { flex: none; width: 20px; height: 20px; accent-color: var(--accent); }
 .plan-item [type=text] { flex: 1; min-width: 0; }
+.plan-clock { flex: none; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .note-title { height: auto !important; padding: 4px 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
 .note-tags { height: 32px !important; font-size: 13px; }
 .note-body { flex: 1; min-height: 420px; border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 8px 0 !important; font-size: 15px; line-height: 1.7; resize: none; }

@@ -3,6 +3,12 @@
 import { isNewer } from './updates.js';
 
 export const NEWS = [
+  { version: '1.1.26', items: [
+    'Lists in your notes work: write lines such as "Run - 4 Jan - 04:40" and Nexus finds every one, whatever the task is called.',
+    'When you leave a note with a list like that, Nexus shows the tasks and asks if you want to add them, each with its own time.',
+    'Find tasks shows the time of each task, and a time you wrote for today is kept.',
+    'Tasks for the same day are in order of their time.',
+  ] },
   { version: '1.1.25', items: [
     'Search now finds settings too. Try "backup", "dark mode" or "PIN".',
     'Settings is a short list. Tap a part to open it.',

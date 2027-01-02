@@ -17,7 +17,7 @@ const VERB = /^(?:to\s+)?(?:buy|call|phone|text|email|e-mail|send|pay|book|clean
 const FILLER = /\b(?:u+m+|u+h+|e+r+m*|you know|i mean|basically|like i said)\b,?\s*/gi;
 const LEAD = /^(?:[\s,.;:–-]+|(?:and|then|so|also|plus|but|okay|ok|well|as well as|along with|in|on|with|another|an?|the)\s+|(?:it|that|there)(?:'s|’s| is| are| will be)\s+|(?:i|we)(?:'m|’m| am| are)\s+(?:going to|doing|having)\s+|(?:i|we)(?:'ll|’ll| will| need to| must| should| want to)\s+(?:be doing\s+|do\s+|have\s+)?|(?:i|we)(?:'ve| have| had)?(?: got)?(?: to)?\s+(?:do\s+)?|(?:need to|have to|must|should)\s+)/i;
 /** Telling, not planning: "Monday was long". */
-const STORY = /^(?:was|were|is|are|am|went|felt|slept|missed|did|didn't|had|got|been|feel|think)\b/i;
+const STORY = /^(?:was|were|is|are|am|went|met|saw|felt|slept|missed|did|didn't|had|got|been|feel|think)\b/i;
 const TAIL = /(?:[\s,.;:!?–-]+|\s(?:and|then|so|on|also|as well|with|or|but))$/i;
 /** From here on it is talk about the plan, not part of it. */
 const CLOSING = /(?:,?\s*\b(?:and|so)\s+)?\b(?:that|this|it)(?:'s|’s| is| was| would be| will be| should be)\s+(?:it\b|all\b|everything|the end|about it|the plan|my (?:week|plan)).*$/is;
@@ -43,6 +43,73 @@ function findWeek(text, today) {
   if ((now - at) / 86_400_000 > 180) at.setFullYear(at.getFullYear() + 1);
   return weekStart(addDays(dateKey(at), how?.toLowerCase() === 'after' ? 1 : 0));
 }
+
+// Lines of a written schedule: "Reflex - 2 Jan - 19:00", "04:40 | Run", "Sat 2 January: Case study".
+// The day and the time say that it is something to do, so the words themselves can be anything.
+const SHORT_MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const SHORT_DAY = `(?:${DAY}|mon|tues?|wed|thurs?|thu|fri|sat|sun)`;
+const DATE = `(?:${SHORT_DAY}\\.?,?\\s+)?(?:(?<d1>\\d{1,2})${TH}?(?:\\s+of)?\\s+(?<m1>${SHORT_MONTH})\\b\\.?(?:,?\\s+(?<y1>20\\d\\d))?|(?<m2>${SHORT_MONTH})\\.?\\s+(?<d2>\\d{1,2})${TH}?(?![\\d:])(?:,?\\s+(?<y2>20\\d\\d))?|(?<y3>20\\d\\d)-(?<m3>\\d\\d)-(?<d3>\\d\\d)|(?<d4>\\d{1,2})/(?<m4>\\d{1,2})(?:/(?<y4>20\\d\\d))?)`;
+const CLOCK = '(?:\\d{1,2}[:h]\\d{2}(?:\\s?[ap]\\.?m\\b\\.?)?|\\d{1,2}(?:\\.\\d{2})?\\s?[ap]\\.?m\\b\\.?)';
+const CLOCKS = `(?:at\\s+|from\\s+)?(?<clock>${CLOCK})(?:\\s*(?:[-–—]|to|until)\\s*${CLOCK})?`;
+const MARK = '[-–—|,;:]';
+const ends = token => ({
+  end: new RegExp(`(?:^|(?<gap>\\s*${MARK}\\s*|\\s+))(?:on\\s+)?${token}[\\s.,;|]*$`, 'i'),
+  start: new RegExp(`^[\\s|]*(?:on\\s+)?${token}(?:(?<gap>\\s*${MARK}\\s*|\\s+)|$)`, 'i'),
+});
+const DATE_ENDS = ends(DATE), CLOCK_ENDS = ends(CLOCKS);
+
+function dateOf(g, today) {
+  const date = Number(g.d1 || g.d2 || g.d3 || g.d4), year = Number(g.y1 || g.y2 || g.y3 || g.y4) || 0;
+  const name = g.m1 || g.m2;
+  const month = name ? MONTHS.indexOf(name.slice(0, 3).toLowerCase()) : Number(g.m3 || g.m4) - 1;
+  const at = new Date(year || parseKey(today).getFullYear(), month, date);
+  if (at.getDate() !== date || at.getMonth() !== month) return null;
+  // Without a year: the nearest one, so a list written in December can run into January.
+  const away = (at - parseKey(today)) / 86_400_000;
+  if (!year && Math.abs(away) > 183) at.setFullYear(at.getFullYear() + (away < 0 ? 1 : -1));
+  return dateKey(at);
+}
+
+/** The parts of a schedule line: { title, day, time, marked, first }, or null. `marked`: with a dash or the like. `first`: it starts with the day. */
+function scheduleLine(line, now, fullClock) {
+  let rest = line.replace(/\*\*/g, '').trim(), day = null, time = null, marked = false, first = false;
+  for (let again = true; again;) {
+    again = false;
+    for (const side of ['end', 'start']) {
+      const date = !day && rest.match(DATE_ENDS[side]);
+      const key = date && dateOf(date.groups, dateKey(now));
+      const clock = !key && !time && rest.match(CLOCK_ENDS[side]);
+      const text = clock && clock.groups.clock;
+      // "4:40" in a list that also says 19:00 or 05:10 is early in the morning.
+      const read = text && readWhen(`x at ${fullClock && /^\d[:h]/.test(text) && !/m/i.test(text) ? `0${text}` : text}`, now).time;
+      const m = key ? date : read ? clock : null;
+      if (!m) continue;
+      if (key) { day = key; first = side === 'start'; } else time = read;
+      marked ||= new RegExp(MARK).test(m.groups.gap || '');
+      rest = side === 'end' ? rest.slice(0, m.index) : rest.slice(m[0].length);
+      again = true;
+      break;
+    }
+  }
+  if (!day && !time) return null;
+  return { title: trimAll(rest, new RegExp(`^(?:\\s|${MARK})+|(?:\\s|${MARK})+$`)), day, time, marked, first };
+}
+
+/** Sentences, not lines of a list: "We met on 2 January at 10:00". */
+const PROSE = /^(?:i|we|it|he|she|they|you|there|this|that)\b|[.!?]\s|[,;]|\band\b/i;
+const isEntryLine = s => !!s && /\p{L}/u.test(s.title) && count(s.title) <= 12 && (s.marked ? !/^(?:i|we|he|she|they)\b/i.test(s.title) : !PROSE.test(s.title) && count(s.title) <= 6);
+const hasFullClock = text => /(?:^|[^\d:])(?:0\d|1[3-9]|2[0-3])[:h]\d\d\b/.test(text);
+const bare = raw => raw.replace(/^\s*#+\s*/, '').replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').replace(/^\[[ x]?\]\s*/i, '');
+
+/** The lines of a note that are plainly a schedule, with a day, a time and a dash between them: [{ line, title, due, remindAt }]. Checklist lines are not in it. */
+export function scheduleLines(text, now = new Date()) {
+  const full = hasFullClock(String(text || ''));
+  return String(text || '').split('\n').filter(raw => !/^\s*(?:[-*]\s*)?\[[ x]?\]/i.test(raw)).flatMap(raw => {
+    const s = scheduleLine(bare(raw), now, full);
+    return isEntryLine(s) && s.marked && s.day && s.time ? [{ line: raw.trim(), title: capital(s.title), due: s.day, remindAt: s.time }] : [];
+  });
+}
+const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** Every mention of a day in a line: { index, end, day, part }. `at` remembers the last day, so days run forward through the plan. */
 function findDays(line, at) {
@@ -132,18 +199,32 @@ export function readPlan(text, now = new Date(), { loose = false } = {}) {
   const all = String(text || '').replace(/[’]/g, "'");
   const at = { today, week: findWeek(all, today), day: null };
   const tasks = [];
+  const keep = task => { if (!tasks.some(t => t.title === task.title && t.day === task.day && t.time === task.time)) tasks.push(task); };
+  const full = hasFullClock(all);
   const add = (words, day, part, clock) => {
     for (const [i, piece] of pieces(words).entries()) {
       const when = readWhen(clock && !i ? `${piece} ${clock}` : part ? `${piece} in the ${part === 'night' ? 'evening' : part}` : piece, now);
-      if (tasks.some(t => t.title === when.title && t.day === (day || when.day))) continue;
-      tasks.push({ title: when.title, day: day || when.day, time: when.time, repeat: when.repeat });
+      keep({ title: when.title, day: day || when.day, time: when.time, repeat: when.repeat });
     }
   };
   let heading = null;
   for (const raw of all.split('\n')) {
     const bullet = /^\s*(?:[-*•]|\d+[.)])\s+/.test(raw);
-    const line = raw.replace(/^\s*#+\s*/, '').replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').replace(/^\[[ x]?\]\s*/i, '');
+    const line = bare(raw);
     if (!line.trim()) { continue; }
+    const s = scheduleLine(line, now, full);
+    if (s?.day && !s.time && (s.first || !s.title) && !isPlainDate(line)) {
+      // "Sat 2 Jan" above its tasks, or "2 Jan - maths, a bag exercise".
+      at.day = s.day;
+      heading = { day: s.day, part: '' };
+      if (s.title) add(s.title, s.day, '');
+      continue;
+    }
+    if (isEntryLine(s) && (s.day && (s.time || s.marked) || s.time && s.marked && (heading || loose))) {
+      const day = s.day || heading?.day || (s.time > now.toTimeString().slice(0, 5) ? today : addDays(today, 1));
+      keep({ title: capital(s.title), day, time: s.time, repeat: 'none' });
+      continue;
+    }
     const days = findDays(line, at);
     if (!days.length) {
       if (heading) add(line, heading.day, heading.part);
@@ -172,8 +253,12 @@ export function readPlan(text, now = new Date(), { loose = false } = {}) {
   return tasks.map(({ title, day, time, repeat }) => ({
     title, repeat, due: day || soon.day,
     remindAt: time || (day && day !== today ? '09:00' : soon.time),
+    ...(time ? { timed: true } : {}), // the plan itself says when
   }));
 }
+
+/** A full month name without a dash is read by findDays, which knows more about sentences: "On 5 January start the course". */
+const isPlainDate = line => new RegExp(`\\b${MONTH}\\b`, 'i').test(line) && !new RegExp(`${MARK}`).test(line) && count(line) > 3;
 
 const soundsLikeTask = sentence => /\b(?:i|we) (?:need|have|must|should|want|still have)(?: to)?\s/i.test(sentence) && VERB.test(trimAll(sentence, LEAD)) || VERB.test(trimAll(sentence.trim(), LEAD));
 
