@@ -1,6 +1,6 @@
 // What a month's spending says: regular payments, biggest shops, bank fees and anything out of the ordinary.
 import { addDays, addMonths, daysBetween, monthKey, sum, todayKey } from '../util.js';
-import { HINTS, shopKey } from './statement.js';
+import { HINTS, remember, shopKey } from './statement.js';
 
 const NOT_SHOPS = ['Savings', 'Bank fees', 'Cash'];
 const MONTH = 30.44;
@@ -9,7 +9,7 @@ const median = list => { const s = [...list].sort((a, b) => a - b); return s.len
 const byDate = (a, b) => a.date.localeCompare(b.date);
 function groupBy(list, keyOf) {
   const groups = new Map();
-  for (const item of list) { const key = keyOf(item); if (key) groups.set(key, [...(groups.get(key) || []), item]); }
+  for (const item of list) { const key = keyOf(item); if (!key) continue; if (groups.has(key)) groups.get(key).push(item); else groups.set(key, [item]); }
   return groups;
 }
 
@@ -18,11 +18,11 @@ function groupBy(list, keyOf) {
 const GENERIC = /^(pizza|burger|coffee|cafe|restaurant|supermarket|petrol|fuel|garage|parking|electricity|water|municipal\w*|airtime|fibre|pharmacy|doctor|dentist|hospital|medical|gym|rent|bond|levy|levies|game|school|university|college|tuition|hotel|lodge|savings?|investment|fees?)$/;
 const hint = text => HINTS.find(([, pattern]) => pattern.test(text))?.[0];
 /** Branches of a known chain count as one shop: "checkers sandton" and "checkers rosebank" are "checkers". */
-export function chainKey(note) {
+export const chainKey = remember(note => {
   const key = shopKey(note);
   const first = key.split(' ')[0];
   return !GENERIC.test(first) && hint(first) && hint(first) === hint(key) ? first : key;
-}
+});
 const title = s => s.split(' ').map(w => (/[aeiouy]/i.test(w) ? w.charAt(0).toUpperCase() + w.slice(1) : w.toUpperCase())).join(' '); // KFC, DSTV
 /** The newest wording, without card numbers. Names a bank wrote in capitals are calmed down. */
 function nameOf(items, key) {

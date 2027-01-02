@@ -108,7 +108,7 @@ export async function reminderSaved(time, day) {
   if (day && momentOf(day, time) <= new Date()) toast('That time has already passed, so this reminder will not show.', { timeout: 7000 });
   await turnOnReminders();
   if (!reminderStatus.on || reminderStatus.exact || localStorage.getItem(ASKED_KEY)) return;
-  localStorage.setItem(ASKED_KEY, '1');
+  try { localStorage.setItem(ASKED_KEY, '1'); } catch { /* full: then it may ask once more */ }
   const yes = await confirmDialog('Android may show reminders some minutes late to save battery. To get them on the minute, allow "Alarms & reminders" for Nexus on the next screen.', { title: 'Reminders right on time?', confirmLabel: 'Open setting', danger: false });
   if (yes) await allowExactReminders();
 }

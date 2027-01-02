@@ -7,6 +7,7 @@ import { STORAGE_KEY } from './store-key.js';
 import { localCurrency } from './logic/currency.js';
 import { deviceBackedStorage } from './native.js';
 import { convertWeights } from './logic/fitness.js';
+import { repair } from './logic/repair.js';
 
 export { STORAGE_KEY };
 export const DATA_VERSION = 1;
@@ -77,7 +78,7 @@ export function normalize(data) {
   const own = type => (Array.isArray(state.money.categories?.[type]) ? state.money.categories[type].filter(c => typeof c === 'string') : []);
   state.money.categories = { expense: own('expense'), income: own('income') };
   for (const name of COLLECTIONS) state[name] = Array.isArray(data[name]) ? data[name].filter(isItem) : []; // one broken item must not stop a page
-  return state;
+  return repair(state, base);
 }
 
 /** Throws a readable error if a file is not a Nexus backup. */
@@ -230,17 +231,29 @@ export function createStore(storage = memoryStorage(), { newUser = {} } = {}) {
     /** Backup files stay, so the way back to them does too. The copy in the user's own place is let go, so nothing replaces it. */
     reset() { state = { ...blankState(), settings: state.settings, lock: state.lock, backup: state.backup?.files ? { files: state.backup.files } : null }; commit(); },
 
+    /** Takes over what another browser tab saved, so this one does not overwrite it with its own older copy. */
+    reload() {
+      let data = null;
+      try { data = JSON.parse(storage.getItem(STORAGE_KEY)); } catch { /* keep what is here */ }
+      if (!isItem(data)) return;
+      state = normalize(data);
+      listeners.forEach(fn => fn({ state, outside: true }));
+    },
+
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   };
 }
 
 function browserStorage() {
+  let s;
   try {
-    const s = globalThis.localStorage;
+    s = globalThis.localStorage;
     s.setItem('nexus:probe', '1');
     s.removeItem('nexus:probe');
     return s;
   } catch {
+    // Full is not the same as missing: what is in there must still be read, or Nexus would open empty.
+    try { if (s.length) return s; } catch { /* not there at all */ }
     return undefined; // private mode or a non-browser runtime: fall back to memory
   }
 }

@@ -43,6 +43,7 @@ function edit(task, defaults = {}) {
     onSubmit: (data, form) => {
       if (data.remindAt && !data.due) return fieldError(form, 'due', 'Pick a due date for the reminder.');
       const record = { ...data, subtasks: toSubtasks(data.subtasks, task?.subtasks) };
+      if (task?.monthDay && data.due !== task.due) record.monthDay = null; // a day chosen now is the one meant
       task ? store.update('tasks', task.id, record) : store.add('tasks', { ...record, status: 'todo' });
       if (data.remindAt && (data.remindAt !== task?.remindAt || data.due !== task?.due)) setTimeout(() => reminderSaved(data.remindAt, data.due), 0);
     },

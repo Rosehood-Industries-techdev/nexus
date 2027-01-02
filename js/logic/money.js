@@ -45,27 +45,30 @@ export function removeCategory(state, type, name) {
   };
 }
 
+/** Adding many amounts leaves tiny fractions behind, which can show as "-0.00" or as just over a budget. */
+const cents = v => Math.round(v * 100) / 100 || 0;
 const signed = t => (t.type === 'income' ? 1 : -1) * (Number(t.amount) || 0);
 
 /** Income − spending − saved = net, which is how much the account went up or down. */
 export function monthTotals(transactions, month = monthKey()) {
   const items = transactions.filter(t => monthKey(t.date) === month);
-  const total = test => sum(items.filter(test), t => t.amount);
+  const total = test => cents(sum(items.filter(test), t => t.amount));
   const income = total(t => t.type === 'income' && t.category !== FROM_SAVINGS);
   const expense = total(t => t.type === 'expense' && t.category !== 'Savings');
   // Below zero when more came out of savings than went in.
-  const saved = total(t => t.type === 'expense' && t.category === 'Savings') - total(t => t.type === 'income' && t.category === FROM_SAVINGS);
+  const saved = cents(total(t => t.type === 'expense' && t.category === 'Savings') - total(t => t.type === 'income' && t.category === FROM_SAVINGS));
   const byCategory = {};
   for (const t of items) {
     if (t.type !== 'expense' || t.category === 'Savings') continue;
     const key = t.category || 'Other';
     byCategory[key] = (byCategory[key] || 0) + (Number(t.amount) || 0);
   }
+  for (const key of Object.keys(byCategory)) byCategory[key] = cents(byCategory[key]);
   if (saved > 0) byCategory.Savings = saved;
-  return { income, expense, saved, net: income - expense - saved, byCategory, count: items.length };
+  return { income, expense, saved, net: cents(income - expense - saved), byCategory, count: items.length };
 }
 
-export const balance = transactions => sum(transactions, signed);
+export const balance = transactions => cents(sum(transactions, signed));
 
 /** Income and expense for the `count` months ending with `month`, oldest first. */
 export function cashflow(transactions, month = monthKey(), count = 6) {
@@ -106,7 +109,7 @@ export function budgetProgress(budgets, transactions, month = monthKey()) {
   return budgets.map(b => {
     const spent = byCategory[b.category] || 0;
     const limit = Number(b.limit) || 0;
-    return { ...b, spent, limit, remaining: limit - spent, ratio: limit > 0 ? spent / limit : 0, over: spent > limit };
+    return { ...b, spent, limit, remaining: cents(limit - spent), ratio: limit > 0 ? spent / limit : 0, over: spent > limit };
   });
 }
 

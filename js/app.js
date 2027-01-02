@@ -1,5 +1,5 @@
 // App shell: routing, navigation, global search, theming, the focus timer and page event wiring.
-import { store } from './store.js';
+import { STORAGE_KEY, store } from './store.js';
 import { isNative, handleBackButton, onDeviceSaveError, setStatusBarTheme } from './native.js';
 import { html, icon, esc, toast } from './ui.js';
 import { startLock } from './lock.js';
@@ -67,7 +67,7 @@ let route = { page: 'dashboard', params: {} };
 /* ---------- Routing ---------- */
 function parseHash() {
   const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
-  const page = PAGES[path] ? path : 'dashboard';
+  const page = Object.hasOwn(PAGES, path) ? path : 'dashboard';
   return { page, params: Object.fromEntries(new URLSearchParams(query)) };
 }
 export function go(page, params = {}) {
@@ -132,6 +132,18 @@ function fitText() {
   }
 }
 
+/** Where the cursor is in a text field, or null for a field without one. */
+function cursorIn(el) {
+  try { return el.selectionStart === null ? null : [el.selectionStart, el.selectionEnd]; } catch { return null; }
+}
+/** Puts the cursor back where it was. If the text is not the same any more, it goes to the end. */
+function focusAgain(el, text, cursor) {
+  el.focus();
+  if (!cursor || typeof el.value !== 'string') return;
+  const [from, to] = el.value === text ? cursor : [el.value.length, el.value.length];
+  try { el.setSelectionRange(from, to); } catch { /* not a text input */ }
+}
+
 function render({ scrollTop = false } = {}) {
   if (pressing && !scrollTop) { waiting = true; return; }
   waiting = false;
@@ -141,15 +153,11 @@ function render({ scrollTop = false } = {}) {
   const scroll = scrollTop ? 0 : window.scrollY;
   const active = document.activeElement;
   const focusKey = active && main.contains(active) ? active.dataset.focusKey : null;
+  const [text, cursor] = focusKey ? [active.value, cursorIn(active)] : [];
   main.innerHTML = String(page.render({ state: store.state, params: route.params }));
   page.mount?.(main, { state: store.state, params: route.params });
   const refocus = focusKey && main.querySelector(`[data-focus-key="${focusKey}"]`);
-  if (refocus) {
-    refocus.focus();
-    if (typeof refocus.value === 'string' && refocus.setSelectionRange && refocus.type !== 'date') {
-      try { refocus.setSelectionRange(refocus.value.length, refocus.value.length); } catch { /* not a text input */ }
-    }
-  }
+  if (refocus) focusAgain(refocus, text, cursor);
   window.scrollTo(0, scroll);
   renderNav();
 }
@@ -203,6 +211,21 @@ function renderNav() {
   fitText();
 }
 
+/** Draws the page again for a reason outside of it, so what is being typed stays. */
+function renderAround() {
+  const key = el => (el.dataset.focusKey ? `[data-focus-key="${el.dataset.focusKey}"]` : el.id ? `#${CSS.escape(el.id)}` : null);
+  const active = document.activeElement;
+  const typed = [...document.querySelectorAll('#main input, #main textarea')]
+    .filter(el => key(el) && !/^(checkbox|radio|file)$/.test(el.type) && (el === active || (el.dataset.enter && el.value))).map(el => [key(el), el.value, el === active, cursorIn(el)]);
+  render();
+  for (const [selector, text, focused, cursor] of typed) {
+    const el = document.querySelector(`#main ${selector}`);
+    if (!el) continue;
+    if (el.value !== text) el.value = text;
+    if (focused) focusAgain(el, text, cursor);
+  }
+}
+
 /* ---------- A new day ---------- */
 let shownDay = todayKey();
 /** Nexus may stay open for days: once the date changes, the page is drawn again for today. */
@@ -211,9 +234,7 @@ function newDay({ returning = false } = {}) {
   const field = document.activeElement?.closest?.('#main input, #main textarea, #main select');
   if (field && !returning) return; // someone is typing: wait until they are done
   field?.blur(); // saves what was typed yesterday
-  const typed = [...document.querySelectorAll('#main input[data-enter][data-focus-key]')].filter(el => el.value).map(el => [el.dataset.focusKey, el.value]);
-  render();
-  for (const [key, text] of typed) { const el = document.querySelector(`#main [data-focus-key="${key}"]`); if (el && !el.value) el.value = text; }
+  renderAround();
 }
 
 /* ---------- Event delegation: pages declare actions instead of wiring listeners ---------- */
@@ -382,15 +403,21 @@ function boot() {
     if (isNative) setTimeout(() => setStatusBarTheme(lastStatusBarTheme === 'dark'), 300);
   });
 
-  store.subscribe(({ error }) => {
+  store.subscribe(({ error, outside }) => {
     if (error) {
       toast('Could not save: your browser storage is full. Export a backup and remove old items.', { timeout: 9000 });
       return;
     }
     applyTheme();
-    if (!document.querySelector('dialog[open]')) render();
-    else renderNav();
+    if (document.querySelector('dialog[open]')) renderNav();
+    else if (outside) renderAround();
+    else render();
   });
+  // Nexus open in two browser tabs: each takes over what the other one saves.
+  if (!isNative) {
+    window.addEventListener('storage', event => { if (event.key === STORAGE_KEY && event.newValue) store.reload(); });
+    window.addEventListener('pageshow', event => { if (event.persisted) store.reload(); });
+  }
   // A dialog closing may leave the page showing stale data; refresh once it is gone.
   new MutationObserver(changes => {
     const closed = changes.some(c => [...c.removedNodes].some(n => n.nodeName === 'DIALOG'));

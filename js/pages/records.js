@@ -24,6 +24,8 @@ function edit(record) {
   });
 }
 
+const muscles = lift => lift.muscles.map(m => MUSCLES[m]).filter(Boolean).join(', ');
+
 export default {
   title: 'Records',
   render({ state }) {
@@ -36,13 +38,13 @@ export default {
     }
     return html`
       ${pageHeader({ eyebrow: 'Health', title: 'Records', subtitle: 'Your personal bests. Lifts are picked up from your workouts automatically.', actions: primaryButton('add', 'Add record') })}
-      ${lifts.length ? panel('Best lifts', html`<div class="table-wrap"><table class="table">
+      ${lifts.length ? panel('Best lifts', html`<div class="table-wrap"><table class="table lifts-table">
         <thead><tr><th>Exercise</th><th>Best set</th><th title="Estimated one-rep max">Est. 1RM</th><th>Muscle</th><th>Date</th></tr></thead>
         <tbody>${lifts.map((l, i) => html`<tr>
-          <td>${i < 3 ? html`<span class="medal m${i + 1}">${icon('trophy')}</span>` : ''}<button class="link" data-action="progress" data-name="${l.name}">${l.name}</button></td>
+          <td>${i < 3 ? html`<span class="medal m${i + 1}">${icon('trophy')}</span>` : ''}<button class="link" data-action="progress" data-name="${l.name}">${l.name}</button><span class="tx-cat muted small">${muscles(l)}</span></td>
           <td>${fmtExact(l.weight)} ${unit} × ${l.reps}</td>
           <td><strong>${fmtExact(l.e1rm)} ${unit}</strong></td>
-          <td class="muted">${l.muscles.map(m => MUSCLES[m]).filter(Boolean).join(', ') || '–'}</td>
+          <td class="muted">${muscles(l) || '–'}</td>
           <td class="muted">${fmtDate(l.date)}</td></tr>`)}</tbody>
       </table></div><p class="muted small">Estimated one-rep max uses the Epley formula: weight × (1 + reps ÷ 30). Tap an exercise for its chart.</p>`) : ''}
       ${panel('Other records', manual.length ? html`<div class="card-grid">${manual.map(r => html`<article class="card record">

@@ -1,6 +1,6 @@
 import { store } from '../store.js';
 import { html, icon, empty, openDialog, formFields, readForm, barChart, toast } from '../ui.js';
-import { todayKey, addDays, weekStart, fmtDate, relDay, fmtNumber, sum, plural } from '../util.js';
+import { todayKey, addDays, parseKey, weekStart, fmtDate, relDay, fmtNumber, sum, plural } from '../util.js';
 import { MUSCLES, workoutVolume, workoutSets } from '../logic/fitness.js';
 import { EXERCISE_NAMES, exerciseName, inRounds, musclesFor, musclesOf, ownChoices } from '../logic/exercises.js';
 import { DEFAULT_REST, planFrom, startTraining } from '../logic/training.js';
@@ -164,7 +164,7 @@ export default {
     const weeks = Array.from({ length: 8 }, (_, i) => {
       const start = addDays(weekStart(today), -7 * (7 - i));
       const items = workouts.filter(w => w.date >= start && w.date <= addDays(start, 6));
-      return { label: fmtDate(start, { month: 'numeric', day: 'numeric' }), workouts: items.length, sets: sum(items, workoutSets) };
+      return { label: parseKey(start).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), workouts: items.length, sets: sum(items, workoutSets) };
     });
 
     if (!workouts.length) {

@@ -3,6 +3,16 @@
 import { isNewer } from './updates.js';
 
 export const NEWS = [
+  { version: '1.1.27', items: [
+    'Safer data: if your phone has no storage left for the app, Nexus no longer opens empty, and your newest changes are kept.',
+    'A monthly task on the 31st stays at the end of the month, also after February.',
+    'A damaged backup can no longer stop a page from opening.',
+    'Nexus open in two browser tabs: what you save in one is no longer lost in the other.',
+    'Nexus is faster when you have years of data.',
+    'The cursor stays where you put it when you change a word in the middle of a search or a note.',
+    'Spending exactly your budget no longer leaves tiny differences.',
+    'Your workout history uses the full width of a phone, and the dates under the chart are readable.',
+  ] },
   { version: '1.1.26', items: [
     'Lists in your notes work: write lines such as "Run - 4 Jan - 04:40" and Nexus finds every one, whatever the task is called.',
     'When you leave a note with a list like that, Nexus shows the tasks and asks if you want to add them, each with its own time.',

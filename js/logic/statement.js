@@ -261,10 +261,22 @@ export function savedUnder(lines, transactions) {
   return Object.keys(counts).find(name => counts[name] > lines.length / 2) || null;
 }
 
+/** Keeps the answers of a slow function of one text: pages ask the same about every payment, many times over. */
+export function remember(fn) {
+  const known = new Map();
+  return text => {
+    if (known.has(text)) return known.get(text);
+    if (known.size >= 20_000) known.clear();
+    const result = fn(text);
+    known.set(text, result);
+    return result;
+  };
+}
+
 const NOISE = /\b(pos|purchase|purch|card|debit|credit|order|payment|pmt|eft|to|from|at|the|pty|ltd|online|banking|app|ref|no|local|international|za|zaf|rsa|south|africa|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\b/g;
 const words = text => String(text || '').toLowerCase().replace(/[^a-z&' ]/g, ' ').replace(/['&]/g, '').replace(NOISE, ' ').split(/\s+/).filter(w => w.length > 2);
 /** "POS PURCHASE CHECKERS SANDTON 4412*1234" and "Checkers Sandton 12 Jan" are the same shop. */
-export const shopKey = text => words(text).slice(0, 2).join(' ') || String(text || '').toLowerCase().trim();
+export const shopKey = remember(text => words(text).slice(0, 2).join(' ') || String(text || '').toLowerCase().trim());
 
 /* ---------- Comparing with what was logged ---------- */
 const typeOf = line => (line.amount < 0 ? 'expense' : 'income');

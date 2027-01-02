@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Only Nexus's own files may run or be loaded, and nothing can be sent anywhere. A second wall behind the escaping in ui.js. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Nexus</title>
   <meta name="description" content="Nexus: your private, offline home for learning, habits, health and money.">
   <meta name="theme-color" content="#0b0b10">
@@ -10,15 +12,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
   <link rel="stylesheet" href="css/app.css">
-  <script>
-    // Apply the saved theme before first paint so there is no flash of the wrong colours.
-    try {
-      const s = (JSON.parse(localStorage.getItem('nexus:data')) || {}).settings || {};
-      const dark = s.theme === 'light' ? false : s.theme === 'system' ? matchMedia('(prefers-color-scheme: dark)').matches : true;
-      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-      document.documentElement.dataset.accent = s.accent || 'violet';
-    } catch (e) { /* first visit */ }
-  </script>
+  <script src="js/theme.js"></script>
   <script src="js/vendor/capacitor.js"></script>
   <script type="module" src="js/boot.js"></script>
 </head>

@@ -204,12 +204,12 @@ function editor(n) {
       <button class="icon-btn ${n.pinned ? 'on' : ''}" data-action="pin" aria-pressed="${!!n.pinned}" aria-label="${n.pinned ? 'Unpin note' : 'Pin note'}" title="${n.pinned ? 'Unpin' : 'Pin to top'}">${icon('pin')}</button>
       <button class="icon-btn" data-action="delete" aria-label="Delete note" title="Delete">${icon('trash')}</button>
     </div>
-    <input id="note-title" class="note-title" placeholder="Untitled note" value="${n.title}" data-input="edit" data-field="title" aria-label="Note title">
+    <input id="note-title" data-focus-key="note-title" class="note-title" placeholder="Untitled note" value="${n.title}" data-input="edit" data-field="title" aria-label="Note title">
     <input class="note-tags" placeholder="Add tags, separated by commas" value="${(n.tags || []).join(', ')}" data-change="tags" aria-label="Tags">
     ${preview ? '' : html`<div class="note-task"><button class="btn sm" data-action="task">${icon('check')} Add a task</button><button class="btn sm" data-action="find">${icon('spark')} Find tasks</button></div>`}
     ${preview
       ? html`<div class="note-preview prose">${raw(renderMarkdown(n.body) || '<p class="muted">Nothing to preview yet.</p>')}</div>`
-      : html`<textarea class="note-body" placeholder="Start writing… Markdown works: # heading, **bold**, - list, - [ ] checklist" data-input="edit" data-field="body" aria-label="Note text">${n.body}</textarea>`}
+      : html`<textarea class="note-body" data-focus-key="note-body" placeholder="Start writing… Markdown works: # heading, **bold**, - list, - [ ] checklist" data-input="edit" data-field="body" aria-label="Note text">${n.body}</textarea>`}
   </div>`;
 }
 

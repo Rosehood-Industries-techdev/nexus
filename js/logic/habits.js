@@ -4,8 +4,16 @@
 // `frequency: 'quit'` is a habit to break: `since` is the day it was given up and `slips` are the days it happened anyway.
 import { addDays, todayKey, weekStart, daysBetween } from '../util.js';
 
-const doneSet = habit => new Set(habit.completions || []);
-const restSet = habit => new Set(habit.rests || []);
+// Pages ask about the same days many times, so the set of a list is kept with it, until the list changes.
+const sets = new WeakMap();
+const setOf = list => {
+  if (!list) return new Set();
+  let known = sets.get(list);
+  if (known?.length !== list.length) { known = { length: list.length, set: new Set(list) }; sets.set(list, known); }
+  return known.set;
+};
+const doneSet = habit => setOf(habit.completions);
+const restSet = habit => setOf(habit.rests);
 
 export const isQuit = habit => habit.frequency === 'quit';
 export const isDone = (habit, key = todayKey()) => doneSet(habit).has(key);
@@ -13,7 +21,7 @@ export const isRest = (habit, key = todayKey()) => (habit.rests || []).includes(
 
 /** Returns the new completions list with the day switched on or off. */
 export function toggleDay(habit, key = todayKey()) {
-  const set = doneSet(habit);
+  const set = new Set(habit.completions || []);
   if (set.has(key)) set.delete(key);
   else set.add(key);
   return [...set].sort();

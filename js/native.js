@@ -42,21 +42,27 @@ async function readSaved(path) {
   }
 }
 
+/** The newest document when localStorage has no room for it. What localStorage still holds is then older, and must not be used. */
+let held = null;
+
 /** Before the app starts: if the device file is newer than localStorage (or localStorage was wiped), restore it. */
 export async function restoreFromDevice(key) {
   if (!isNative) return;
   const saved = (await readSaved(FILE)) || (await readSaved(PREVIOUS));
   if (!saved) return;
+  let newer = false;
   try {
     const localStamp = Number(localStorage.getItem(STAMP_KEY)) || 0;
     let readable = false;
     try { readable = !!JSON.parse(localStorage.getItem(key)); } catch { /* damaged: use the file */ }
-    if (!readable || saved.savedAt > localStamp) {
+    newer = !readable || saved.savedAt > localStamp;
+    if (newer) {
       localStorage.setItem(key, saved.data);
       localStorage.setItem(STAMP_KEY, String(saved.savedAt));
     }
   } catch {
-    // localStorage unavailable or full: the store falls back to memory, and the file is still safe.
+    // localStorage is full: work from the file's document instead.
+    if (newer) held = saved.data;
   }
 }
 
@@ -94,8 +100,8 @@ export function deviceBackedStorage(storage, key) {
   window.addEventListener('pagehide', flush);
 
   return {
-    getItem: k => storage.getItem(k),
-    removeItem: k => storage.removeItem(k),
+    getItem: k => (k === key && held !== null ? held : storage.getItem(k)),
+    removeItem: k => { if (k === key) held = null; storage.removeItem(k); },
     setItem(k, value) {
       if (k !== key) return storage.setItem(k, value);
       const savedAt = Date.now();
@@ -105,8 +111,10 @@ export function deviceBackedStorage(storage, key) {
       try {
         storage.setItem(k, value);
         storage.setItem(STAMP_KEY, String(savedAt));
+        held = null;
       } catch {
         // localStorage is full. The device file has no such limit and wins at the next start, so keep going.
+        held = String(value);
       }
     },
   };

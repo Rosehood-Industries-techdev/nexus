@@ -479,3 +479,22 @@ test('focus timer: started and stopped in Nexus or on the widget', () => {
   assert.deepEqual(finishTimer(s, start + 20000), { activity: 'work', minutes: 0 });
   assert.equal(s.state.sessions.length, 1, 'too short to save');
 });
+
+test('a monthly task on the 31st stays on the last day, also after a shorter month', () => {
+  const follow = (task, times) => Array.from({ length: times }, () => (task = nextOccurrence(task, task.due)).due);
+  const start = { id: 'r', title: 'Rent', due: '2027-01-31', repeat: 'monthly', status: 'todo' };
+  assert.deepEqual(follow(start, 5), ['2027-02-28', '2027-03-31', '2027-04-30', '2027-05-31', '2027-06-30']);
+  assert.deepEqual(follow({ ...start, due: '2027-01-30' }, 2), ['2027-02-28', '2027-03-30']);
+  assert.deepEqual(follow({ ...start, due: '2027-02-28' }, 2), ['2027-03-28', '2027-04-28'], 'chosen on the 28th means the 28th');
+  const february = nextOccurrence(start, '2027-01-31');
+  assert.equal(nextOccurrence({ ...february, due: '2027-03-10' }, '2027-03-10').due, '2027-04-10', 'moved by hand: the new day counts');
+  assert.ok(!('monthDay' in nextOccurrence({ ...start, due: '2027-01-15' }, '2027-01-15')));
+});
+
+test('amounts that add up to exactly the budget are not over it, and nothing shows as minus zero', () => {
+  const spent = [100.1, 200.2].map((amount, i) => ({ id: String(i), type: 'expense', category: 'Dining', amount, date: '2027-01-02' }));
+  const [b] = budgetProgress([{ category: 'Dining', limit: 300.3 }], spent, '2027-01');
+  assert.deepEqual([b.spent, b.remaining, b.over], [300.3, 0, false]);
+  const totals = monthTotals([...spent, { type: 'income', category: 'Salary', amount: 300.3, date: '2027-01-01' }], '2027-01');
+  assert.ok(Object.is(totals.net, 0));
+});

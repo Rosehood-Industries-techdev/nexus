@@ -3,19 +3,12 @@
 import { addDays, dateKey, todayKey, weekStart } from '../util.js';
 import { isDone, isQuit, setDone } from './habits.js';
 import { finishTimer } from './timer.js';
-import { completeTask, doneOn, nextDue, reopenTask, sortTasks } from './tasks.js';
+import { comingDates, completeTask, doneOn, reopenTask, sortTasks } from './tasks.js';
 
 const COLORS = { violet: '#8b5cf6', blue: '#3b82f6', emerald: '#10b981', amber: '#f59e0b', rose: '#f43f5e', cyan: '#06b6d4' };
 const DAYS_AHEAD = 60; // the widget keeps working this long without Nexus being opened
 const MOST = 50; // of each kind
 
-/** Dates on which a repeating task comes back, so the widget can show the next one by itself. */
-function comingDates(task, today) {
-  const last = addDays(today, DAYS_AHEAD);
-  const dates = [];
-  for (let i = 1, due = nextDue(task.due, task.repeat); due && due <= last; i += 1, due = nextDue(task.due, task.repeat, i)) if (due > today) dates.push(due);
-  return dates;
-}
 
 /** With the app lock on, names stay off the home screen unless the user chose otherwise. The timer has none. */
 export function widgetData(state, today = todayKey()) {
@@ -35,7 +28,7 @@ export function widgetData(state, today = todayKey()) {
       done: (h.completions || []).filter(d => d >= monday),
     })),
     tasks: sortTasks(state.tasks.filter(t => (t.status === 'done' ? doneOn(t, today) : t.due && t.due <= last))).slice(0, MOST)
-      .map(t => ({ id: t.id, name: t.title, due: t.due || today, ...(t.status === 'done' ? { done: today, later: [] } : { later: comingDates(t, today) }) })),
+      .map(t => ({ id: t.id, name: t.title, due: t.due || today, ...(t.status === 'done' ? { done: today, later: [] } : { later: comingDates(t, last).filter(d => d > today) }) })),
   };
 }
 

@@ -30,14 +30,20 @@ export function sortTasks(tasks) {
   });
 }
 
-/** The date `times` repeats after `due`, or null if the task does not repeat. */
-export function nextDue(due, repeat, times = 1) {
+/** The day of the month a monthly task is meant for: the 31st stays the 31st, also after a shorter month. */
+function monthDay({ due, monthDay: wanted }) {
+  const d = parseKey(due || todayKey());
+  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  return wanted > d.getDate() && d.getDate() === last ? wanted : d.getDate();
+}
+
+/** The date `times` repeats after `due`, or null if the task does not repeat. `day`: see monthDay. */
+export function nextDue(due, repeat, times = 1, day = monthDay({ due })) {
   const base = due || todayKey();
   if (repeat === 'daily') return addDays(base, times);
   if (repeat === 'weekly') return addDays(base, 7 * times);
   if (repeat === 'monthly') {
     const d = parseKey(base);
-    const day = d.getDate();
     d.setDate(1);
     d.setMonth(d.getMonth() + times);
     d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
@@ -52,14 +58,23 @@ export function nextDue(due, repeat, times = 1) {
  */
 export function nextOccurrence(task, today = todayKey()) {
   let times = 1;
-  let due = nextDue(task.due, task.repeat);
+  const day = monthDay(task);
+  let due = nextDue(task.due, task.repeat, 1, day);
   if (!due) return null;
   while (due <= today) {
     times += 1;
-    due = nextDue(task.due, task.repeat, times);
+    due = nextDue(task.due, task.repeat, times, day);
   }
-  const { id, createdAt, updatedAt, completedAt, nextId, ...rest } = task;
-  return { ...rest, due, status: 'todo', subtasks: (task.subtasks || []).map(s => ({ ...s, done: false })) };
+  const { id, createdAt, updatedAt, completedAt, nextId, monthDay: old, ...rest } = task;
+  return { ...rest, ...(task.repeat === 'monthly' && day > 28 ? { monthDay: day } : {}), due, status: 'todo', subtasks: (task.subtasks || []).map(s => ({ ...s, done: false })) };
+}
+
+/** The dates a repeating task comes back on, up to `last`. */
+export function comingDates(task, last) {
+  const dates = [];
+  const day = monthDay(task);
+  for (let i = 1, due = nextDue(task.due, task.repeat, 1, day); due && due <= last; i += 1, due = nextDue(task.due, task.repeat, i, day)) dates.push(due);
+  return dates;
 }
 
 /** Finishes a task, on `day` by the user's own clock, and adds the next one if it repeats. Returns that one, or null. */
